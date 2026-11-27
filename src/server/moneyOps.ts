@@ -81,8 +81,34 @@ export function items(d: Ctx['d'], userId: string, v: unknown): ItemIn[] {
   });
 }
 
+/**
+ * Трата на несколько категорий: [{category_id, amount_minor}], от двух частей,
+ * в сумме — вся трата (в валюте счёта или в валюте покупки). Части с одной
+ * категорией складываются, крупная — первой. Одна категория — null.
+ * keep — чужие категории, которые уже были в частях (семейная операция).
+ */
+export function splitsOf(d: Ctx['d'], userId: string, v: unknown, totals: (number | null)[], keep: string[] = []): { category_id: string; amount_minor: number }[] | null {
+  if (v === undefined || v === null) return null;
+  if (!Array.isArray(v) || v.length > 20) throw new HttpError(400, 'Неверный список категорий.');
+  const by = new Map<string, number>();
+  for (const raw of v) {
+    const s = (raw ?? {}) as Record<string, unknown>;
+    const cat = typeof s.category_id === 'string' && keep.includes(s.category_id) ? s.category_id : ownCategory(d, userId, s.category_id, 'expense');
+    if (!cat) throw new HttpError(400, 'У каждой части нужна категория.');
+    by.set(cat, (by.get(cat) ?? 0) + minor(s.amount_minor, 'Сумма категории'));
+  }
+  if (by.size < 2) return null;
+  const list = [...by].map(([category_id, amount_minor]) => ({ category_id, amount_minor })).sort((a, b) => b.amount_minor - a.amount_minor);
+  const sum = list.reduce((s, x) => s + x.amount_minor, 0);
+  if (!totals.some((t) => t === sum)) throw new HttpError(400, 'Суммы по категориям не сходятся с суммой траты.');
+  return list;
+}
+
+/** «Нужно / можно было без»: true → 1, false → 0, иначе null. */
+export const needOf = (v: unknown): number | null => (v === true || v === 1 ? 1 : v === false || v === 0 ? 0 : null);
+
 /** Поля операции из тела запроса — проверенные и с валютами счетов. */
-export function opFields(d: Ctx['d'], userId: string, body: Record<string, unknown>, keepCategory: string | null = null) {
+export function opFields(d: Ctx['d'], userId: string, body: Record<string, unknown>, keepCategory: string | null = null, keepSplits: string[] = []) {
   const kind = body.kind as OpKind;
   if (!OP_KINDS.includes(kind)) throw new HttpError(400, 'Неверный тип операции.');
   if (typeof body.day !== 'string' || !DAY_RE.test(body.day)) throw new HttpError(400, 'Неверная дата.');
@@ -109,6 +135,7 @@ export function opFields(d: Ctx['d'], userId: string, body: Record<string, unkno
     orig = { minor: minor(body.orig_amount_minor, 'Сумма в валюте покупки'), currency: currencyCode(body.orig_currency) };
   }
   const catKind = kind === 'income' ? 'income' : 'expense';
+  const splits = kind === 'expense' ? splitsOf(d, userId, body.splits, [amount, orig?.minor ?? null], keepSplits) : null;
   return {
     kind,
     day: body.day,
@@ -122,9 +149,17 @@ export function opFields(d: Ctx['d'], userId: string, body: Record<string, unkno
     orig_currency: orig?.currency ?? null,
     // Семейную операцию могут править все в семье — её категория может быть
     // не своей: оставляем как есть.
-    category_id: kind === 'expense' || kind === 'income' ? (keepCategory && body.category_id === keepCategory ? keepCategory : ownCategory(d, userId, body.category_id, catKind)) : null,
+    category_id: splits
+      ? splits[0].category_id
+      : kind === 'expense' || kind === 'income'
+        ? keepCategory && body.category_id === keepCategory
+          ? keepCategory
+          : ownCategory(d, userId, body.category_id, catKind)
+        : null,
     payee: text(body.payee, 120, 'Где', true),
     note: text(body.note, 2000, 'Заметка', true),
+    splits: splits ? JSON.stringify(splits) : null,
+    need: kind === 'expense' ? needOf(body.need) : null,
   };
 }
 
@@ -148,9 +183,9 @@ export function insertOp(
   const id = randomUUID();
   d.prepare(
     `insert into money_ops (id, user_id, kind, day, account_id, amount_minor, currency, to_account_id, to_amount_minor, to_currency,
-       orig_amount_minor, orig_currency, category_id, payee, note, source, import_key, debt_id)
-     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, userId, f.kind, f.day, f.account_id, f.amount_minor, f.currency, f.to_account_id, f.to_amount_minor, f.to_currency, f.orig_amount_minor, f.orig_currency, f.category_id, f.payee, f.note, extra.source, extra.import_key ?? null, extra.debt_id ?? null);
+       orig_amount_minor, orig_currency, category_id, payee, note, source, import_key, debt_id, splits, need)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, userId, f.kind, f.day, f.account_id, f.amount_minor, f.currency, f.to_account_id, f.to_amount_minor, f.to_currency, f.orig_amount_minor, f.orig_currency, f.category_id, f.payee, f.note, extra.source, extra.import_key ?? null, extra.debt_id ?? null, f.splits, f.need);
   if (extra.items?.length) saveItems(d, id, extra.items);
   return id;
 }
@@ -181,6 +216,7 @@ export function mergeOps(d: Ctx['d'], body: Record<string, unknown>, visible: (i
     note: string | null;
     import_key: string | null;
     debt_id: string | null;
+    splits: string | null;
   };
   const get = d.prepare('select * from money_ops where id = ?');
   const rows = ids.map((id) => {
@@ -214,8 +250,9 @@ export function mergeOps(d: Ctx['d'], body: Record<string, unknown>, visible: (i
     let pos = 0;
     for (const r of sources) for (const it of itemsOf.all(r.id) as { id: string }[]) move.run(main.id, pos++, it.id);
     d.prepare(
-      `update money_ops set amount_minor = ?, orig_amount_minor = ?, orig_currency = ?, category_id = ?, payee = ?, note = ?, import_key = ?, updated_at = datetime('now') where id = ?`,
-    ).run(amount, orig.minor, orig.currency, firstOf('category_id'), firstOf('payee'), notes, mode === 'same' ? firstOf('import_key') : main.import_key, main.id);
+      `update money_ops set amount_minor = ?, orig_amount_minor = ?, orig_currency = ?, category_id = ?, payee = ?, note = ?, import_key = ?, splits = ?, updated_at = datetime('now') where id = ?`,
+      // Сумма сложилась — части по категориям у main больше не сходятся.
+    ).run(amount, orig.minor, orig.currency, firstOf('category_id'), firstOf('payee'), notes, mode === 'same' ? firstOf('import_key') : main.import_key, mode === 'sum' ? null : main.splits, main.id);
     const del = d.prepare('delete from money_ops where id = ?');
     for (const r of rest) del.run(r.id);
   })();

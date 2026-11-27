@@ -192,12 +192,15 @@ export function OpRow({ op, accounts, found, pick }: { op: MoneyOp; accounts: Mo
   const { openOp } = useMoney();
   const from = accounts.find((a) => a.id === op.account_id);
   const to = accounts.find((a) => a.id === op.to_account_id);
-  const title = op.payee || (op.kind === 'expense' || op.kind === 'income' ? op.category_name : null) || KIND_LABEL[op.kind];
+  // Трата на несколько категорий: «Продукты + Бытовая химия».
+  const catLabel = op.splits?.length ? op.splits.map((x) => x.name ?? 'Категория').join(' + ') : op.category_name;
+  const title = op.payee || (op.kind === 'expense' || op.kind === 'income' ? catLabel : null) || KIND_LABEL[op.kind];
   const meta = [
-    op.kind === 'transfer' || op.kind === 'exchange' ? `${from?.name ?? '?'} → ${to?.name ?? '?'}` : op.payee ? op.category_name : null,
+    op.kind === 'transfer' || op.kind === 'exchange' ? `${from?.name ?? '?'} → ${to?.name ?? '?'}` : op.payee ? catLabel : null,
     op.kind === 'transfer' || op.kind === 'exchange' ? null : from?.name,
     op.items_count ? `чек, ${op.items_count} поз.` : null,
     op.debt_id ? 'долг' : op.source === 'sms' ? 'из SMS' : op.source === 'recurring' ? 'регулярный' : null,
+    op.need === false ? 'можно было без' : null,
     op.author,
   ].filter(Boolean);
   return (

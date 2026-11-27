@@ -6,10 +6,12 @@ import { currency } from './currencies';
  * проверить тестами; данные даёт src/server/moneyReport.ts.
  */
 
-export type Period = 'week' | 'month' | 'year';
-export const PERIODS: Period[] = ['week', 'month', 'year'];
+export type Period = 'day' | 'week' | 'month' | 'year';
+export const PERIODS: Period[] = ['day', 'week', 'month', 'year'];
 
 const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const WEEKDAYS = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -27,6 +29,11 @@ export interface Range {
 /** Период, в который попадает день anchor; n — сдвиг на n периодов. Неделя — с понедельника. */
 export function periodRange(period: Period, anchor: string, n = 0): Range {
   const a = utc(anchor);
+  if (period === 'day') {
+    const d = new Date(a.getTime() + n * 864e5);
+    const wd = WEEKDAYS[d.getUTCDay()];
+    return { from: iso(d), to: iso(d), short: `${wd[0].toUpperCase()}${wd[1]}`, title: `${d.getUTCDate()} ${MONTHS_GEN[d.getUTCMonth()]}, ${wd}` };
+  }
   if (period === 'year') {
     const y = a.getUTCFullYear() + n;
     return { from: `${y}-01-01`, to: `${y}-12-31`, short: String(y), title: String(y) };

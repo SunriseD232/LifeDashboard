@@ -50,15 +50,58 @@ async function world(d: Database.Database) {
 }
 
 describe('отчёты: по дням и одна категория', () => {
-  it('неделя по дням Пн…Вс', async () => {
+  it('день: столбики — дни его недели, итог и категории — за этот день', async () => {
     const d = setup();
     await world(d);
-    const w = await call(d, 'GET', ['report'], {}, '?period=week&day=2026-10-21&scope=all');
-    expect(w.days).toHaveLength(7);
-    expect(w.days[0]).toEqual({ day: '2026-10-19', spend: 0 });
-    expect(w.days[1]).toEqual({ day: '2026-10-20', spend: 90000 });
-    expect(w.days[6]).toEqual({ day: '2026-10-25', spend: 147760 });
-    expect((await call(d, 'GET', ['report'], {}, '?period=month&day=2026-10-21&scope=all')).days).toEqual([]);
+    const w = await call(d, 'GET', ['report'], {}, '?period=day&day=2026-10-20&scope=all');
+    expect(w.title).toBe('20 октября, вт');
+    expect(w.bars.map((b: { from: string }) => b.from)).toEqual(['2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24', '2026-10-25']);
+    expect(w.bars[1].spend).toBe(90000);
+    expect(w.bars[6].spend).toBe(147760);
+    expect(w.spend).toBe(90000);
+    expect(w.prev_spend).toBe(0);
+    expect(w.categories.map((c: { name: string }) => c.name)).toEqual(['Транспорт']);
+  });
+
+  it('трата на несколько категорий: делится в отчёте, суммы должны сходиться; «можно было без»', async () => {
+    const d = setup();
+    const { card, cat } = await world(d);
+    const base = { kind: 'expense', day: '2026-10-28', account_id: card.id, amount_minor: 100000, payee: 'Ашан' };
+    const bad = await fail(call(d, 'POST', ['ops'], { ...base, splits: [{ category_id: cat('Продукты'), amount_minor: 70000 }, { category_id: cat('Бытовая химия'), amount_minor: 20000 }] }));
+    expect(bad?.status).toBe(400);
+    const { id } = await call(d, 'POST', ['ops'], {
+      ...base,
+      need: false,
+      splits: [
+        { category_id: cat('Бытовая химия'), amount_minor: 30000 },
+        { category_id: cat('Продукты'), amount_minor: 70000 },
+      ],
+    });
+    const s = (await call(d, 'GET', ['state'], {}, '?month=2026-10')) as MoneyState;
+    const op = s.ops.find((o) => o.id === id)!;
+    // Крупная часть — первой, она же основная категория.
+    expect(op.category_id).toBe(cat('Продукты'));
+    expect(op.splits).toEqual([
+      { category_id: cat('Продукты'), amount_minor: 70000, name: 'Продукты' },
+      { category_id: cat('Бытовая химия'), amount_minor: 30000, name: 'Бытовая химия' },
+    ]);
+    expect(op.need).toBe(false);
+    const r = await call(d, 'GET', ['report'], {}, '?period=day&day=2026-10-28&scope=all');
+    expect(r.categories.map((c: { name: string; spend: number }) => [c.name, c.spend])).toEqual([
+      ['Продукты', 70000],
+      ['Бытовая химия', 30000],
+    ]);
+    expect(r.need).toEqual({ yes: 0, no: 100000 });
+    // Правка без частей и с той же категорией — части остаются; другая категория — одна.
+    await call(d, 'PATCH', ['ops', id], { ...base, category_id: cat('Продукты'), note: 'х' });
+    let o = ((await call(d, 'GET', ['state'], {}, '?month=2026-10')) as MoneyState).ops.find((x) => x.id === id)!;
+    expect(o.splits).toHaveLength(2);
+    expect(o.need).toBe(false);
+    await call(d, 'PATCH', ['ops', id], { ...base, category_id: cat('Кафе'), need: true });
+    o = ((await call(d, 'GET', ['state'], {}, '?month=2026-10')) as MoneyState).ops.find((x) => x.id === id)!;
+    expect(o.splits).toBeUndefined();
+    expect(o.category_id).toBe(cat('Кафе'));
+    expect(o.need).toBe(true);
   });
 
   it('категория: траты за период и 6 месяцев', async () => {

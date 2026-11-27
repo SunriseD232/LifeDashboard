@@ -257,6 +257,43 @@
 .m-flip svg {
   transform: scaleX(-1);
 }
+/* Название периода в «Отчётах» — открывает календарь: поверх лежит прозрачное поле даты. */
+.m-month-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.m-month-pick svg {
+  color: var(--muted);
+}
+.m-month-pick:hover,
+.m-month-pick:focus-within {
+  background: var(--surface-2, color-mix(in srgb, var(--ink) 6%, transparent));
+}
+.m-month-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: 0;
+  cursor: pointer;
+  /* iOS открывает выбор даты только по нажатию на само поле. */
+  -webkit-appearance: none;
+  appearance: none;
+}
+.m-month-pick input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
 .m-chips {
   display: flex;
   flex-wrap: wrap;
@@ -984,8 +1021,18 @@
 }
 .m-bars-days .m-barcol {
   grid-template-rows: 18px 1fr 32px;
-  cursor: default;
   padding: 0 2px;
+}
+/* Выбран другой день — сегодняшний не подсвечиваем столбиком, только подписью. */
+.m-bars-days .m-barcol.now:not(.on) .m-barwrap i {
+  background: color-mix(in srgb, var(--accent) 35%, var(--surface));
+}
+.m-bars-days .m-barcol.now .m-barlbl {
+  color: var(--accent-ink);
+}
+.m-barcol:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 .m-bars-days .m-barval {
   font-size: calc(10px * var(--fs));
@@ -1324,4 +1371,30 @@ a.m-acc {
 .m-merge-sum {
   font-size: calc(22px * var(--fs));
   font-weight: 600;
+}
+
+/* Трата на несколько категорий: строка «категория — сумма». */
+.m-splits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.m-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px auto;
+  align-items: center;
+  gap: 8px;
+}
+.m-split > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-split .field {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.m-warn {
+  color: var(--warm);
 }

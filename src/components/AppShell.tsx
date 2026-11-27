@@ -29,6 +29,7 @@ import ThemeToggle from './ThemeToggle';
 import PhoneBar from './PhoneBar';
 import Composer, { type ComposerStart } from './Composer';
 import SkipLink from './SkipLink';
+import { useKeyboardOffset } from '@/lib/keyboard';
 
 export interface AppData {
   checklists: Checklist[];
@@ -176,6 +177,8 @@ const LIVE_PATHS = ['/', '/kitchen', '/lists', '/tasks'];
 function LdShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  // Клавиатура на телефоне: окна снизу встают над ней (src/lib/keyboard.ts).
+  useKeyboardOffset();
   // «+» на главной и окно «Записать».
   const [plusOpen, setPlusOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerStart | null>(null);

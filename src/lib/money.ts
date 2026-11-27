@@ -65,6 +65,17 @@ export interface MoneyOp {
   items_count: number;
   /** Позиции чека коротко — для поиска по товарам («энергетики»). */
   items?: OpItemBrief[];
+  /** Трата на несколько категорий: суммы в валюте счёта, в сумме — вся трата. Пусто — одна категория. */
+  splits?: OpSplit[] | null;
+  /** Нужная трата (true), «можно было без» (false) или не отмечено (null). */
+  need?: boolean | null;
+}
+
+export interface OpSplit {
+  category_id: string;
+  amount_minor: number;
+  /** Название — у семейной операции категория может быть чужой. */
+  name?: string | null;
 }
 
 export interface OpItemBrief {

@@ -11,6 +11,8 @@ describe('периоды', () => {
     expect(periodRange('week', '2026-11-01')).toMatchObject({ from: '2026-10-26' });
     expect(periodRange('week', '2026-10-30', -1)).toMatchObject({ from: '2026-10-19', to: '2026-10-25' });
     expect(periodRange('year', '2026-10-30', -2)).toEqual({ from: '2024-01-01', to: '2024-12-31', short: '2024', title: '2024' });
+    expect(periodRange('day', '2026-11-27')).toEqual({ from: '2026-11-27', to: '2026-11-27', short: 'Пт', title: '27 ноября, пт' });
+    expect(periodRange('day', '2026-03-01', -1)).toMatchObject({ from: '2026-02-28', title: '28 февраля, сб' });
   });
 });
 

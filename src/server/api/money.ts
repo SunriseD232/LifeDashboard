@@ -249,9 +249,9 @@ export async function money({ d, userId, method, body, id: sub, action: id, req 
       d.transaction(() => {
         d.prepare(
           `insert into money_ops (id, user_id, kind, day, account_id, amount_minor, currency, to_account_id, to_amount_minor, to_currency,
-             orig_amount_minor, orig_currency, category_id, payee, note, source)
-           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).run(oid, userId, f.kind, f.day, f.account_id, f.amount_minor, f.currency, f.to_account_id, f.to_amount_minor, f.to_currency, f.orig_amount_minor, f.orig_currency, f.category_id, f.payee, f.note, source);
+             orig_amount_minor, orig_currency, category_id, payee, note, source, splits, need)
+           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(oid, userId, f.kind, f.day, f.account_id, f.amount_minor, f.currency, f.to_account_id, f.to_amount_minor, f.to_currency, f.orig_amount_minor, f.orig_currency, f.category_id, f.payee, f.note, source, f.splits, f.need);
         if (list.length) saveItems(d, oid, list);
       })();
       return { id: oid };
@@ -274,13 +274,19 @@ export async function money({ d, userId, method, body, id: sub, action: id, req 
       return { ok: true };
     }
     if (method === 'PATCH') {
-      const f = opFields(d, userId, body, op.category_id);
+      // Не прислали части или «нужно» — оставить как было (правка из другого места).
+      // Но сменили категорию — значит, теперь она одна.
+      const oldSplits = op.splits ? (JSON.parse(op.splits) as { category_id: string }[]) : [];
+      const oldSum = oldSplits.reduce((n, x) => n + ((x as { amount_minor?: number }).amount_minor ?? 0), 0);
+      const keepSplits = body.splits === undefined && body.category_id === op.category_id && (body.amount_minor === oldSum || body.orig_amount_minor === oldSum);
+      const f = opFields(d, userId, keepSplits && oldSplits.length ? { ...body, splits: JSON.parse(op.splits!) } : body, op.category_id, oldSplits.map((x) => x.category_id));
+      const need = body.need === undefined ? (f.kind === 'expense' ? op.need : null) : f.need;
       d.transaction(() => {
         d.prepare(
           `update money_ops set kind = ?, day = ?, account_id = ?, amount_minor = ?, currency = ?, to_account_id = ?, to_amount_minor = ?,
-             to_currency = ?, orig_amount_minor = ?, orig_currency = ?, category_id = ?, payee = ?, note = ?, updated_at = datetime('now')
+             to_currency = ?, orig_amount_minor = ?, orig_currency = ?, category_id = ?, payee = ?, note = ?, splits = ?, need = ?, updated_at = datetime('now')
            where id = ?`,
-        ).run(f.kind, f.day, f.account_id, f.amount_minor, f.currency, f.to_account_id, f.to_amount_minor, f.to_currency, f.orig_amount_minor, f.orig_currency, f.category_id, f.payee, f.note, op.id);
+        ).run(f.kind, f.day, f.account_id, f.amount_minor, f.currency, f.to_account_id, f.to_amount_minor, f.to_currency, f.orig_amount_minor, f.orig_currency, f.category_id, f.payee, f.note, f.splits, need, op.id);
         if (body.items !== undefined) saveItems(d, op.id, items(d, userId, body.items));
       })();
       // Поставили категорию месту — такие же траты без категории получают её же

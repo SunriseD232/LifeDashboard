@@ -81,6 +81,13 @@ export default function OpSheet({ op, onClose }: { op: MoneyOp | OpDraft | null;
   const [origOn, setOrigOn] = useState(!!existing?.orig_currency || !!foreignDraft);
   const [origCur, setOrigCur] = useState(existing?.orig_currency ?? foreignDraft ?? data.settings!.currencies.find((c) => c !== startCur) ?? 'USD');
   const [origText, setOrigText] = useState(existing?.orig_amount_minor ? editable(existing.orig_amount_minor, existing.orig_currency!) : foreignDraft ? editable(draft.amount_minor, foreignDraft) : '');
+  // Трата на несколько категорий: какие выбраны и сколько на каждую (пусто у последней — остаток).
+  const [multi, setMulti] = useState(!!existing?.splits?.length);
+  const [splitIds, setSplitIds] = useState<string[]>(existing?.splits?.map((x) => x.category_id) ?? []);
+  const [splitText, setSplitText] = useState<Record<string, string>>(
+    Object.fromEntries((existing?.splits ?? []).map((x, i, all) => [x.category_id, i === all.length - 1 ? '' : editable(x.amount_minor, existing!.currency)])),
+  );
+  const [need, setNeed] = useState<boolean | null>(existing?.need ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,6 +108,40 @@ export default function OpSheet({ op, onClose }: { op: MoneyOp | OpDraft | null;
   const cats = data.categories.filter((c) => c.kind === (kind === 'income' ? 'income' : 'expense'));
   // Категория чужой семейной операции — показываем её тоже, чтобы не потерять.
   const foreignCat = existing?.category_id && !cats.some((c) => c.id === existing.category_id) && existing.category_name ? { id: existing.category_id, name: existing.category_name } : null;
+  // Чужие категории из частей семейной траты — тоже показываем.
+  const foreignSplits = (existing?.splits ?? [])
+    .filter((x) => !cats.some((c) => c.id === x.category_id) && x.category_id !== foreignCat?.id)
+    .map((x) => ({ id: x.category_id, name: x.name ?? 'Категория' }));
+  const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? foreignSplits.find((c) => c.id === id)?.name ?? foreignCat?.name ?? 'Категория';
+
+  /** Части по категориям: у последней без суммы — остаток. */
+  const splits = useMemo(() => {
+    if (!multi || kind !== 'expense' || splitIds.length < 2) return null;
+    const list = splitIds.map((id) => ({ category_id: id, amount_minor: parseAmount(splitText[id] ?? '', cur) ?? 0 }));
+    const lastEmpty = !(splitText[splitIds[splitIds.length - 1]] ?? '').trim();
+    if (lastEmpty) list[list.length - 1].amount_minor = (amount ?? 0) - list.slice(0, -1).reduce((n, x) => n + x.amount_minor, 0);
+    return list;
+  }, [multi, kind, splitIds, splitText, cur, amount]);
+  const splitSum = splits?.reduce((n, x) => n + x.amount_minor, 0) ?? 0;
+  const splitsOk = !!splits && !!amount && splits.every((x) => x.amount_minor > 0) && splitSum === amount;
+
+  function toggleSplit(id: string) {
+    if (splitIds.includes(id)) return setSplitIds(splitIds.filter((x) => x !== id));
+    // Была последней с остатком — остаток становится её суммой, а новая берёт то, что осталось.
+    const last = splitIds[splitIds.length - 1];
+    if (splits && last && !(splitText[last] ?? '').trim() && splits[splits.length - 1].amount_minor > 0) {
+      setSplitText((t) => ({ ...t, [last]: editable(splits[splits.length - 1].amount_minor, cur) }));
+    }
+    setSplitIds([...splitIds, id]);
+  }
+  function startMulti() {
+    setMulti(true);
+    if (categoryId && !splitIds.length) setSplitIds([categoryId]);
+  }
+  function stopMulti() {
+    setMulti(false);
+    setCategoryId(splitIds[0] ?? categoryId);
+  }
 
   const approx = amount && cur !== base ? convert(amount, cur, base, rateOf) : null;
   const origHint = origOn && origAmount && origCur !== cur ? convert(origAmount, origCur, cur, rateOf) : null;
@@ -118,6 +159,9 @@ export default function OpSheet({ op, onClose }: { op: MoneyOp | OpDraft | null;
     if (!amount) return setError(`Введите сумму, например 350 или 12,40.`);
     if ((kind === 'transfer' || kind === 'exchange') && !toAcc) return setError('Выберите счёт, куда пришли деньги.');
     if (kind === 'exchange' && !toAmount) return setError('Сколько получили?');
+    const useSplits = kind === 'expense' && multi && splitIds.length >= 2;
+    if (useSplits && !splitsOk) return setError(`Суммы по категориям должны давать ${money(amount, cur)}, сейчас ${money(splitSum, cur)}.`);
+    const oneCat = multi && kind === 'expense' ? (splitIds[0] ?? null) : categoryId;
     const body: Record<string, unknown> = {
       kind,
       day,
@@ -125,7 +169,9 @@ export default function OpSheet({ op, onClose }: { op: MoneyOp | OpDraft | null;
       amount_minor: amount,
       to_account_id: kind === 'transfer' || kind === 'exchange' ? toAcc!.id : null,
       to_amount_minor: kind === 'exchange' ? toAmount : null,
-      category_id: kind === 'expense' || kind === 'income' ? categoryId : null,
+      category_id: useSplits ? splits![0].category_id : kind === 'expense' || kind === 'income' ? oneCat : null,
+      splits: useSplits ? splits : null,
+      need: kind === 'expense' ? need : null,
       payee: payee.trim() || null,
       note: note.trim() || null,
     };
@@ -144,9 +190,9 @@ export default function OpSheet({ op, onClose }: { op: MoneyOp | OpDraft | null;
       }
       await reload();
       const where = res?.queued ? null : reveal(day);
-      const catName = data.categories.find((c) => c.id === categoryId)?.name;
+      const savedCat = data.categories.find((c) => c.id === (useSplits ? null : oneCat))?.name;
       if (res?.queued) toast('Нет сети — отправлю, когда появится');
-      else if (existing) toast(res?.also && catName ? `Сохранено. Ещё ${res.also} «${payee.trim()}» → «${catName}»` : 'Сохранено');
+      else if (existing) toast(res?.also && savedCat ? `Сохранено. Ещё ${res.also} «${payee.trim()}» → «${savedCat}»` : 'Сохранено');
       else
         toast(`Записано${where ? ` — показываю ${where}` : ''}`, res?.id ? { label: 'Отменить', run: () => undoAdd(res.id!) } : undefined);
       onClose();
@@ -191,6 +237,8 @@ export default function OpSheet({ op, onClose }: { op: MoneyOp | OpDraft | null;
               orig_amount_minor: existing.orig_amount_minor ?? undefined,
               orig_currency: existing.orig_currency ?? undefined,
               category_id: existing.category_id,
+              splits: existing.splits?.map(({ category_id, amount_minor }) => ({ category_id, amount_minor })) ?? null,
+              need: existing.need ?? null,
               payee: existing.payee,
               note: existing.note,
               source: existing.source,
@@ -326,20 +374,76 @@ export default function OpSheet({ op, onClose }: { op: MoneyOp | OpDraft | null;
         {(kind === 'expense' || kind === 'income') && (
           <>
             <div className="m-field">
-              <span className="label">Категория</span>
-              <div className="m-chips">
-                {foreignCat && (
-                  <button type="button" className="chip" aria-pressed={categoryId === foreignCat.id} onClick={() => setCategoryId(foreignCat.id)}>
-                    {foreignCat.name}
+              <span className="m-row-between">
+                <span className="label">{multi && kind === 'expense' ? 'Категории' : 'Категория'}</span>
+                {kind === 'expense' && (
+                  <button type="button" className="m-link-btn" onClick={() => (multi ? stopMulti() : startMulti())}>
+                    {multi ? 'Одна категория' : 'Несколько категорий'}
                   </button>
                 )}
-                {cats.map((c) => (
-                  <button key={c.id} type="button" className="chip" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(categoryId === c.id ? null : c.id)}>
-                    {c.name}
-                  </button>
-                ))}
-              </div>
+              </span>
+              {multi && kind === 'expense' ? (
+                <div className="m-chips">
+                  {[...(foreignCat ? [foreignCat] : []), ...foreignSplits, ...cats].map((c) => (
+                    <button key={c.id} type="button" className="chip" aria-pressed={splitIds.includes(c.id)} onClick={() => toggleSplit(c.id)}>
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="m-chips">
+                  {foreignCat && (
+                    <button type="button" className="chip" aria-pressed={categoryId === foreignCat.id} onClick={() => setCategoryId(foreignCat.id)}>
+                      {foreignCat.name}
+                    </button>
+                  )}
+                  {cats.map((c) => (
+                    <button key={c.id} type="button" className="chip" aria-pressed={categoryId === c.id} onClick={() => setCategoryId(categoryId === c.id ? null : c.id)}>
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {multi && kind === 'expense' && splitIds.length < 2 && <small className="muted">Отметьте две категории или больше и разделите сумму.</small>}
+              {splits && (
+                <div className="m-splits">
+                  {splitIds.map((id, i) => {
+                    const auto = i === splitIds.length - 1 && !(splitText[id] ?? '').trim();
+                    return (
+                      <label key={id} className="m-split">
+                        <span>{catName(id)}</span>
+                        <input
+                          className="field"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          aria-label={`Сколько на «${catName(id)}»`}
+                          placeholder={auto ? editable(Math.max(0, splits[i].amount_minor), cur) || '0' : '0'}
+                          value={splitText[id] ?? ''}
+                          onChange={(e) => setSplitText((t) => ({ ...t, [id]: e.target.value }))}
+                        />
+                        <span className="muted m-small">{currency(cur).symbol ?? cur}</span>
+                      </label>
+                    );
+                  })}
+                  <small className={splitsOk || !amount ? 'muted' : 'm-warn'} aria-live="polite">
+                    {!amount ? 'Сначала сумма траты.' : splitsOk ? 'Сходится. Пустое последнее поле — остаток.' : `Вместе ${money(splitSum, cur)} из ${money(amount, cur)}`}
+                  </small>
+                </div>
+              )}
             </div>
+            {kind === 'expense' && (
+              <div className="m-field">
+                <span className="label">Эта трата</span>
+                <div className="seg" role="group" aria-label="Нужная трата или можно было без" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                  <button type="button" aria-pressed={need === true} onClick={() => setNeed(need === true ? null : true)}>
+                    Нужно
+                  </button>
+                  <button type="button" aria-pressed={need === false} onClick={() => setNeed(need === false ? null : false)}>
+                    Можно было без
+                  </button>
+                </div>
+              </div>
+            )}
             <label className="m-field">
               <span className="label">{kind === 'income' ? 'От кого' : 'Где или на что'}</span>
               <input className="field" value={payee} maxLength={120} onChange={(e) => setPayee(e.target.value)} placeholder={kind === 'income' ? 'Работа' : 'Пятёрочка, такси…'} />

@@ -18,16 +18,17 @@ interface Report {
   income: number;
   prev_spend: number;
   prev_income: number;
+  /** 6 периодов до выбранного; у дня — дни его недели (Пн…Вс). */
   bars: { from: string; to: string; short: string; spend: number; income: number }[];
-  /** Неделя по дням (Пн…Вс); у месяца и года — пусто. */
-  days: { day: string; spend: number }[];
+  /** Отмеченные траты: нужные и «можно было без». */
+  need?: { yes: number; no: number };
   categories: { id: string | null; name: string; spend: number; prev: number }[];
   payees: { name: string; spend: number; count: number }[];
   missing_rates: string[];
 }
 
-const PERIOD_LABEL: Record<Period, string> = { week: 'Неделя', month: 'Месяц', year: 'Год' };
-const PREV_LABEL: Record<Period, string> = { week: 'к прошлой неделе', month: 'к прошлому месяцу', year: 'к прошлому году' };
+const PERIOD_LABEL: Record<Period, string> = { day: 'День', week: 'Неделя', month: 'Месяц', year: 'Год' };
+const PREV_LABEL: Record<Period, string> = { day: 'к прошлому дню', week: 'к прошлой неделе', month: 'к прошлому месяцу', year: 'к прошлому году' };
 
 const pct = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`;
@@ -46,7 +47,6 @@ export default function MoneyReport() {
   const [rep, setRep] = useState<Report | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
-  const [byDay, setByDay] = useState(false);
   const [openCat, setOpenCat] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,8 +60,12 @@ export default function MoneyReport() {
     };
   }, [period, day, scope, data]);
 
-  const shift = (n: number) => setDay(periodRange(period, day, n).from);
-  const isNow = rep ? localDay() >= rep.from && localDay() <= rep.to : true;
+  const today = localDay();
+  const shift = (n: number) => {
+    const next = periodRange(period, day, n).from;
+    setDay(next > today ? today : next);
+  };
+  const isNow = rep ? today >= rep.from && today <= rep.to : true;
   const change = rep ? pct(rep.spend, rep.prev_spend) : null;
   const maxBar = rep ? Math.max(1, ...rep.bars.map((b) => b.spend)) : 1;
   const maxCat = rep?.categories[0]?.spend || 1;
@@ -75,13 +79,9 @@ export default function MoneyReport() {
       </header>
       <main className="m-main">
         <div className="seg" role="group" aria-label="Период" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-          {/* «Дни» — та же неделя, но столбиками по дням (Пн…Вс). */}
-          <button type="button" aria-pressed={period === 'week' && byDay} onClick={() => (setPeriod('week'), setByDay(true), setDay(localDay()))}>
-            Дни
-          </button>
-          {(['week', 'month', 'year'] as Period[]).map((p) => (
-            <button key={p} type="button" aria-pressed={period === p && !byDay} onClick={() => (setPeriod(p), setByDay(false), setDay(localDay()))}>
-              {PERIOD_LABEL[p]}
+          {(['day', 'week', 'month', 'year'] as Period[]).map((p) => (
+            <button key={p} type="button" aria-pressed={period === p} onClick={() => (setPeriod(p), setDay(today))}>
+              {p === 'day' ? 'Дни' : PERIOD_LABEL[p]}
             </button>
           ))}
         </div>
@@ -90,7 +90,18 @@ export default function MoneyReport() {
           <button className="icon-btn bare" type="button" aria-label="Раньше" onClick={() => shift(-1)}>
             <Icon name="back" />
           </button>
-          <b>{rep?.title ?? periodRange(period, day).title}</b>
+          {/* Нажать на название — календарь: любой день, неделя или месяц, в который он попадает. */}
+          <label className="m-month-pick">
+            <b>{rep?.title ?? periodRange(period, day).title}</b>
+            <Icon name="calendar" size={16} />
+            <input
+              type="date"
+              aria-label="Выбрать дату"
+              value={day}
+              max={today}
+              onChange={(e) => e.target.value && setDay(e.target.value > today ? today : e.target.value)}
+            />
+          </label>
           <button className="icon-btn bare m-flip" type="button" aria-label="Позже" disabled={isNow} onClick={() => shift(1)}>
             <Icon name="back" />
           </button>
@@ -127,8 +138,32 @@ export default function MoneyReport() {
                   </>
                 )}
               </div>
-              {period === 'week' && byDay && rep.days.length > 0 ? (
-                <DayBars days={rep.days} base={base} />
+              {period === 'day' ? (
+                <div className="m-bars m-bars-days" role="group" aria-label="Траты по дням недели — нажмите на день">
+                  {rep.bars.map((b) => {
+                    const on = b.from === rep.from;
+                    return (
+                      <button
+                        key={b.from}
+                        type="button"
+                        className={`m-barcol${b.from === today ? ' now' : ''}${on ? ' on' : ''}`}
+                        aria-pressed={on}
+                        disabled={b.from > today}
+                        aria-label={`${periodRange('day', b.from).title}: ${money(b.spend, base, { trim: true })}`}
+                        onClick={() => setDay(b.from)}
+                      >
+                        <span className="m-barval mono">{b.spend ? formatMinor(b.spend, base, { whole: true }) : ''}</span>
+                        <span className="m-barwrap">
+                          <i style={{ height: `${b.spend ? Math.max(3, Math.round((b.spend / maxBar) * 100)) : 0}%` }} />
+                        </span>
+                        <span className="m-barlbl">
+                          {b.short}
+                          <small>{Number(b.from.slice(8))}</small>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               ) : (
               <div className="m-bars" role="group" aria-label="Траты по периодам">
                 {rep.bars.map((b, i) => {
@@ -154,7 +189,7 @@ export default function MoneyReport() {
                 })}
               </div>
               )}
-              {!(period === 'week' && byDay) && (() => {
+              {period !== 'day' && (() => {
                 // Подпись под столбиками: какой период выбран, с полными датами.
                 const sel = picked ?? rep.bars.length - 1;
                 const bar = rep.bars[sel];
@@ -174,6 +209,12 @@ export default function MoneyReport() {
                   </p>
                 );
               })()}
+              {rep.need && rep.need.no > 0 && (
+                <p className="m-small" style={{ margin: 0 }}>
+                  Можно было без: <span className="mono" style={{ color: 'var(--warm)' }}>{money(rep.need.no, base, { whole: true })}</span>
+                  {rep.spend > 0 && <span className="muted"> · {Math.round((rep.need.no / rep.spend) * 100)}% трат</span>}
+                </p>
+              )}
               {rep.missing_rates.length > 0 && (
                 <p className="m-small" style={{ margin: 0, color: 'var(--warm)' }}>
                   Без операций в {rep.missing_rates.join(', ')}: нет курса (Настройки → Валюты).
@@ -233,30 +274,6 @@ export default function MoneyReport() {
         {aiOn() && <Ask />}
       </main>
     </>
-  );
-}
-
-const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-
-/** Неделя по дням: семь столбиков с суммой над каждым непустым. */
-function DayBars({ days, base }: { days: { day: string; spend: number }[]; base: string }) {
-  const max = Math.max(1, ...days.map((x) => x.spend));
-  const today = localDay();
-  return (
-    <div className="m-bars m-bars-days" role="list" aria-label="Траты по дням недели">
-      {days.map((x, i) => (
-        <div key={x.day} role="listitem" className={`m-barcol${x.day === today ? ' now on' : ''}`} aria-label={`${WD[i]}, ${new Date(`${x.day}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}: ${money(x.spend, base, { trim: true })}`}>
-          <span className="m-barval mono">{x.spend ? formatMinor(x.spend, base, { whole: true }) : ''}</span>
-          <span className="m-barwrap">
-            <i style={{ height: `${x.spend ? Math.max(3, Math.round((x.spend / max) * 100)) : 0}%` }} />
-          </span>
-          <span className="m-barlbl">
-            {WD[i]}
-            <small>{Number(x.day.slice(8))}</small>
-          </span>
-        </div>
-      ))}
-    </div>
   );
 }
 

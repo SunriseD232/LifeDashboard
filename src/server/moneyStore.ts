@@ -104,9 +104,11 @@ export function seedCategories(d: Database.Database, userId: string) {
   for (const g of DEFAULT_CATEGORIES) g.names.forEach((name, i) => add.run(randomUUID(), userId, g.kind, name, i));
 }
 
-interface OpRow extends Omit<MoneyOp, 'mine' | 'author'> {
+interface OpRow extends Omit<MoneyOp, 'mine' | 'author' | 'splits' | 'need'> {
   user_id: string;
   author: string | null;
+  splits: string | null;
+  need: number | null;
 }
 
 /** Операции за период [from, to] (дни YYYY-MM-DD), новые сверху. */
@@ -117,7 +119,7 @@ export function readOps(d: Database.Database, userId: string, from: string, to: 
     .prepare(
       `select o.id, o.user_id, o.kind, o.day, o.account_id, o.amount_minor, o.currency, o.to_account_id, o.to_amount_minor,
          o.to_currency, o.orig_amount_minor, o.orig_currency, o.category_id, c.name as category_name, o.payee, o.note, o.source, o.debt_id,
-         u.login as author, (select count(*) from money_items i where i.op_id = o.id) as items_count
+         o.splits, o.need, u.login as author, (select count(*) from money_items i where i.op_id = o.id) as items_count
        from money_ops o
          join money_accounts a on a.id = o.account_id
          left join money_accounts b on b.id = o.to_account_id
@@ -138,11 +140,31 @@ export function readOps(d: Database.Database, userId: string, from: string, to: 
       items.set(r.op_id, list);
     }
   }
-  return rows.map(({ user_id, author, ...r }) => ({
+  // Траты на несколько категорий: названия частей (у семейной могут быть чужие категории).
+  const splitIds = new Set<string>();
+  const parsed = new Map<string, { category_id: string; amount_minor: number }[]>();
+  for (const r of rows) {
+    if (!r.splits) continue;
+    try {
+      const list = JSON.parse(r.splits) as { category_id: string; amount_minor: number }[];
+      parsed.set(r.id, list);
+      for (const x of list) splitIds.add(x.category_id);
+    } catch {
+      /* испорченная строка — считаем одной категорией */
+    }
+  }
+  const catNames = new Map<string, string>();
+  if (splitIds.size) {
+    const q = d.prepare('select id, name from money_categories where id in (select value from json_each(?))');
+    for (const c of q.all(JSON.stringify([...splitIds])) as { id: string; name: string }[]) catNames.set(c.id, c.name);
+  }
+  return rows.map(({ user_id, author, splits, need, ...r }) => ({
     ...r,
     mine: user_id === userId,
     author: user_id === userId ? null : author,
     ...(r.items_count ? { items: items.get(r.id) ?? [] } : {}),
+    ...(parsed.has(r.id) ? { splits: parsed.get(r.id)!.map((x) => ({ ...x, name: catNames.get(x.category_id) ?? null })) } : {}),
+    ...(need === null || need === undefined ? {} : { need: need === 1 }),
   }));
 }
 
@@ -156,7 +178,9 @@ export function visibleOp(d: Database.Database, userId: string, id: unknown) {
       `select o.* from money_ops o join money_accounts a on a.id = o.account_id left join money_accounts b on b.id = o.to_account_id
        where o.id = ? and (${a.where} or (b.id is not null and ${b.where}))`,
     )
-    .get(id, ...a.params, ...b.params) as { id: string; user_id: string; account_id: string; kind: string; category_id: string | null } | undefined;
+    .get(id, ...a.params, ...b.params) as
+    | { id: string; user_id: string; account_id: string; kind: string; category_id: string | null; splits: string | null; need: number | null }
+    | undefined;
 }
 
 export interface MoneyItem {

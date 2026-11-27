@@ -24,7 +24,7 @@ interface Flow {
   parts: Part[];
   income: { op_id: string; category_id: string | null; base_minor: number; day: string }[];
   /** День и получатель трат — для столбиков и «где больше всего». */
-  ops: Map<string, { day: string; payee: string | null; shared: boolean }>;
+  ops: Map<string, { day: string; payee: string | null; shared: boolean; need: boolean | null }>;
   /** Валюты, для которых нет курса: такие операции не посчитаны. */
   missing: string[];
 }
@@ -55,9 +55,11 @@ export function flow(d: Database.Database, userId: string, from: string, to: str
   const out: Flow = { parts: [], income: [], ops: new Map(), missing: [] };
   const missing = new Set<string>();
   for (const o of ops) {
-    out.ops.set(o.id, { day: o.day, payee: o.payee, shared: shared.get(o.account_id) ?? false });
+    out.ops.set(o.id, { day: o.day, payee: o.payee, shared: shared.get(o.account_id) ?? false, need: o.need ?? null });
     if (o.kind === 'expense') {
-      const p = spendParts(o, items.get(o.id) ?? [], b, base);
+      // Чек делится по позициям; без чека трата на несколько категорий — по своим частям.
+      const split = o.splits?.map((x) => ({ category_id: x.category_id, total_minor: x.amount_minor })) ?? [];
+      const p = spendParts(o, items.get(o.id) ?? split, b, base);
       if (!p.length) missing.add(o.currency);
       out.parts.push(...p);
     } else {
@@ -75,15 +77,21 @@ const sum = (list: { base_minor: number }[]) => list.reduce((s, x) => s + x.base
 export function report(d: Database.Database, userId: string, period: Period, anchor: string, scope: Scope) {
   const cur = periodRange(period, anchor);
   const prev = periodRange(period, anchor, -1);
-  const bars = [-5, -4, -3, -2, -1, 0].map((n) => periodRange(period, anchor, n));
-  const f = flow(d, userId, bars[0].from, cur.to, scope);
+  // День — столбики недели (Пн…Вс), в которую он попадает: можно перейти на соседний день.
+  const bars =
+    period === 'day'
+      ? Array.from({ length: 7 }, (_, i) => periodRange('day', periodRange('week', anchor).from, i))
+      : [-5, -4, -3, -2, -1, 0].map((n) => periodRange(period, anchor, n));
+  const first = bars[0].from < prev.from ? bars[0].from : prev.from;
+  const last = bars[bars.length - 1].to > cur.to ? bars[bars.length - 1].to : cur.to;
+  const f = flow(d, userId, first, last, scope);
   const dayOf = (p: { op_id: string }) => f.ops.get(p.op_id)!.day;
   const inR = (r: { from: string; to: string }) => (p: { op_id: string }) => dayOf(p) >= r.from && dayOf(p) <= r.to;
   const now = f.parts.filter(inR(cur));
   const before = f.parts.filter(inR(prev));
   const names = new Map(readCategories(d, userId).map((c) => [c.id, c.name]));
   // Категория из архива или чужая семейная — имя возьмём из операций.
-  const opNames = new Map(readOps(d, userId, bars[0].from, cur.to).map((o) => [o.category_id, o.category_name]));
+  const opNames = new Map(readOps(d, userId, first, last).flatMap((o) => [[o.category_id, o.category_name] as const, ...(o.splits ?? []).map((x) => [x.category_id, x.name ?? null] as const)]));
   const byCat = new Map<string | null, { spend: number; prev: number }>();
   for (const p of now) byCat.set(p.category_id, { spend: (byCat.get(p.category_id)?.spend ?? 0) + p.base_minor, prev: byCat.get(p.category_id)?.prev ?? 0 });
   for (const p of before) byCat.set(p.category_id, { spend: byCat.get(p.category_id)?.spend ?? 0, prev: (byCat.get(p.category_id)?.prev ?? 0) + p.base_minor });
@@ -106,15 +114,9 @@ export function report(d: Database.Database, userId: string, period: Period, anc
     income: sum(f.income.filter(inR(cur))),
     prev_spend: sum(before),
     prev_income: sum(f.income.filter(inR(prev))),
+    // Отмеченные траты: нужные и те, без которых можно было обойтись.
+    need: { yes: sum(now.filter((p) => f.ops.get(p.op_id)!.need === true)), no: sum(now.filter((p) => f.ops.get(p.op_id)!.need === false)) },
     bars: bars.map((r) => ({ from: r.from, to: r.to, short: r.short, spend: sum(f.parts.filter(inR(r))), income: sum(f.income.filter(inR(r))) })),
-    // Неделя по дням: Пн…Вс — где именно ушли деньги.
-    days:
-      period === 'week'
-        ? Array.from({ length: 7 }, (_, i) => {
-            const day = new Date(Date.parse(`${cur.from}T00:00:00Z`) + i * 864e5).toISOString().slice(0, 10);
-            return { day, spend: sum(now.filter((p) => dayOf(p) === day)) };
-          })
-        : [],
     categories: [...byCat]
       .map(([id, v]) => ({ id, name: id ? (names.get(id) ?? opNames.get(id) ?? 'Категория') : 'Без категории', spend: v.spend, prev: v.prev }))
       .filter((c) => c.spend > 0 || c.prev > 0)

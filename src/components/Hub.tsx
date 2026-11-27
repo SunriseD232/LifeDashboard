@@ -14,6 +14,7 @@ import { shortDate } from '@/lib/tasks';
 import { timeline, leftToday, type Row } from '@/lib/timeline';
 import { temp } from '@/lib/weather';
 import { plannedFor } from '@/lib/workouts';
+import { enablePush, pushState, type PushState } from '@/lib/pushClient';
 import { AiButton } from './Ai';
 import { useApp } from './AppShell';
 import Composer, { type ComposerStart } from './Composer';
@@ -41,6 +42,93 @@ function greeting(h: number): string {
   return 'Добрый вечер';
 }
 
+/** Точное время до секунды; тикает само, не перерисовывая главную. */
+function HubClock() {
+  const [t, setT] = useState<Date | null>(null);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    // Ровно на смене секунды, а не через 1000 мс от открытия — иначе часы «отстают».
+    const tick = () => {
+      const d = new Date();
+      setT(d);
+      timer = setTimeout(tick, 1000 - d.getMilliseconds() + 5);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, []);
+  if (!t) return null;
+  const two = (n: number) => String(n).padStart(2, '0');
+  return (
+    <time className="hub-clock mono" dateTime={t.toISOString()} aria-label={`Время ${two(t.getHours())}:${two(t.getMinutes())}`}>
+      {two(t.getHours())}:{two(t.getMinutes())}:{two(t.getSeconds())}
+    </time>
+  );
+}
+
+const NUDGE_HIDE = 'hub:pushNudgeHidden';
+const NUDGE_DAYS = 7;
+
+/**
+ * Уведомления на этом устройстве выключены (в приложении с экрана «Домой» или
+ * в браузере, где push есть) — небольшая плашка на главной: включить одним
+ * нажатием. Крестик прячет её на неделю.
+ */
+function PushNudge({ toast }: { toast: (m: string) => void }) {
+  const [state, setState] = useState<PushState>('loading');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    try {
+      const hidden = Number(localStorage.getItem(NUDGE_HIDE) ?? 0);
+      if (hidden && Date.now() - hidden < NUDGE_DAYS * 864e5) return;
+    } catch {
+      /* приватный режим — просто покажем */
+    }
+    pushState()
+      .then(setState)
+      .catch(() => setState('unsupported'));
+  }, []);
+  if (state !== 'off' && state !== 'denied') return null;
+
+  const hide = () => {
+    try {
+      localStorage.setItem(NUDGE_HIDE, String(Date.now()));
+    } catch {
+      /* не запомним — покажем в следующий раз */
+    }
+    setState('loading');
+  };
+  const turnOn = async () => {
+    setBusy(true);
+    try {
+      const next = await enablePush();
+      setState(next);
+      if (next === 'on') toast('Уведомления включены');
+    } catch (e) {
+      toast((e as Error).message || 'Не получилось включить уведомления.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="hub-nudge" role="status">
+      <Icon name="bell" size={18} />
+      <span className="hub-nudge-t">{state === 'denied' ? 'Уведомления запрещены' : 'Уведомления выключены'}</span>
+      {state === 'off' ? (
+        <button className="btn btn-ghost hub-nudge-go" type="button" disabled={busy} onClick={turnOn}>
+          {busy ? 'Включаю…' : 'Включить'}
+        </button>
+      ) : (
+        <Link className="btn btn-ghost hub-nudge-go" href="/settings">
+          Как включить
+        </Link>
+      )}
+      <button className="icon-btn bare" type="button" aria-label="Скрыть на неделю" title="Скрыть на неделю" onClick={hide}>
+        <Icon name="x" size={16} />
+      </button>
+    </div>
+  );
+}
+
 /** Данные «Денег» для плиток: раздел закрыт или не настроен — null. */
 function useMoneyState(): MoneyState | null {
   const [s, setS] = useState<MoneyState | null>(null);
@@ -57,7 +145,7 @@ function useMoneyState(): MoneyState | null {
 }
 
 export default function Hub() {
-  const { data, now } = useApp();
+  const { data, now, toast } = useApp();
   const router = useRouter();
   const m = useMoneyState();
   const { city, w } = useWeather();
@@ -152,7 +240,9 @@ export default function Hub() {
       />
       <header className="hub-head">
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="hub-date">{dayText.charAt(0).toUpperCase() + dayText.slice(1)}</div>
+          <div className="hub-date">
+            {dayText.charAt(0).toUpperCase() + dayText.slice(1)} <HubClock />
+          </div>
           <h1 className="h1 display" style={{ margin: 0 }}>
             {greeting(now.getHours())}
           </h1>
@@ -170,6 +260,7 @@ export default function Hub() {
 
       {/* Позвали в семью — ответить можно сразу, не ища настройки. */}
       <InviteList />
+      <PushNudge toast={toast} />
 
       {/* На компьютере нижнего меню нет — «Записать» прямо на главной. */}
       <form

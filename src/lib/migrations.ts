@@ -1107,6 +1107,18 @@ export const MIGRATIONS: Migration[] = [
     );
     `),
   },
+  {
+    version: 25,
+    name: 'Деньги: трата на несколько категорий и «нужно / можно было без»',
+    up: (db) =>
+      db.exec(`
+    -- JSON [{"category_id","amount_minor"}] в валюте счёта, в сумме — вся трата;
+    -- null — одна категория (category_id). category_id тогда — первая часть.
+    alter table money_ops add column splits text;
+    -- 1 — нужная трата, 0 — можно было без, null — не отмечено.
+    alter table money_ops add column need integer;
+    `),
+  },
 ];
 
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
