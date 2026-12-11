@@ -239,9 +239,11 @@ async function tick(): Promise<void> {
       }
     }
 
-    // Итоги недели — в воскресенье в 19:00 (после тихих часов, если 19:00 в них).
+    // Итоги недели — в воскресенье в 19:00; если это тихие часы — за час до их начала
+    // (не утром: неделя ещё не кончилась, а в понедельник уже не воскресенье).
     if (weekday(lp.day) === 0) {
-      const late = lp.minutes - minutesOf(outOfQuiet('19:00', quiet));
+      const at = inQuiet(19 * 60, quiet) && quiet ? Math.max(12 * 60, minutesOf(quiet.from) - 60) : 19 * 60;
+      const late = lp.minutes - at;
       if (late >= 0 && late <= WINDOW_MIN && mark(`week:${userId}`, 'week')) {
         try {
           const lines = weekLines(weekSummary(d, userId, lp.day));

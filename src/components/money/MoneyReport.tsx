@@ -89,6 +89,9 @@ export default function MoneyReport() {
       .then((r) => !stop && (setRep(r), setPicked(null)))
       .catch((e) => !stop && setError((e as Error).message));
     // Выводы и (для «Дней») календарь месяца — отдельными запросами, отчёт не ждёт их.
+    // Старые сразу убираем: не показывать бюджет месяца на вкладке «Неделя».
+    setIns(null);
+    if (period !== 'day') setCal(null);
     api<Insights>(`money/report/insights?period=${period}&day=${day}&scope=${scope}&today=${localDay()}`)
       .then((r) => !stop && setIns(r))
       .catch(() => !stop && setIns(null));
@@ -194,7 +197,7 @@ export default function MoneyReport() {
                   Главная причина — {ins.reason.name}: <span className="mono m-up">+{money(ins.reason.delta_minor, base, { whole: true })}</span>.
                 </p>
               )}
-              {ins?.budget && (
+              {ins?.budget && ins.budget.limit > 0 && (
                 <div style={{ marginTop: 6 }}>
                   <div className="m-row-between m-small muted">
                     <span>

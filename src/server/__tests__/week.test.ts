@@ -1,13 +1,18 @@
 import Database from 'better-sqlite3';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { migrate } from '@/lib/migrations';
-import { weekLines, weekOf, weekSummary } from '../weekSummary';
+
+// userLogin() ходит в общую базу — подменяем, чтобы тест не трогал data/lifedashboard.db.
+let current: Database.Database;
+vi.mock('@/lib/db', () => ({ db: () => current }));
+const { weekLines, weekOf, weekSummary } = await import('../weekSummary');
 
 function setup() {
   const d = new Database(':memory:');
   d.pragma('foreign_keys = ON');
   migrate(d);
   d.prepare("insert into users (id, login, password_hash) values ('me', 'me', 'x')").run();
+  current = d;
   return d;
 }
 
