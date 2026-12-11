@@ -1,11 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { findProduct, formatQty, mergeInto, type ShoppingItem } from '@/lib/kitchen';
+import { findProduct, formatQty, mergeInto, normName, type ShoppingItem } from '@/lib/kitchen';
 import { CATEGORY_LABELS, SEED_RECIPES, type Category } from '@/lib/kitchenSeed';
+import { CATALOG_RECIPES } from '@/lib/recipeCatalog';
 import { notifyFamily } from '../familyEvents';
 import { householdOf } from '../household';
 import { HttpError, text, type Ctx } from '../http';
 import { fridge } from '../fridge';
-import { findRecipe, productByName, readProducts, scopeOf, shoppingList } from '../kitchenStore';
+import { findRecipe, productByName, readProducts, readRecipes, scopeOf, shoppingList } from '../kitchenStore';
+
+/** Весь каталог: базовые рецепты и большой список. */
+const ALL_RECIPES = [...SEED_RECIPES, ...CATALOG_RECIPES];
 
 const CATEGORIES = new Set(Object.keys(CATEGORY_LABELS));
 const UNITS = new Set(['г', 'кг', 'мл', 'л', 'шт.', 'ст. л.', 'ч. л.', 'стакан', 'зубчик', 'ломтик', 'банка', 'пучок', 'упак.']);
@@ -52,6 +56,7 @@ function writeIngredients(d: Ctx['d'], recipeId: string, list: { product_id: str
  *  pantry           POST { name } — есть дома; DELETE pantry/:productId — кончилось;
  *  recipes          POST, PATCH/DELETE recipes/:id — рецепты (свои или общие семьи);
  *  seed             POST — базовые рецепты (src/lib/kitchenSeed.ts), если своих ещё нет;
+ *  catalog          GET — каталог рецептов (src/lib/recipeCatalog.ts) с пометкой «уже есть»; POST { titles } — добавить себе;
  *  shopping         POST { items: [{ product_id, qty, unit, recipe }] } — в покупки;
  *                   ответ { added } — для «Отменить» (shopping/undo);
  *  shopping/clear   POST — убрать купленное;
@@ -131,6 +136,40 @@ export function kitchen(ctx: Ctx): unknown {
       d.prepare('delete from recipes where id = ?').run(r.id);
       return { ok: true };
     }
+  }
+
+  // ---- каталог: список и «добавить себе» ----
+  if (id === 'catalog' && method === 'GET') {
+    const mine = new Set(readRecipes(d, userId).map((r) => normName(r.title)));
+    return { recipes: ALL_RECIPES.map((r) => ({ ...r, added: mine.has(normName(r.title)) })) };
+  }
+  if (id === 'catalog' && method === 'POST') {
+    const want = new Set((Array.isArray(body.titles) ? body.titles : []).filter((t): t is string => typeof t === 'string').map(normName));
+    if (!want.size) throw new HttpError(400, 'Выберите рецепт.');
+    const hh = householdOf(d, userId);
+    const mine = new Set(readRecipes(d, userId).map((r) => normName(r.title)));
+    let added = 0;
+    d.transaction(() => {
+      for (const s of ALL_RECIPES) {
+        const n = normName(s.title);
+        if (!want.has(n) || mine.has(n)) continue;
+        const rid = randomUUID();
+        d.prepare('insert into recipes (id, user_id, household_id, title, category, minutes, servings, steps) values (?, ?, ?, ?, ?, ?, ?, ?)').run(
+          rid,
+          userId,
+          hh,
+          s.title,
+          s.category,
+          s.minutes,
+          s.servings,
+          JSON.stringify(s.steps),
+        );
+        writeIngredients(d, rid, s.ingredients.map(([name, qty, unit]) => ({ product_id: productByName(d, userId, name).id, qty, unit })));
+        mine.add(n);
+        added++;
+      }
+    })();
+    return { added };
   }
 
   // ---- базовые рецепты ----

@@ -2,15 +2,18 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
+import { plural } from '@/lib/dates';
 import { findProduct, groupOf, match, normName, type Match, type Product, type Recipe } from '@/lib/kitchen';
 import { CATEGORY_LABELS, deptRank, SEED_RECIPES, type Category } from '@/lib/kitchenSeed';
 import type { ChecklistItem } from '@/lib/types';
+import { AiButton, useAiReady } from './Ai';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 import Empty from './Empty';
-import Fridge from './Fridge';
+import { FridgeRow, ReceiptInput, ReceiptReview } from './Fridge';
+import type { FridgeDraft } from '@/lib/fridge';
 import { MenuPlanner, PantryPhoto, StoreMode } from './KitchenAi';
 import { Fab, useIsPhone } from './Phone';
 import Swipe from './Swipe';
@@ -108,29 +111,54 @@ export function RecipeCard({ r, m, byId }: { r: Recipe; m: Match; byId: Map<stri
 
 // ---------------------------------------------------------------- что есть дома
 
-function Pantry() {
+/**
+ * «Дома» — один список того, что есть: продукты из чеков (с количеством и
+ * КБЖУ внутри карточки) и отмеченные «есть» без чека. Кончилось — убрать или
+ * сразу в покупки.
+ */
+function Home() {
   const { k, byId, setHave, addHave } = useKitchen();
   const { reload, toast } = useApp();
+  const [name, setName] = useState('');
+  const [draft, setDraft] = useState<FridgeDraft[] | null>(null);
+  const fridge = k.fridge;
+  const inFridge = new Set(fridge.map((f) => f.product_id).filter(Boolean));
+  // «Всегда есть» (соль, вода…) не показываем — они и так считаются.
+  const plain = k.pantry.map((id) => byId.get(id)).filter((p): p is Product => !!p && !p.basic && !inFridge.has(p.id));
+  const count = fridge.length + plain.length;
+
   const addMany = async (names: string[]) => {
     try {
-      for (const name of names) await api('kitchen/pantry', 'POST', { name });
+      for (const n of names) await api('kitchen/pantry', 'POST', { name: n });
       await reload();
       toast(`Добавлено: ${names.length}`);
     } catch (e) {
       toast((e as Error).message);
     }
   };
-  const [name, setName] = useState('');
-  const have = k.pantry.map((id) => byId.get(id)).filter(Boolean) as Product[];
+  const toShop = async (productId: string | null, title: string) => {
+    try {
+      await api('kitchen/shopping', 'POST', { items: [productId ? { product_id: productId } : { name: title }] });
+      await reload();
+      toast(`«${title}» — в покупках`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
 
+  if (draft) return <ReceiptReview items={draft} onDone={() => setDraft(null)} />;
   return (
-    <section className="card" aria-labelledby="pantry-title">
-      <h2 className="card-title display" id="pantry-title">
-        Что есть дома
-      </h2>
-      <p className="hide-phone" style={{ margin: '-8px 0 0', fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
-        Подберу, что приготовить. Купленное в «Покупках» попадает сюда само. Соль, перец, вода и масло считаются всегда.
-      </p>
+    <section className="card" aria-labelledby="home-title" style={{ maxWidth: 760 }}>
+      <div className="card-head">
+        <h2 className="card-title display" id="home-title">
+          Дома
+        </h2>
+        {count > 0 && (
+          <span className="card-link" style={{ color: 'var(--muted)', fontWeight: 500 }}>
+            {plural(count, 'продукт', 'продукта', 'продуктов')}
+          </span>
+        )}
+      </div>
       <form
         style={{ display: 'flex', gap: 8 }}
         onSubmit={(e) => {
@@ -148,17 +176,27 @@ function Pantry() {
           <Icon name="plus" size={18} />
         </button>
       </form>
-      {have.length === 0 ? (
-        <p style={{ margin: 0, color: 'var(--muted)', fontSize: 'calc(14px * var(--fs))' }}>Пока пусто. Напишите, что есть: «яйца», «молоко».</p>
+      <ReceiptInput onFound={setDraft} />
+      {count === 0 ? (
+        <p style={{ margin: 0, color: 'var(--muted)', fontSize: 'calc(14px * var(--fs))' }}>
+          Пока пусто. Напишите, что есть, загрузите чек — или запишите чек в «Деньгах» с галочкой «Еду — в Кухню». Купленное в «Купить» попадает сюда само.
+        </p>
       ) : (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          {have.map((p) => (
-            <span key={p.id} className="chip chip-on">
-              {p.name}
-              <button className="chip-x" type="button" aria-label={`Кончилось: ${p.name}`} onClick={() => setHave(p, false)}>
-                <Icon name="x" size={14} />
+        <div>
+          {fridge.map((i) => (
+            <FridgeRow key={i.id} i={i} onToShop={() => toShop(i.product_id, i.product ?? i.title)} />
+          ))}
+          {plain.map((p) => (
+            <div key={p.id} className="task-row" style={{ borderBottom: '1px solid var(--line)', padding: '6px 0' }}>
+              <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{p.name}</span>
+              <button className="btn btn-ghost" type="button" style={{ minHeight: 36, padding: '0 10px' }} onClick={() => toShop(p.id, p.name).then(() => setHave(p, false))}>
+                <Icon name="cart" size={16} />
+                Купить
               </button>
-            </span>
+              <button className="icon-btn bare" type="button" aria-label={`Кончилось: ${p.name}`} onClick={() => setHave(p, false)}>
+                <Icon name="x" size={16} />
+              </button>
+            </div>
           ))}
         </div>
       )}
@@ -217,21 +255,23 @@ function Recipes() {
 
   if (k.recipes.length === 0) {
     return (
-      <Empty
-        icon="pot"
-        title="Рецептов пока нет"
-        action={seeding ? 'Добавляем…' : `Добавить ${SEED_RECIPES.length} домашних: омлет, борщ, плов…`}
-        onAction={seed}
-        busy={seeding}
-        secondary="Свой рецепт"
-        onSecondary={() => router.push('/kitchen/new')}
-      />
+      <>
+        <Empty
+          icon="pot"
+          title="Рецептов пока нет"
+          action="Выбрать из каталога"
+          onAction={() => router.replace('/kitchen?tab=catalog')}
+          secondary={seeding ? 'Добавляем…' : `Сразу ${SEED_RECIPES.length} домашних: омлет, борщ, плов…`}
+          onSecondary={seed}
+        />
+        <RecipeTools />
+      </>
     );
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-      <MenuPlanner />
+      <RecipeTools />
       <div style={{ position: 'relative' }}>
         <span style={{ position: 'absolute', left: 12, top: 12, color: 'var(--muted)' }}>
           <Icon name="search" size={18} />
@@ -282,7 +322,181 @@ function Recipes() {
             </section>
           )),
       )}
+      {/* План меню нужен редко — внизу, свёрнутым. */}
+      <details>
+        <summary className="group-title" style={{ cursor: 'pointer', minHeight: 32, padding: 0 }}>
+          План меню на несколько дней
+        </summary>
+        <div style={{ marginTop: 10 }}>
+          <MenuPlanner />
+        </div>
+      </details>
     </div>
+  );
+}
+
+/** Где взять рецепты: каталог, свой из текста или фото, «придумай из того, что есть». */
+function RecipeTools() {
+  const router = useRouter();
+  const { toast } = useApp();
+  const ai = useAiReady();
+  const [busy, setBusy] = useState(false);
+  const invent = async () => {
+    setBusy(true);
+    try {
+      const { recipe } = await api<{ recipe: unknown }>('ai/invent', 'POST', {});
+      sessionStorage.setItem('recipe:draft', JSON.stringify(recipe));
+      router.push('/kitchen/new');
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <button className="btn btn-primary" type="button" onClick={() => router.replace('/kitchen?tab=catalog')}>
+        <Icon name="list" size={18} />
+        Каталог рецептов
+      </button>
+      <Link className="btn btn-ghost" href="/kitchen/new">
+        <Icon name="plus" size={18} />
+        Из текста, ссылки или фото
+      </Link>
+      {ai && (
+        <AiButton busy={busy} onClick={invent}>
+          {busy ? 'Придумываю…' : 'Придумай из того, что есть'}
+        </AiButton>
+      )}
+    </div>
+  );
+}
+
+interface CatalogRecipe {
+  title: string;
+  category: Category;
+  minutes: number;
+  servings: number;
+  ingredients: [string, number | null, string | null][];
+  steps: string[];
+  added: boolean;
+}
+
+/** Каталог: ищем, смотрим, что есть дома, и добавляем себе по одному. */
+function Catalog() {
+  const { k, pantry } = useKitchen();
+  const { reload, toast } = useApp();
+  const router = useRouter();
+  const [list, setList] = useState<CatalogRecipe[] | null>(null);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState<Category | null>(null);
+  const [quick, setQuick] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+  useEffect(() => {
+    api<{ recipes: CatalogRecipe[] }>('kitchen/catalog')
+      .then((r) => setList(r.recipes))
+      .catch((e) => toast((e as Error).message));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const missingOf = (r: CatalogRecipe) =>
+    r.ingredients
+      .filter(([name, qty]) => {
+        const p = findProduct(k.products, name);
+        if (p?.basic) return false;
+        return qty !== null && !(p && pantry.has(p.id));
+      })
+      .map(([name]) => name);
+  const needle = normName(q);
+  const shown = (list ?? [])
+    .filter((r) => (!cat || r.category === cat) && (!quick || r.minutes <= 20))
+    .filter((r) => !needle || normName(r.title).includes(needle) || r.ingredients.some(([n]) => normName(n).includes(needle)))
+    .map((r) => ({ r, miss: missingOf(r) }))
+    .sort((a, b) => a.miss.length - b.miss.length || a.r.title.localeCompare(b.r.title));
+
+  const add = async (r: CatalogRecipe) => {
+    setAdding(r.title);
+    try {
+      await api('kitchen/catalog', 'POST', { titles: [r.title] });
+      setList((l) => l?.map((x) => (x.title === r.title ? { ...x, added: true } : x)) ?? null);
+      await reload();
+      toast(`«${r.title}» — в ваших рецептах`);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setAdding(null);
+    }
+  };
+
+  return (
+    <section className="card" aria-labelledby="cat-title" style={{ maxWidth: 820 }}>
+      <div className="card-head">
+        <h2 className="card-title display" id="cat-title">
+          <button className="icon-btn bare" type="button" aria-label="Назад к рецептам" onClick={() => router.replace('/kitchen?tab=recipes')}>
+            <Icon name="back" size={18} />
+          </button>
+          Каталог рецептов
+        </h2>
+        {list && <span className="card-link" style={{ color: 'var(--muted)', fontWeight: 500 }}>{list.length}</span>}
+      </div>
+      <label className="sr-only" htmlFor="cat-q">
+        Найти в каталоге
+      </label>
+      <input id="cat-q" className="field" placeholder="Название или продукт: «курица», «творог»" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div role="group" aria-label="Фильтр" className="chip-scroll" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <button className="chip" type="button" aria-pressed={!cat} onClick={() => setCat(null)}>
+          Все
+        </button>
+        {(Object.keys(CATEGORY_LABELS) as Category[]).map((c) => (
+          <button key={c} className="chip" type="button" aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)}>
+            {CATEGORY_LABELS[c]}
+          </button>
+        ))}
+        <button className="chip" type="button" aria-pressed={quick} onClick={() => setQuick(!quick)}>
+          до 20 мин
+        </button>
+      </div>
+      {!list && <p style={{ margin: 0, color: 'var(--muted)' }}>Загружаю…</p>}
+      {list && shown.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>Ничего не нашлось.</p>}
+      <div>
+        {shown.slice(0, 80).map(({ r, miss }) => (
+          <div key={r.title} style={{ borderBottom: '1px solid var(--line)', padding: '8px 0' }}>
+            <div className="task-row" style={{ gap: 10 }}>
+              <button type="button" className="bare" style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 0, padding: 0, color: 'inherit', cursor: 'pointer' }} aria-expanded={open === r.title} onClick={() => setOpen(open === r.title ? null : r.title)}>
+                <b style={{ display: 'block' }}>{r.title}</b>
+                <small style={{ color: 'var(--muted)' }}>
+                  {minutesLabel(r.minutes)} · {miss.length ? `нет: ${miss.slice(0, 3).join(', ')}${miss.length > 3 ? ` +${miss.length - 3}` : ''}` : 'всё есть дома'}
+                </small>
+              </button>
+              {r.added ? (
+                <span className="chip chip-on" aria-label="Уже в ваших рецептах">
+                  <Icon name="check" size={14} />
+                  есть
+                </span>
+              ) : (
+                <button className="btn btn-ghost" type="button" disabled={adding === r.title} onClick={() => add(r)} aria-label={`Добавить «${r.title}»`}>
+                  <Icon name="plus" size={16} />
+                  Себе
+                </button>
+              )}
+            </div>
+            {open === r.title && (
+              <div style={{ fontSize: 'calc(14px * var(--fs))', paddingTop: 6 }}>
+                <p style={{ margin: '0 0 6px', color: 'var(--muted)' }}>
+                  {r.ingredients.map(([n, qty, unit]) => (qty === null ? n : `${n} ${String(qty).replace('.', ',')} ${unit ?? ''}`.trim())).join(' · ')}
+                </p>
+                <ol style={{ margin: 0, paddingLeft: 18 }}>
+                  {r.steps.map((st, i) => (
+                    <li key={i}>{st}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {shown.length > 80 && <p style={{ margin: 0, color: 'var(--muted)', fontSize: 'calc(13px * var(--fs))' }}>Показаны первые 80 — уточните поиск.</p>}
+    </section>
   );
 }
 
@@ -420,13 +634,35 @@ export function Shopping() {
 // ---------------------------------------------------------------- экран
 
 /** Кухня: рецепты с подбором по «что есть дома» и список покупок. */
+type KitchenTab = 'home' | 'shopping' | 'recipes' | 'catalog';
+const TAB_KEY = 'kitchen:tab';
+
 export default function Kitchen() {
   const { data } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const phone = useIsPhone();
   const q = params.get('tab');
-  const tab = q === 'shopping' ? 'shopping' : q === 'fridge' ? 'fridge' : q === 'pantry' && phone ? 'pantry' : 'recipes';
+  // Старые ссылки: «pantry» и «fridge» теперь одна вкладка «Дома».
+  const fromUrl: KitchenTab | null = q === 'shopping' ? 'shopping' : q === 'pantry' || q === 'fridge' || q === 'home' ? 'home' : q === 'catalog' ? 'catalog' : q === 'recipes' ? 'recipes' : null;
+  const [last, setLast] = useState<KitchenTab>('recipes');
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(TAB_KEY);
+      if (v === 'home' || v === 'shopping' || v === 'recipes') setLast(v);
+    } catch {
+      /* приватный режим */
+    }
+  }, []);
+  const tab = fromUrl ?? last;
+  const go = (t: KitchenTab) => {
+    try {
+      if (t !== 'catalog') localStorage.setItem(TAB_KEY, t);
+    } catch {
+      /* не запомним */
+    }
+    router.replace(`/kitchen?tab=${t}`);
+  };
   const toBuy = data.items.filter((i) => i.checklist_id === data.kitchen.shopping_id && !i.done).length;
 
   return (
@@ -437,23 +673,18 @@ export default function Kitchen() {
           Кухня
         </h1>
         <div className="tabs-row kitchen-tabs" role="group" aria-label="Раздел кухни">
-          <button type="button" aria-pressed={tab === 'recipes'} onClick={() => router.replace('/kitchen')}>
-            Рецепты
+          <button type="button" aria-pressed={tab === 'home'} onClick={() => go('home')}>
+            Дома
           </button>
-          {phone && (
-            <button type="button" aria-pressed={tab === 'pantry'} onClick={() => router.replace('/kitchen?tab=pantry')}>
-              Дома
-            </button>
-          )}
-          <button type="button" aria-pressed={tab === 'fridge'} onClick={() => router.replace('/kitchen?tab=fridge')}>
-            Холодильник
-          </button>
-          <button type="button" aria-pressed={tab === 'shopping'} onClick={() => router.replace('/kitchen?tab=shopping')}>
+          <button type="button" aria-pressed={tab === 'shopping'} onClick={() => go('shopping')}>
             <span className="hide-phone" style={{ display: 'inline-flex' }}>
               <Icon name="cart" size={16} />
             </span>
-            Покупки
+            Купить
             {toBuy > 0 && <span className="badge">{toBuy}</span>}
+          </button>
+          <button type="button" aria-pressed={tab === 'recipes' || tab === 'catalog'} onClick={() => go('recipes')}>
+            Готовить
           </button>
         </div>
         <Link className="btn btn-ghost hide-phone" href="/kitchen/new">
@@ -463,20 +694,18 @@ export default function Kitchen() {
       </div>
       {tab === 'shopping' ? (
         <Shopping />
-      ) : tab === 'fridge' ? (
-        <Fridge />
+      ) : tab === 'home' ? (
+        <Home />
+      ) : tab === 'catalog' ? (
+        <Catalog />
       ) : phone ? (
-        tab === 'pantry' ? (
-          <Pantry />
-        ) : (
-          <>
-            <Recipes />
-            <Fab label="Новый рецепт" onClick={() => router.push('/kitchen/new')} />
-          </>
-        )
+        <>
+          <Recipes />
+          <Fab label="Новый рецепт" onClick={() => router.push('/kitchen/new')} />
+        </>
       ) : (
         <div className="kitchen-layout">
-          <Pantry />
+          <Home />
           <Recipes />
         </div>
       )}

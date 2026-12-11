@@ -141,6 +141,28 @@ export async function ai({ d, userId, method, body, id }: Ctx): Promise<unknown>
       return { recipe };
     }
 
+    // ---- «Придумай из того, что есть» ----
+    case 'invent': {
+      const products = readProducts(d);
+      const byId = new Map(products.map((p) => [p.id, p]));
+      const have = readPantry(d, scopeOf(d, userId)).map((x) => byId.get(x)?.name).filter(Boolean);
+      if (have.length < 2) throw new HttpError(400, 'Отметьте в «Дома» хотя бы пару продуктов — придумаю из них.');
+      const prefs = text(body.prefs, 200, 'Пожелания', true);
+      const known = readRecipes(d, userId).map((r) => r.title);
+      const raw = await askJson(d, userId, {
+        system:
+          'Придумай одно домашнее блюдо в основном из продуктов, что есть дома (соль, перец, масло, вода — всегда есть). ' +
+          'Можно 1–2 недостающих простых продукта. Не предлагай блюда из списка «уже есть». Названия ингредиентов — в именительном падеже, как в справочнике. ' +
+          'Единицы — только: г, кг, мл, л, шт., ст. л., ч. л., стакан, зубчик, ломтик, банка, пучок, упак.; «по вкусу» — qty null. Шаги — коротко, по порядку. ' +
+          'Ответ строго JSON: {"title":"…","category":"breakfast|lunch|dinner|salad|dessert","minutes":число,"servings":число,"ingredients":[{"name":"…","qty":число или null,"unit":"…" или null}],"steps":["…"]}',
+        user: `Дома есть: ${have.join(', ')}.\nУже есть рецепты: ${known.slice(0, 80).join('; ') || 'нет'}.${prefs ? `\nПожелания: ${prefs}` : ''}\nСправочник продуктов: ${products.map((p) => p.name).join(', ')}`,
+        maxTokens: 2500,
+      });
+      const recipe = parseRecipe(raw);
+      if (!recipe) throw new HttpError(502, 'Не получилось придумать — попробуйте ещё раз.');
+      return { recipe };
+    }
+
     // ---- сводка дня ----
     case 'summary': {
       // day — день, выбранный в календаре на Главной; без него — сегодня.

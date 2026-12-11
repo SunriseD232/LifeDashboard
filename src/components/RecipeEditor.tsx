@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { CATEGORY_LABELS, type Category } from '@/lib/kitchenSeed';
 import { useApp } from './AppShell';
@@ -42,6 +42,28 @@ export default function RecipeEditor({ id }: { id?: string }) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [filling, setFilling] = useState(false);
 
+  const apply = (r2: RecipeDraft) => {
+    setTitle(r2.title);
+    setCategory(r2.category);
+    setMinutes(r2.minutes ? String(r2.minutes) : '');
+    setServings(String(r2.servings));
+    setRows(r2.ingredients.map((i) => ({ name: i.name, qty: i.qty === null ? '' : String(i.qty), unit: i.unit ?? 'г' })));
+    setSteps(r2.steps.join('\n'));
+  };
+
+  // «Придумай из того, что есть» на Кухне кладёт черновик сюда — заполняем форму.
+  useEffect(() => {
+    if (id) return;
+    try {
+      const raw = sessionStorage.getItem('recipe:draft');
+      if (!raw) return;
+      sessionStorage.removeItem('recipe:draft');
+      apply(JSON.parse(raw) as RecipeDraft);
+    } catch {
+      /* нет черновика — пустая форма */
+    }
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** ИИ: текст, ссылка или фото → поля формы (сохраняет человек сам). */
   const fill = async () => {
     setFilling(true);
@@ -52,12 +74,7 @@ export default function RecipeEditor({ id }: { id?: string }) {
         text: isUrl ? undefined : source.trim() || undefined,
         image: photo ?? undefined,
       });
-      setTitle(r2.title);
-      setCategory(r2.category);
-      setMinutes(r2.minutes ? String(r2.minutes) : '');
-      setServings(String(r2.servings));
-      setRows(r2.ingredients.map((i) => ({ name: i.name, qty: i.qty === null ? '' : String(i.qty), unit: i.unit ?? 'г' })));
-      setSteps(r2.steps.join('\n'));
+      apply(r2);
       toast('Заполнено — проверьте и сохраните');
     } catch (err) {
       toast((err as Error).message);

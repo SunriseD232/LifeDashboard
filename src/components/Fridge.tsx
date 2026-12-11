@@ -65,7 +65,7 @@ function Warning({ list }: { list: Pick<FridgeDraft, 'source' | 'confidence'>[] 
 
 // ---------------------------------------------------------------- чек
 
-function ReceiptReview({ items, onDone }: { items: FridgeDraft[]; onDone: () => void }) {
+export function ReceiptReview({ items, onDone }: { items: FridgeDraft[]; onDone: () => void }) {
   const { reload, toast } = useApp();
   const [pick, setPick] = useState(() => items.map((i) => i.food));
   const [busy, setBusy] = useState(false);
@@ -123,7 +123,7 @@ function ReceiptReview({ items, onDone }: { items: FridgeDraft[]; onDone: () => 
   );
 }
 
-function ReceiptInput({ onFound }: { onFound: (items: FridgeDraft[]) => void }) {
+export function ReceiptInput({ onFound }: { onFound: (items: FridgeDraft[]) => void }) {
   const { toast } = useApp();
   const ready = useAiReady();
   const input = useRef<HTMLInputElement>(null);
@@ -241,7 +241,7 @@ function NutrForm({ init, onSave, onCancel }: { init: Nutrition | null; onSave: 
   );
 }
 
-function FridgeRow({ i }: { i: FridgeItem }) {
+export function FridgeRow({ i, onToShop }: { i: FridgeItem; onToShop?: () => void }) {
   const { mutate, reload, toast } = useApp();
   const ready = useAiReady();
   const input = useRef<HTMLInputElement>(null);
@@ -299,16 +299,19 @@ function FridgeRow({ i }: { i: FridgeItem }) {
           <span className="mono" style={small}>
             {amountLabel(i)}
           </span>
+        </span>
+      </summary>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8 }}>
+        {/* КБЖУ нужны редко — внутри карточки, а не в списке. */}
+        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          {i.nutr ? <NutrLine n={i.nutr} per={per100(i)} /> : <span style={small}>КБЖУ неизвестно</span>}
           <Trust i={i} />
         </span>
-        {i.nutr ? <NutrLine n={i.nutr} per={per100(i)} /> : <span style={small}>КБЖУ неизвестно</span>}
         {total && (
           <span style={small}>
             {i.qty === 1 ? 'в упаковке' : 'всего'} ≈ {total.kcal} ккал · Б {total.protein} · Ж {total.fat} · У {total.carbs}
           </span>
         )}
-      </summary>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8 }}>
         {i.source === 'ai' && <span style={{ ...small, color: 'var(--ink)' }}>{i.note ?? trustLabel(i.source, i.confidence).hint}</span>}
         {i.title !== i.name && <span style={small}>В чеке: {i.name}</span>}
         {edit ? (
@@ -336,6 +339,19 @@ function FridgeRow({ i }: { i: FridgeItem }) {
               <Icon name="trash" size={16} />
               Кончилось
             </button>
+            {onToShop && (
+              <button
+                className="btn btn-ghost"
+                type="button"
+                onClick={() => {
+                  onToShop();
+                  setQty(0);
+                }}
+              >
+                <Icon name="cart" size={16} />
+                Кончилось — купить
+              </button>
+            )}
           </div>
         )}
       </div>
