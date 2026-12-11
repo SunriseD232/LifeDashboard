@@ -28,6 +28,7 @@ import { HttpError, type Ctx } from '@/server/http';
 import { readSmsBody, smsIncoming } from '@/server/moneySms';
 import { hub } from '@/server/api/hub';
 import { notify } from '@/server/api/notify';
+import { week } from '@/server/api/week';
 import { alarmFeed } from '@/server/alarms';
 
 /**
@@ -46,6 +47,7 @@ const ROUTES: Record<string, (ctx: Ctx) => unknown | Promise<unknown>> = {
   reminders,
   push,
   notify,
+  week,
   tasks,
   tags,
   household,

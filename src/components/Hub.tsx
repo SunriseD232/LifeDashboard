@@ -281,6 +281,14 @@ export default function Hub() {
       {/* Позвали в семью — ответить можно сразу, не ища настройки. */}
       <InviteList />
       <LateBanner />
+      {/* В воскресенье вечером и в понедельник — ссылка на итоги недели. */}
+      {((now.getDay() === 0 && now.getHours() >= 17) || now.getDay() === 1) && (
+        <Link className="hub-nudge" href="/week" style={{ textDecoration: 'none', paddingRight: 12 }}>
+          <Icon name="chart" size={18} />
+          <span className="hub-nudge-t">Итоги недели</span>
+          <Icon name="arrow" size={16} />
+        </Link>
+      )}
       <PushNudge toast={toast} />
 
       {/* На компьютере нижнего меню нет — «Записать» прямо на главной. */}

@@ -6,7 +6,8 @@ import { occurrencesOn, type Occurrence } from './occurrences';
 import { readSettings } from '../server/settings';
 import { aiConfigured } from '../server/ai';
 import { daySummary } from '../server/summary';
-import { dueDay } from './recur';
+import { dueDay, weekday } from './recur';
+import { weekLines, weekSummary } from '../server/weekSummary';
 import { pausedOn } from './vacations';
 import { readVacationList } from '../server/vacationStore';
 import { inQuiet, outOfQuiet, quietMissed, quietOf, reviewItems, type Quiet } from './quiet';
@@ -234,6 +235,22 @@ async function tick(): Promise<void> {
           } catch (e) {
             console.error('[lifedashboard push] сводка не получилась:', (e as Error).message);
           }
+        }
+      }
+    }
+
+    // Итоги недели — в воскресенье в 19:00 (после тихих часов, если 19:00 в них).
+    if (weekday(lp.day) === 0) {
+      const late = lp.minutes - minutesOf(outOfQuiet('19:00', quiet));
+      if (late >= 0 && late <= WINDOW_MIN && mark(`week:${userId}`, 'week')) {
+        try {
+          const lines = weekLines(weekSummary(d, userId, lp.day));
+          if (lines.length) {
+            await sendToUser(userId, { title: 'Итоги недели', body: lines.slice(0, 3).join(' '), tag: `week:${lp.day}`, url: '/task/week' });
+            if (tg) void tgText(d, userId, [`<b>Итоги недели</b>`, ...lines.map(tgEscape), 'https://media-watch.ru/task/week'].join('\n'));
+          }
+        } catch (e) {
+          console.error('[lifedashboard push] итоги недели:', (e as Error).message);
         }
       }
     }
