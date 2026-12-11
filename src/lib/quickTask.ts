@@ -25,17 +25,19 @@ const WEEKDAYS: [RegExp, number][] = [
 ];
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const DAYPART: Record<string, number> = { утра: 0, ночи: 0, дня: 12, вечера: 12 };
+/** Час с частью суток: «12 ночи» — 00, «7 вечера» — 19, «12 дня» — 12. */
+const withPart = (n: number, part: string | undefined) => (part === 'ночи' && n === 12 ? 0 : part && part in DAYPART && n < 12 ? n + DAYPART[part] : n);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const lower = (w: string) => w.toLowerCase().replace(/ё/g, 'е').replace(/[,!?]+$/, '').replace(/\.$/, '');
 const isDayWord = (w: string) => w === 'сегодня' || w === 'завтра' || w === 'послезавтра' || WEEKDAYS.some(([re]) => re.test(w));
 const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
-/** «10:30» всегда; «10.30» — если это не дата (месяц 30 не бывает) или стоит после «в»/«к». */
+/** «10:30» всегда; «10.30» — только после «в»/«к»: иначе это цена или объём («сок 1.45»). */
 function timeOf(w: string, afterPrep: boolean): string | null {
   const m = /^([01]?\d|2[0-3])([:.])([0-5]\d)$/.exec(w);
   if (!m) return null;
-  if (m[2] === '.' && !afterPrep && dateOf(w, '2000-01-01')) return null;
+  if (m[2] === '.' && !afterPrep) return null;
   return `${pad(Number(m[1]))}:${m[3]}`;
 }
 
@@ -49,6 +51,10 @@ function dateOf(w: string, today: string): string | null {
 export function parseQuickTask(input: string, today: string, nowMinutes: number, defaultTime: string): QuickTask {
   const words = input.trim().replace(/\s+/g, ' ').split(' ');
   const lw = words.map(lower);
+  // «каждый пн» — это повтор: строкой его не завести, пусть уточнят в окне.
+  if (lw.some((w) => /^(каждый|каждую|каждое|каждые|ежедневно|еженедельно)$/.test(w))) return { kind: 'task', title: input.trim() };
+  // Дата через точку («15.12») без предлога — только рядом со временем: иначе это часто цена («скидка 20.10»).
+  const hasClock = lw.some((w) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(w));
   let date: string | null = null;
   let time: string | null = null;
   const keep: string[] = [];
@@ -58,18 +64,20 @@ export function parseQuickTask(input: string, today: string, nowMinutes: number,
     const n = /^\d{1,2}$/.test(lw[i]) ? Number(lw[i]) : NaN;
     if (!(n >= 0 && n <= 23)) return null;
     const next = lw[i + 1];
-    if (next !== undefined && !(next in DAYPART) && !isDayWord(next) && !/^\d{1,2}\.\d{2}$/.test(next)) return null;
-    const h = next in DAYPART && n < 12 ? n + DAYPART[next] : n;
-    return `${pad(h)}:00`;
+    // Дальше — «в пн», «в пятницу»: тоже время.
+    const nextDay = next !== undefined && /^(в|во)$/.test(next) && isDayWord(lw[i + 2] ?? '');
+    if (next !== undefined && !(next in DAYPART) && !isDayWord(next) && !nextDay && !/^\d{1,2}\.\d{2}$/.test(next)) return null;
+    return `${pad(withPart(n, next))}:00`;
   };
 
   for (let i = 0; i < words.length; i++) {
     const w = lw[i];
-    const prep = /^(в|во|к|на)$/.test(w);
+    const prep = /^(в|во|к|на|до)$/.test(w);
     if (prep && i + 1 < words.length) {
       const next = lw[i + 1];
       // Предлог уходит из названия, только если за ним действительно день или время.
-      if (isDayWord(next) || timeOf(next, true) || (!time && (w === 'в' || w === 'к') && hourAt(i + 1)) || (!date && dateOf(next, today))) continue;
+      const monthDate = /^\d{1,2}$/.test(next) && MONTHS.includes(lw[i + 2] ?? '');
+      if (isDayWord(next) || timeOf(next, true) || monthDate || (!time && (w === 'в' || w === 'к') && hourAt(i + 1)) || (!date && dateOf(next, today))) continue;
       keep.push(words[i]);
       continue;
     }
@@ -99,7 +107,9 @@ export function parseQuickTask(input: string, today: string, nowMinutes: number,
         continue;
       }
     }
-    if (!date) {
+    // Дата через точку: после предлога, с годом или рядом со временем «9:30».
+    const datePrep = i > 0 && /^(на|к|до)$/.test(lw[i - 1]);
+    if (!date && (datePrep || hasClock || /^\d{1,2}\.\d{2}\.\d+$/.test(w))) {
       const dm = dateOf(w, today);
       if (dm) {
         date = dm;

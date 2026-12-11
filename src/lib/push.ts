@@ -129,7 +129,8 @@ export function sendsDue(o: Occurrence, minutes: number, quiet: Quiet | null = n
   const base = o.snoozedTo ?? o.slot;
   if (o.reminder.alert !== 'once') {
     const every = o.reminder.nag || REPEAT_EVERY;
-    const hushed = quiet && inQuiet(minutesOf(base), quiet) ? minutesOf(quiet.to) : null;
+    // Только для уже прошедшего срока: вечерний срок в тихих часах утром ещё впереди.
+    const hushed = quiet && minutesOf(base) <= minutes && inQuiet(minutesOf(base), quiet) ? minutesOf(quiet.to) : null;
     const from = hushed ?? minutesOf(base);
     const k = Math.floor((minutes - from) / every);
     if (k >= 1 && k * every <= REPEAT_HOURS * 60 && inWindow(from + k * every)) out.push({ mark: hushed === null ? `${base}+${k}` : `${base}+q${k}`, hm: base, repeat: k });
@@ -242,7 +243,7 @@ async function tick(): Promise<void> {
     // Итоги недели — в воскресенье в 19:00; если это тихие часы — за час до их начала
     // (не утром: неделя ещё не кончилась, а в понедельник уже не воскресенье).
     // Только тем, кто включил «Итог дня вечером», — отдельной настройки не заводим.
-    if (weekday(lp.day) === 0 && st.review_time) {
+    if (weekday(lp.day) === 0 && st.review_time && !quietNow) {
       const at = inQuiet(19 * 60, quiet) && quiet ? Math.max(12 * 60, minutesOf(quiet.from) - 60) : 19 * 60;
       const late = lp.minutes - at;
       if (late >= 0 && late <= WINDOW_MIN && mark(`week:${userId}`, 'week')) {

@@ -36,7 +36,7 @@ export function insights(d: DB, userId: string, period: Period, anchor: string, 
   // Неделя против среднего месяца — переводим месяц в неделю.
   const histScale = period === 'week' ? 7 / 30.4 : 1;
 
-  const base = readMoneySettings(d, userId)!.base_currency;
+  const base = readMoneySettings(d, userId)?.base_currency ?? '';
   // Подписки — только в основной валюте: складывать рубли с долларами нельзя.
   const subs = readRecurring(d, userId)
     .filter((r) => r.active && r.kind === 'expense' && r.currency === base && (scope === 'all' || (scope === 'family' ? r.shared : !r.shared)))

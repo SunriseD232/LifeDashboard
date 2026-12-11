@@ -313,10 +313,12 @@ async function fromReceipt(d: Database.Database, userId: string, scope: string, 
     maxTokens: 8000,
   });
   const drafts = parseDrafts(raw).map((x) => withKnown(d, scope, x)).filter((x) => x.food);
-  // Пометка до записи: пока ИИ думал, второй такой же запрос мог успеть.
-  if (d.prepare('insert or ignore into fridge_receipts (op_id) values (?)').run(op.id).changes === 0) return { added: 0, crossed: [] };
-  const added = putInFridge(d, userId, scope, drafts, op.day);
-  const ids = drafts.map((x) => (x.product ? productByName(d, userId, x.product).id : null)).filter((x): x is string => !!x);
-  const crossed = crossShopping(d, userId, [...new Set(ids)]);
-  return { added, crossed };
+  // Пометка и запись — одной транзакцией: пока ИИ думал, второй такой же запрос мог
+  // успеть, а упавшая запись не должна оставить чек «уже разложенным».
+  return d.transaction(() => {
+    if (d.prepare('insert or ignore into fridge_receipts (op_id) values (?)').run(op.id).changes === 0) return { added: 0, crossed: [] as string[] };
+    const added = putInFridge(d, userId, scope, drafts, op.day);
+    const ids = drafts.map((x) => (x.product ? productByName(d, userId, x.product).id : null)).filter((x): x is string => !!x);
+    return { added, crossed: crossShopping(d, userId, [...new Set(ids)]) };
+  })();
 }

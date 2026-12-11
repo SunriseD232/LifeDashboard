@@ -63,4 +63,10 @@ describe('sendsDue', () => {
     expect(sendsDue(r, at('10:00'), quiet)).toEqual([{ mark: '06:30+q12', hm: '06:30', repeat: 12 }]);
     expect(sendsDue(r, at('07:00'))).toEqual([{ mark: '06:30+2', hm: '06:30', repeat: 2 }]);
   });
+  it('вечерний срок в тихих часах утром не повторяется — он ещё впереди', () => {
+    const o = occ({ slot: '23:30', key: 'r@23:30' });
+    const r = { ...o, reminder: { ...o.reminder, times: ['23:30'], alert: 'repeat' as const, nag: 15 } };
+    const quiet = { from: '23:00', to: '07:00' };
+    for (const t of ['07:15', '10:00', '11:00']) expect(sendsDue(r, at(t), quiet), t).toEqual([]);
+  });
 });
