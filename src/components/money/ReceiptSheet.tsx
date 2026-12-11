@@ -214,7 +214,8 @@ export default function ReceiptSheet({ file, op, onClose }: { file?: File; op?: 
       const where = target ? null : reveal(day);
       toast(target ? 'Позиции сохранены' : where ? `Чек от ${shortDay(day)} записан — показываю ${where}` : 'Чек записан');
       // Один чек — в три места: еда в «Дома» на Кухне, купленное — вычеркнуть из покупок.
-      if (toKitchen && savedId && list.length) {
+      // Правка позиций уже записанного чека (op) — в Кухню второй раз не кладём.
+      if (toKitchen && !op && savedId && list.length) {
         api<{ added: number; crossed: string[] }>('kitchen/fridge/from-receipt', 'POST', { op_id: savedId })
           .then((r) => {
             if (r.added || r.crossed.length) toast(`Кухня: ${r.added ? `${r.added} в «Дома»` : ''}${r.added && r.crossed.length ? ', ' : ''}${r.crossed.length ? `вычеркнул из покупок: ${r.crossed.slice(0, 3).join(', ')}` : ''}`);
