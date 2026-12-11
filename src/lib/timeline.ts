@@ -27,7 +27,7 @@ export interface Group {
   rows: Row[];
 }
 
-const TITLES: Record<GroupId, string> = { overdue: 'Просрочено', today: 'Сегодня', tomorrow: 'Завтра', later: 'Позже', none: 'Без напоминания' };
+const TITLES: Record<GroupId, string> = { overdue: 'Просрочено', today: 'Сегодня', tomorrow: 'Завтра', later: 'Скоро', none: 'Когда-нибудь' };
 
 const remRow = (occ: Occurrence, date: string): Row => ({ kind: 'rem', key: `r:${occ.key}:${date}`, occ, date, time: occ.snoozedTo ?? occ.slot });
 const byTime = (a: Row, b: Row) => (a.kind === 'rem' && b.kind === 'rem' ? a.date.localeCompare(b.date) || minutesOf(a.time) - minutesOf(b.time) : 0);

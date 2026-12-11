@@ -18,6 +18,7 @@ import Empty from './Empty';
 import { Icon } from './icons';
 import { dayHead, HolidayNote, WeekStrip } from './MiniCalendar';
 import { Fab, Sheet, useIsPhone } from './Phone';
+import { parseQuickTask } from '@/lib/quickTask';
 import { useReminderActions } from './reminderActions';
 import Swipe from './Swipe';
 import TaskDialog, { PriorityFlag, type DialogTarget } from './TaskDialog';
@@ -185,6 +186,10 @@ function Meta({ tags, checklistId, shared, author, assignee, doneBy }: { tags: s
         <span className="tag" title={`Чек-лист «${list.title}»`}>
           <Icon name="list" size={12} />
           {list.title}
+          {(() => {
+            const items = data.items.filter((i) => i.checklist_id === list.id);
+            return items.length ? ` ${items.filter((i) => i.done).length}/${items.length}` : '';
+          })()}
         </span>
       )}
       {shared && (
@@ -355,6 +360,47 @@ const PRIO_FILTERS: { v: Priority; label: string }[] = [
 ];
 
 /** Свои метки: переименовать, удалить (уберётся и из задач), добавить. */
+/**
+ * Строка «Добавить» над списком: Enter — и дело записано. «завтра в 10»,
+ * «в пятницу», «15.12 9:30» в тексте делают напоминание. Подробности — в окне.
+ */
+function QuickLine() {
+  const { data, reload, toast, now } = useApp();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const today = localDay(now);
+  const preview = text.trim() ? parseQuickTask(text, today, now.getHours() * 60 + now.getMinutes(), data.settings.deadline_time) : null;
+  const add = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!preview || busy) return;
+    setBusy(true);
+    try {
+      if (preview.kind === 'task') await api('tasks', 'POST', { title: preview.title.slice(0, 200) });
+      else await api('reminders', 'POST', { title: preview.title.slice(0, 120), times: [preview.time], rule: { kind: 'once', date: preview.date } });
+      setText('');
+      await reload();
+      toast(preview.kind === 'task' ? 'Добавлено' : `Напомню ${shortDate(preview.date, today)} в ${preview.time}`);
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="quick-line" onSubmit={add}>
+      <label className="sr-only" htmlFor="quick-task">
+        Добавить дело
+      </label>
+      <input id="quick-task" className="field" placeholder="Добавить… «завтра в 10» — станет напоминанием" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done" />
+      {preview && (
+        <span className="quick-hint">
+          {preview.kind === 'task' ? 'Задача без даты' : `Напоминание: ${shortDate(preview.date, today)} в ${preview.time}`} · Enter
+        </span>
+      )}
+    </form>
+  );
+}
+
 function TagManager({ onClose }: { onClose: () => void }) {
   const { data, reload, toast } = useApp();
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(data.tags.map((t) => [t, t])));
@@ -560,6 +606,22 @@ export default function Tasks() {
   const [day, setDay] = useState<string | null>(null);
   const [filter, setFilterState] = useState<Filter>({ tag: null, prio: 0 });
   const [managing, setManaging] = useState(false);
+  const [someday, setSomedayState] = useState(false);
+  useEffect(() => {
+    try {
+      setSomedayState(localStorage.getItem('tasks:someday') === '1');
+    } catch {
+      /* приватный режим */
+    }
+  }, []);
+  const setSomeday = (v: boolean) => {
+    setSomedayState(v);
+    try {
+      localStorage.setItem('tasks:someday', v ? '1' : '0');
+    } catch {
+      /* не запомним */
+    }
+  };
   useDueToasts();
 
   useEffect(() => setFilterState(loadFilter()), []);
@@ -708,7 +770,17 @@ export default function Tasks() {
           <Empty icon="tasks" title="Задач нет — можно выдохнуть" action="Добавить задачу" onAction={() => setDialog({})} />
         ))}
       {openGroups.length === 0 && doneCount > 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>Всё на сегодня сделано.</p>}
-      {openGroups.map((g) => (
+      {openGroups.map((g) =>
+        g.id === 'none' && openGroups.length > 1 ? (
+          // «Когда-нибудь» — свёрнуто, когда есть дела по дням; раскрыли — запомним.
+          <details key={g.id} className="someday" open={someday} onToggle={(e) => setSomeday((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary className="group-title day-title">
+              {g.title}
+              <span className="day-count">{g.rows.length}</span>
+            </summary>
+            {g.rows.map((r) => row(r))}
+          </details>
+        ) : (
         <section key={g.id} aria-labelledby={`g-${g.id}`}>
           <div className="day-head">
             <h2 className="group-title day-title" id={`g-${g.id}`} data-tone={g.id === 'overdue' ? 'danger' : undefined}>
@@ -724,7 +796,8 @@ export default function Tasks() {
           </div>
           {g.rows.map((r) => row(r, g.id === 'overdue'))}
         </section>
-      ))}
+        ),
+      )}
       {doneCount > 0 && (
         <details className="done-block">
           <summary>
@@ -769,6 +842,7 @@ export default function Tasks() {
             </Link>
           )}
           {phone && <WeekStrip key="week" sel={day ?? today} today={today} onPick={pickDay} dots={dots} vacation={vac} />}
+          {!day && <QuickLine />}
           {filters}
           {list}
         </div>

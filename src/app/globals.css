@@ -5136,3 +5136,26 @@ a.hub-tile:hover {
     animation: none;
   }
 }
+
+/* Дела: строка «Добавить» над списком и свёрнутое «Когда-нибудь». */
+.quick-line {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.quick-hint {
+  font-size: calc(12px * var(--fs));
+  color: var(--muted);
+  padding-left: 4px;
+}
+.someday > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.someday > summary::-webkit-details-marker {
+  display: none;
+}
