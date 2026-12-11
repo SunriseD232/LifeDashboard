@@ -124,7 +124,11 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** Чат удалил бота или заблокировал — привязка больше не нужна. */
 function gone(d: DB, userId: string, e: unknown): boolean {
   if (e instanceof TgError && (e.code === 403 || (e.code === 400 && /chat not found/i.test(e.message)))) {
-    tgUnlink(d, userId);
+    try {
+      tgUnlink(d, userId);
+    } catch {
+      /* отвяжем в следующий раз */
+    }
     return true;
   }
   return false;
@@ -145,9 +149,10 @@ export async function tgReminder(
   m: { title: string; body: string; reminderId: string; day: string; slot: string; minutes: number },
 ): Promise<void> {
   if (!tgConfigured()) return;
-  const link = linkOf(d, userId);
-  if (!link) return;
+  // Всё под try: вызывают без await (рассылка не ждёт Telegram), ошибка не должна уйти наверх.
   try {
+    const link = linkOf(d, userId);
+    if (!link) return;
     const old = d.prepare('select key, message_id from telegram_msgs where user_id = ? and reminder_id = ? and day = ? and slot = ?').all(userId, m.reminderId, m.day, m.slot) as { key: string; message_id: number | null }[];
     for (const o of old) {
       if (o.message_id) await call('deleteMessage', { chat_id: link.chat_id, message_id: o.message_id }).catch(() => undefined);
@@ -172,9 +177,9 @@ export async function tgReminder(
 /** Простое сообщение (итог дня и т. п.). */
 export async function tgText(d: DB, userId: string, text: string): Promise<boolean> {
   if (!tgConfigured()) return false;
-  const link = linkOf(d, userId);
-  if (!link) return false;
   try {
+    const link = linkOf(d, userId);
+    if (!link) return false;
     await call('sendMessage', { chat_id: link.chat_id, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
     return true;
   } catch (e) {

@@ -34,6 +34,7 @@ const AI = {
 };
 
 afterEach(() => setAiTransport(null));
+process.env.MONEY_USERS = '*';
 
 describe('один чек — в Кухню', () => {
   it('еда из записанного чека — в холодильник и «есть дома», купленное вычеркнуто из покупок', async () => {
@@ -44,13 +45,19 @@ describe('один чек — в Кухню', () => {
     const add = d.prepare("insert into checklist_items (id, checklist_id, user_id, title, product_id) values (?, ?, 'me', ?, ?)");
     add.run('s1', list.id, 'Молоко', milk.id);
     add.run('s2', list.id, 'Яйца', eggs.id);
+    // Вписан в «Чек-листах» без продукта — сверим по названию.
+    add.run('s3', list.id, 'Хлеб', null);
     let prompt = '';
     setAiTransport(async (req) => {
       prompt = JSON.stringify(req);
       return JSON.stringify(AI);
     });
 
-    expect(await call(d, 'me', { op_id: 'op' })).toEqual({ added: 2, crossed: ['Молоко'] });
+    const r = await call(d, 'me', { op_id: 'op' });
+    expect(r.added).toBe(2);
+    expect(r.crossed.sort()).toEqual(['Молоко', 'Хлеб']);
+    // Тот же чек второй раз — ничего не добавляет.
+    expect(await call(d, 'me', { op_id: 'op' })).toEqual({ added: 0, crossed: [] });
     expect(prompt).toContain('ХЛЕБ БОРОД. × 2');
     expect(readFridge(d, scopeOf(d, 'me')).map((f) => [f.title, f.qty, f.bought])).toEqual([
       ['Молоко 3,2%', 1, '2026-12-10'],
@@ -60,7 +67,16 @@ describe('один чек — в Кухню', () => {
     expect(d.prepare('select id, done from checklist_items order by id').all()).toEqual([
       { id: 's1', done: 1 },
       { id: 's2', done: 0 },
+      { id: 's3', done: 1 },
     ]);
+  });
+
+  it('без доступа к «Деньгам» чек не прочитать', async () => {
+    const d = setup();
+    setAiTransport(async () => JSON.stringify(AI));
+    process.env.MONEY_USERS = 'stranger';
+    await expect(call(d, 'me', { op_id: 'op' })).rejects.toThrow(/не найден/);
+    process.env.MONEY_USERS = '*';
   });
 
   it('чужой чек не прочитать', async () => {

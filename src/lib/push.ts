@@ -123,13 +123,15 @@ export function sendsDue(o: Occurrence, minutes: number, quiet: Quiet | null = n
   // последнего срока (своего или «отложено до»), но не дольше REPEAT_HOURS.
   // Отметили «сделано» — o.done, тишина. Из окна берём только последний
   // повтор: после простоя не надо слать три подряд.
-  // Срок пришёлся на тихие часы — первого push не было, и «ещё раз» было бы
-  // неправдой: о нём скажет одно утреннее сообщение.
+  // Срок пришёлся на тихие часы — первым было утреннее сообщение в их конце,
+  // и повторы считаем от него (иначе в ту же минуту пришло бы ложное «ещё раз»).
   const base = o.snoozedTo ?? o.slot;
-  if (o.reminder.alert !== 'once' && !inQuiet(minutesOf(base), quiet)) {
+  if (o.reminder.alert !== 'once') {
     const every = o.reminder.nag || REPEAT_EVERY;
-    const k = Math.floor((minutes - minutesOf(base)) / every);
-    if (k >= 1 && k * every <= REPEAT_HOURS * 60 && inWindow(minutesOf(base) + k * every)) out.push({ mark: `${base}+${k}`, hm: base, repeat: k });
+    const hushed = quiet && inQuiet(minutesOf(base), quiet) ? minutesOf(quiet.to) : null;
+    const from = hushed ?? minutesOf(base);
+    const k = Math.floor((minutes - from) / every);
+    if (k >= 1 && k * every <= REPEAT_HOURS * 60 && inWindow(from + k * every)) out.push({ mark: hushed === null ? `${base}+${k}` : `${base}+q${k}`, hm: base, repeat: k });
   }
   return out;
 }

@@ -220,7 +220,7 @@ export default function ReceiptSheet({ file, op, onClose }: { file?: File; op?: 
           .then((r) => {
             if (r.added || r.crossed.length) toast(`Кухня: ${r.added ? `${r.added} в «Дома»` : ''}${r.added && r.crossed.length ? ', ' : ''}${r.crossed.length ? `вычеркнул из покупок: ${r.crossed.slice(0, 3).join(', ')}` : ''}`);
           })
-          .catch(() => undefined);
+          .catch((e) => toast(`В Кухню не положил: ${(e as Error).message}`));
       }
       onClose();
     } catch (e) {

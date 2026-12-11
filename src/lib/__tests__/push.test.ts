@@ -58,6 +58,9 @@ describe('sendsDue', () => {
     const r = { ...o, reminder: { ...o.reminder, times: ['06:30'], alert: 'repeat' as const, nag: 15 } };
     const quiet = { from: '23:00', to: '07:00' };
     expect(sendsDue(r, at('07:00'), quiet)).toEqual([]);
+    // Дальше повторы идут как обычно — от конца тихих часов.
+    expect(sendsDue(r, at('07:15'), quiet)).toEqual([{ mark: '06:30+q1', hm: '06:30', repeat: 1 }]);
+    expect(sendsDue(r, at('10:00'), quiet)).toEqual([{ mark: '06:30+q12', hm: '06:30', repeat: 12 }]);
     expect(sendsDue(r, at('07:00'))).toEqual([{ mark: '06:30+2', hm: '06:30', repeat: 2 }]);
   });
 });

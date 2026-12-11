@@ -1158,6 +1158,12 @@ export const MIGRATIONS: Migration[] = [
     -- offset getUpdates и прочее состояние бота.
     create table telegram_state (key text primary key, value text not null);
 
+    -- Чеки «Денег», уже разложенные в Кухню, — второй раз не кладём.
+    create table fridge_receipts (
+      op_id text primary key references money_ops(id) on delete cascade,
+      created_at text not null default (datetime('now'))
+    );
+
     -- Ключ для «Команд» iOS, которые ставят будильники (в базе — хэш).
     create table alarm_tokens (
       user_id text primary key references users(id) on delete cascade,

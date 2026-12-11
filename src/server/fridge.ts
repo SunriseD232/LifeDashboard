@@ -3,8 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { cleanNutrition, nutrKey, parseDraft, parseDrafts, type Confidence, type FridgeDraft, type FridgeItem, type NutrSource, type Nutrition } from '@/lib/fridge';
 import { askJson, aiConfigured, receiptModel } from './ai';
 import { DAY_RE, HttpError, text, type Ctx } from './http';
-import { addToPantry, productByName, scopeOf, shoppingList } from './kitchenStore';
-import { visibleAccount } from './moneyStore';
+import { addToPantry, productByName, readProducts, scopeOf, shoppingList } from './kitchenStore';
+import { moneyAllowed, visibleAccount } from './moneyStore';
+import { userLogin } from '@/lib/auth';
+import { findProduct } from '@/lib/kitchen';
 
 /**
  * Холодильник: /api/kitchen/fridge/…
@@ -279,9 +281,12 @@ function putInFridge(d: Database.Database, userId: string, scope: string, items:
 export function crossShopping(d: Database.Database, userId: string, productIds: string[]): string[] {
   const list = shoppingList(d, userId, false);
   if (!list || !productIds.length) return [];
-  const rows = d
-    .prepare(`select id, title from checklist_items where checklist_id = ? and done = 0 and product_id in (${productIds.map(() => '?').join(',')})`)
-    .all(list.id, ...productIds) as { id: string; title: string }[];
+  // Пункты, вписанные в «Чек-листах», бывают без продукта — сверяем их по названию.
+  const ids = new Set(productIds);
+  const bought = readProducts(d).filter((p) => ids.has(p.id));
+  const rows = (d.prepare('select id, title, product_id from checklist_items where checklist_id = ? and done = 0').all(list.id) as { id: string; title: string; product_id: string | null }[]).filter(
+    (r) => (r.product_id ? ids.has(r.product_id) : !!findProduct(bought, r.title)),
+  );
   const upd = d.prepare('update checklist_items set done = 1, done_by = ? where id = ?');
   for (const r of rows) upd.run(userId, r.id);
   return rows.map((r) => r.title);
@@ -295,8 +300,10 @@ async function fromReceipt(d: Database.Database, userId: string, scope: string, 
   if (!aiConfigured()) throw new HttpError(503, 'ИИ пока не подключён.');
   const opId = typeof body.op_id === 'string' ? body.op_id : '';
   const row = d.prepare('select id, day, account_id from money_ops where id = ?').get(opId) as { id: string; day: string; account_id: string } | undefined;
-  const op = row && visibleAccount(d, userId, row.account_id) ? row : null;
+  const op = row && moneyAllowed(userId, userLogin(userId)) && visibleAccount(d, userId, row.account_id) ? row : null;
   if (!op) throw new HttpError(404, 'Чек не найден.');
+  // Этот чек уже разложен — второй запрос (повтор, «записать ещё раз») ничего не добавит.
+  if (d.prepare('select 1 from fridge_receipts where op_id = ?').get(op.id)) return { added: 0, crossed: [] };
   const lines = d.prepare('select name, qty from money_items where op_id = ? order by position').all(op.id) as { name: string; qty: number | null }[];
   if (!lines.length) return { added: 0, crossed: [] };
   const raw = await askJson(d, userId, {
@@ -306,6 +313,8 @@ async function fromReceipt(d: Database.Database, userId: string, scope: string, 
     maxTokens: 8000,
   });
   const drafts = parseDrafts(raw).map((x) => withKnown(d, scope, x)).filter((x) => x.food);
+  // Пометка до записи: пока ИИ думал, второй такой же запрос мог успеть.
+  if (d.prepare('insert or ignore into fridge_receipts (op_id) values (?)').run(op.id).changes === 0) return { added: 0, crossed: [] };
   const added = putInFridge(d, userId, scope, drafts, op.day);
   const ids = drafts.map((x) => (x.product ? productByName(d, userId, x.product).id : null)).filter((x): x is string => !!x);
   const crossed = crossShopping(d, userId, [...new Set(ids)]);
