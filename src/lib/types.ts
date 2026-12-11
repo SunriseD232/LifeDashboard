@@ -41,7 +41,9 @@ export interface Reminder {
   checklist_id: string | null;
   /** Последний день, когда отметили сделанным (для «после выполнения»). */
   last_done: string | null;
-  /** Не отметили — повторить push через столько минут (до NAG_TIMES раз); null — не повторять. */
+  /** Как напоминать: один раз, повторять до «Сделано», ещё и будильником. */
+  alert: Alert;
+  /** Повторять push через столько минут (alert ≠ 'once'); null — через 15. */
   nag: number | null;
   /** Метки: «дом», «работа»… */
   tags: string[];
@@ -57,6 +59,10 @@ export interface Reminder {
 }
 
 export type Priority = 0 | 1 | 2 | 3;
+
+/** once — один push; repeat — повторять, пока не отметят; alarm — ещё и будильник в «Часах». */
+export type Alert = 'once' | 'repeat' | 'alarm';
+export const ALERTS: Alert[] = ['once', 'repeat', 'alarm'];
 
 /** Отложенное время дела на сегодня: напомнить ещё раз в at. */
 export interface Snooze {

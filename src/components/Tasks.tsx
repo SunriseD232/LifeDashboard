@@ -155,7 +155,7 @@ export function useDateMoves() {
           await api(`reminders/${r.id}`, 'DELETE');
           toast(`«${r.title}» — без даты`, () =>
             run(async () => {
-              await api('reminders', 'POST', { ...remBody(r, r.rule.kind === 'once' ? r.rule.date : today, r.times), rule: r.rule, nag: r.nag });
+              await api('reminders', 'POST', { ...remBody(r, r.rule.kind === 'once' ? r.rule.date : today, r.times), rule: r.rule, alert: r.alert, nag: r.nag });
               await api(`tasks/${id}`, 'DELETE');
             }),
           );

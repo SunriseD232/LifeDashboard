@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { localDay } from '@/lib/dates';
 import { addDays, describe, type Rule } from '@/lib/recur';
 import { knownTags, PRIORITIES, shortDate, type Task } from '@/lib/tasks';
-import type { Priority, Reminder } from '@/lib/types';
+import type { Alert, Priority, Reminder } from '@/lib/types';
 import { useApp } from './AppShell';
 import Confirm from './Confirm';
 import { Icon } from './icons';
@@ -39,6 +39,9 @@ interface Draft {
   assignee: string;
   rule: Rule;
   times: string[];
+  /** Как напоминать: один раз, повторять до «Сделано», ещё и будильником. */
+  alert: Alert;
+  /** Повтор через столько минут (alert ≠ 'once'). */
   nag: number;
 }
 
@@ -48,7 +51,7 @@ export type DialogTarget = { task: Task } | { reminder: Reminder } | { day?: str
 type Extra = 'repeat' | 'tags' | 'priority' | 'checklist' | 'note' | 'nag';
 
 function draftOf(target: NonNullable<DialogTarget>, today: string, at: string): Draft {
-  const base: Draft = { kind: 'task', title: '', note: '', tags: [], priority: 0, checklist_id: '', shared: false, assignee: '', rule: { kind: 'once', date: today }, times: [at], nag: 0 };
+  const base: Draft = { kind: 'task', title: '', note: '', tags: [], priority: 0, checklist_id: '', shared: false, assignee: '', rule: { kind: 'once', date: today }, times: [at], alert: 'repeat', nag: 15 };
   if ('task' in target) {
     const t = target.task;
     return { ...base, title: t.title, note: t.note ?? '', tags: t.tags, priority: t.priority, checklist_id: t.checklist_id ?? '', shared: !!t.household_id, assignee: t.assignee ?? '' };
@@ -67,7 +70,8 @@ function draftOf(target: NonNullable<DialogTarget>, today: string, at: string): 
       assignee: r.assignee ?? '',
       rule: r.rule,
       times: r.times,
-      nag: r.nag ?? 0,
+      alert: r.alert,
+      nag: r.nag || 15,
     };
   }
   const day = target.day && target.day >= today ? target.day : null;
@@ -235,7 +239,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
     priority: d.priority > 0,
     checklist: !!d.checklist_id,
     note: !!d.note,
-    nag: d.kind === 'rem' && d.nag > 0,
+    nag: false,
   };
   const [opened, setOpened] = useState<Extra[]>([]);
   const [focusExtra, setFocusExtra] = useState<Extra | null>(null);
@@ -278,7 +282,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
 
   const bodyOf = () => {
     const common = { title: d.title.trim().slice(0, 200), note: d.note.trim() || null, tags: d.tags, priority: d.priority, checklist_id: d.checklist_id || null, shared: d.shared, assignee: d.shared ? d.assignee || null : null };
-    return d.kind === 'task' ? common : { ...common, title: common.title.slice(0, 120), times: d.times, rule: d.rule, nag: d.nag || null };
+    return d.kind === 'task' ? common : { ...common, title: common.title.slice(0, 120), times: d.times, rule: d.rule, alert: d.alert, nag: d.alert === 'once' ? null : d.nag };
   };
 
   const save = async (e: React.FormEvent) => {
@@ -511,15 +515,32 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
         </ExtraBlock>
       )}
 
-      {d.kind === 'rem' && shown('nag') && (
-        <ExtraBlock id="nag" label="Если не отметили «Сделано»" htmlFor="td-nag" onDrop={() => drop('nag', { nag: 0 })}>
-          <select id="td-nag" className="field" value={d.nag} onChange={(e) => set({ nag: Number(e.target.value) })}>
-            <option value={0}>Не повторять</option>
-            <option value={15}>Напомнить ещё раз через 15 минут</option>
-            <option value={30}>Напомнить ещё раз через 30 минут</option>
-            <option value={60}>Напомнить ещё раз через час</option>
+      {d.kind === 'rem' && (
+        <div className="fld" data-extra="nag">
+          <label className="label" htmlFor="td-alert">
+            Напоминать
+          </label>
+          <select
+            id="td-alert"
+            className="field"
+            value={d.alert === 'once' ? 'once' : d.alert === 'alarm' ? 'alarm:15' : `repeat:${[15, 30, 60].includes(d.nag) ? d.nag : 15}`}
+            onChange={(e) => {
+              const [alert, every] = e.target.value.split(':');
+              set({ alert: alert as Alert, nag: Number(every) || 15 });
+            }}
+          >
+            <option value="once">Один раз</option>
+            <option value="repeat:15">Повторять каждые 15 минут, пока не отмечу</option>
+            <option value="repeat:30">Повторять каждые 30 минут, пока не отмечу</option>
+            <option value="repeat:60">Повторять каждый час, пока не отмечу</option>
+            <option value="alarm:15">Будильником — звонит даже без звука</option>
           </select>
-        </ExtraBlock>
+          {d.alert === 'alarm' && (
+            <span className="hint" style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
+              Будильник ставит команда iPhone — настройте её один раз в Настройках → Уведомления. Плюс push повторяется, пока не отметите.
+            </span>
+          )}
+        </div>
       )}
 
       <AddChips
@@ -529,7 +550,6 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
           !shown('priority') && { id: 'priority', label: 'Важность' },
           !shown('checklist') && data.checklists.length > 0 && { id: 'checklist', label: 'Чек-лист' },
           !shown('note') && { id: 'note', label: 'Заметка' },
-          d.kind === 'rem' && !shown('nag') && { id: 'nag', label: 'Напомнить снова' },
         ]}
         onAdd={(x) => {
           if (x === 'repeat') {

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from './AppShell';
 import FamilyCard from './Family';
 import PushPanel from './PushPanel';
+import NotifyChannels from './NotifyChannels';
 import { Icon } from './icons';
 import { CityPicker } from './Weather';
 import { AppearancePicker } from './ThemeToggle';
@@ -47,6 +48,7 @@ export default function Settings() {
             Уведомления
           </h2>
           <PushPanel toast={toast} />
+          <NotifyChannels toast={toast} />
         </section>
 
         <RhythmCard />

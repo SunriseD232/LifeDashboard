@@ -27,6 +27,8 @@ import { checklistXlsx, groupForXlsx, xlsxFileName } from '@/lib/xlsx';
 import { HttpError, type Ctx } from '@/server/http';
 import { readSmsBody, smsIncoming } from '@/server/moneySms';
 import { hub } from '@/server/api/hub';
+import { notify } from '@/server/api/notify';
+import { alarmFeed } from '@/server/alarms';
 
 /**
  * API LifeDashboard — одна точка входа на все маршруты /task/api/…: здесь
@@ -43,6 +45,7 @@ const ROUTES: Record<string, (ctx: Ctx) => unknown | Promise<unknown>> = {
   items,
   reminders,
   push,
+  notify,
   tasks,
   tags,
   household,
@@ -98,6 +101,10 @@ async function route(req: NextRequest, { params }: { params: { path: string[] } 
     if (res === 'money-sms' && req.method === 'POST') {
       const body = readSmsBody(await req.text().catch(() => ''));
       return NextResponse.json(smsIncoming(db(), req.headers.get('authorization'), body));
+    }
+    // Будильники для «Команд» iOS — без входа, по ключу в заголовке (src/server/alarms.ts).
+    if (res === 'alarms' && req.method === 'GET') {
+      return NextResponse.json(alarmFeed(db(), req.headers.get('authorization')), { headers: { 'Cache-Control': 'no-store' } });
     }
     // Чек-лист в .xlsx — файлом с сервера: blob-ссылки часть браузеров
     // (установленное приложение, Safari) открывает как страницу, а не скачивает.

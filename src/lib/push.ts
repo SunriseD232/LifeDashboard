@@ -12,7 +12,13 @@ import { readVacationList } from '../server/vacationStore';
 import { inQuiet, outOfQuiet, quietMissed, quietOf, reviewItems } from './quiet';
 import { plural } from './dates';
 import { batchMessage, pendingBatches } from '../server/familyEvents';
-import { moneyPushes, pruneMoneyPush } from '../server/moneyPush';
+import { eveningText, moneyPushes, pruneMoneyPush } from '../server/moneyPush';
+import { pruneTelegram, startTelegram, tgConfigured, tgEscape, tgReminder, tgText, tgTimezones } from '../server/telegram';
+import { readTasks } from '../server/taskStore';
+import { leftToday, timeline } from './timeline';
+import { localParts } from './localTime';
+import { moneyAllowed, readMoneySettings } from '../server/moneyStore';
+import { userLogin } from './auth';
 
 /**
  * Push-уведомления LifeDashboard (Web Push, без отдельного приложения).
@@ -28,10 +34,11 @@ import { moneyPushes, pruneMoneyPush } from '../server/moneyPush';
  */
 
 const WINDOW_MIN = 10;
-/** Сколько раз повторить push, если дело так и не отметили. */
-export const NAG_TIMES = 3;
+/** «Повторять до «Сделано»»: не дольше стольких часов от срока — дальше тишина до итога дня. */
+export const REPEAT_HOURS = 4;
+/** Повтор по умолчанию, если интервал не выбран. */
+export const REPEAT_EVERY = 15;
 const TICK_MS = 30_000;
-const FALLBACK_TZ = 'Europe/Moscow';
 
 let configured: boolean | null = null;
 
@@ -61,6 +68,8 @@ export interface PushPayload {
   reminderId?: string;
   day?: string;
   slot?: string;
+  /** Число на иконке приложения: сколько осталось на сегодня. */
+  badge?: number;
 }
 
 /** Отправить всем устройствам пользователя. Мёртвые подписки удаляем. */
@@ -97,29 +106,6 @@ export async function sendToUser(userId: string, payload: PushPayload): Promise<
   return delivered;
 }
 
-/** Местные дата и минуты суток в поясе tz. */
-function localParts(tz: string, now: Date): { day: string; minutes: number } {
-  let parts: Intl.DateTimeFormatPart[];
-  try {
-    parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: tz,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(now);
-  } catch {
-    return localParts(FALLBACK_TZ, now);
-  }
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
-  return {
-    day: `${get('year')}-${get('month')}-${get('day')}`,
-    minutes: Number(get('hour')) * 60 + Number(get('minute')),
-  };
-}
-
 /**
  * Что отправить по этому появлению дела сейчас (minutes — местные минуты
  * суток): своё время и, если отложили, время «отложено до» — у каждого своя
@@ -133,29 +119,36 @@ export function sendsDue(o: Occurrence, minutes: number): { mark: string; hm: st
   const out: { mark: string; hm: string; repeat?: number }[] = [];
   if (inWindow(minutesOf(o.slot))) out.push({ mark: o.slot, hm: o.slot });
   if (o.snoozedTo && inWindow(minutesOf(o.snoozedTo))) out.push({ mark: `${o.slot}>${o.snoozedTo}`, hm: o.snoozedTo });
-  // Не отметили — повторяем через nag минут от последнего срока (своего или
-  // «отложено до»), до NAG_TIMES раз. Отметили «сделано» — o.done, тишина.
-  const nag = o.reminder.nag;
-  if (nag) {
+  // «Повторять» и «Будильник»: не отметили — повторяем каждые nag минут от
+  // последнего срока (своего или «отложено до»), но не дольше REPEAT_HOURS.
+  // Отметили «сделано» — o.done, тишина. Из окна берём только последний
+  // повтор: после простоя не надо слать три подряд.
+  if (o.reminder.alert !== 'once') {
+    const every = o.reminder.nag || REPEAT_EVERY;
     const base = o.snoozedTo ?? o.slot;
-    for (let k = 1; k <= NAG_TIMES; k++) {
-      if (inWindow(minutesOf(base) + k * nag)) out.push({ mark: `${base}+${k}`, hm: base, repeat: k });
-    }
+    const k = Math.floor((minutes - minutesOf(base)) / every);
+    if (k >= 1 && k * every <= REPEAT_HOURS * 60 && inWindow(minutesOf(base) + k * every)) out.push({ mark: `${base}+${k}`, hm: base, repeat: k });
   }
   return out;
 }
 
 async function tick(): Promise<void> {
-  if (!configure()) return;
+  const tg = tgConfigured();
+  // Без VAPID push не уходит (sendToUser вернёт 0), но Telegram — да.
+  if (!configure() && !tg) return;
   const d = db();
   const now = new Date();
 
-  // Пояс пользователя — с самого свежего его устройства.
-  const users = new Map<string, string>();
+  // Пояс пользователя — с самого свежего его устройства; без push — из Telegram.
+  const users = new Map<string, string>(tg ? tgTimezones(d) : []);
+  const seen = new Set<string>();
   for (const row of d
     .prepare('select user_id, tz from push_subscriptions order by updated_at desc')
     .all() as { user_id: string; tz: string }[]) {
-    if (!users.has(row.user_id)) users.set(row.user_id, row.tz);
+    if (!seen.has(row.user_id)) {
+      seen.add(row.user_id);
+      users.set(row.user_id, row.tz);
+    }
   }
 
   for (const [userId, tz] of users) {
@@ -171,6 +164,15 @@ async function tick(): Promise<void> {
     // В тихие часы напоминания и повторы не шлём (и не помечаем) — что
     // осталось неотмеченным, придёт одним сообщением, когда они кончатся.
     const quietNow = inQuiet(lp.minutes, quiet);
+    // Сколько осталось на сегодня — как на иконке, когда приложение открыто.
+    let badge: number | undefined;
+    const badgeNow = () => {
+      if (badge === undefined) {
+        const { tasks } = readTasks(d, userId, lp.day);
+        badge = leftToday(timeline(tasks, all, lp.day, new Set(doneKeys(d, userId, lp.day)), snoozesOn(d, userId, lp.day)));
+      }
+      return badge;
+    };
 
     for (const o of quietNow ? [] : occ) {
       for (const s of sendsDue(o, lp.minutes)) {
@@ -185,9 +187,11 @@ async function tick(): Promise<void> {
         // «После выполнения» и срок уже прошёл — висит с прошлых дней.
         const overdue = r.rule.kind === 'after' && lp.day > dueDay(r.rule, r.last_done);
         const lead = s.repeat ? `${s.hm} · не отмечено, напоминаю ещё раз` : s.hm !== o.slot ? `${s.hm} · отложено` : overdue ? `${o.slot} · давно пора` : `${o.slot}`;
+        const body = r.checklist_title ? `${lead} · чек-лист «${r.checklist_title}»` : `${lead} — пора`;
         await sendToUser(userId, {
           title: r.title,
-          body: r.checklist_title ? `${lead} · чек-лист «${r.checklist_title}»` : `${lead} — пора`,
+          body,
+          badge: badgeNow(),
           tag: `${r.id}:${lp.day}:${o.slot}`,
           // Нажатие откроет это напоминание крупно — с кнопкой «Сделано»
           // (на iPhone кнопок в самом уведомлении нет).
@@ -196,6 +200,7 @@ async function tick(): Promise<void> {
           day: lp.day,
           slot: o.slot,
         });
+        if (tg) await tgReminder(d, userId, { title: r.title, body, reminderId: r.id, day: lp.day, slot: o.slot, minutes: lp.minutes });
       }
     }
 
@@ -233,6 +238,7 @@ async function tick(): Promise<void> {
     if (st.review_time && !paused) {
       const late = lp.minutes - minutesOf(outOfQuiet(st.review_time, quiet));
       if (late >= 0 && late <= WINDOW_MIN) {
+        if (tg && mark(`tgreview:${userId}`, 'review')) await tgText(d, userId, dayReport(d, userId, lp.day, occ));
         const n = reviewItems(occ).length;
         if (n > 0 && mark(`review:${userId}`, 'review')) {
           await sendToUser(userId, {
@@ -257,11 +263,31 @@ async function tick(): Promise<void> {
     }
   }
   pruneMoneyPush(d);
+  if (tg) pruneTelegram(d);
 
   await sendFamilyEvents(users, now);
 
   d.prepare("delete from push_sent where day < date('now', '-3 day')").run();
   d.prepare("delete from reminder_snooze where day < date('now', '-3 day')").run();
+}
+
+/** Итог дня для Telegram: что сделано, что нет, траты (если включены «Деньги»). */
+export function dayReport(d: ReturnType<typeof db>, userId: string, day: string, occ: Occurrence[]): string {
+  const done = occ.filter((o) => o.done).length;
+  const left = reviewItems(occ);
+  const lines = [`<b>Итог дня</b>`, occ.length ? `Напоминания: сделано ${done} из ${occ.length}.` : 'Напоминаний на сегодня не было.'];
+  if (left.length) {
+    lines.push('Не сделано:');
+    for (const o of left.slice(0, 8)) lines.push(`· ${tgEscape(o.reminder.title)} (${o.slot})`);
+    if (left.length > 8) lines.push(`· и ещё ${left.length - 8}`);
+    lines.push('Перенести на завтра: https://media-watch.ru/task/review');
+  }
+  try {
+    if (moneyAllowed(userId, userLogin(userId)) && readMoneySettings(d, userId)) lines.push(tgEscape(eveningText(d, userId, day).body));
+  } catch (e) {
+    console.error('[lifedashboard telegram] траты для итога:', (e as Error).message);
+  }
+  return lines.join('\n');
 }
 
 /**
@@ -303,6 +329,7 @@ export function startScheduler(): void {
     }
   };
   global.__ldPushTimer = setInterval(run, TICK_MS);
+  startTelegram();
   setTimeout(run, 5_000);
   console.log('[lifedashboard push] рассылка запущена');
 }

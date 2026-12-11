@@ -11,7 +11,7 @@ import { localDay, plural } from '@/lib/dates';
 import { arrangeTiles, parseHub, parseUsage, pickShortcuts, type ShortcutDef } from '@/lib/hub';
 import { convert, type MoneyState } from '@/lib/money';
 import { shortDate } from '@/lib/tasks';
-import { timeline, leftToday, type Row } from '@/lib/timeline';
+import { timeline, leftToday, lateNow, type Row } from '@/lib/timeline';
 import { temp } from '@/lib/weather';
 import { plannedFor } from '@/lib/workouts';
 import { enablePush, pushState, type PushState } from '@/lib/pushClient';
@@ -126,6 +126,25 @@ function PushNudge({ toast }: { toast: (m: string) => void }) {
         <Icon name="x" size={16} />
       </button>
     </div>
+  );
+}
+
+/** Время прошло, «Сделано» не нажато — красная плашка над всем остальным. */
+function LateBanner() {
+  const { data, now } = useApp();
+  const today = localDay(now);
+  const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const late = lateNow(timeline(data.tasks, data.reminders, today, new Set(data.done), data.snoozed), hm);
+  if (!late.length) return null;
+  const names = late.slice(0, 2).join(', ') + (late.length > 2 ? ` и ещё ${late.length - 2}` : '');
+  return (
+    <Link className="hub-nudge hub-late" href="/tasks" role="status">
+      <Icon name="bell" size={18} />
+      <span className="hub-nudge-t">
+        <b>Просрочено: {late.length}</b> · {names}
+      </span>
+      <Icon name="arrow" size={16} />
+    </Link>
   );
 }
 
@@ -260,6 +279,7 @@ export default function Hub() {
 
       {/* Позвали в семью — ответить можно сразу, не ища настройки. */}
       <InviteList />
+      <LateBanner />
       <PushNudge toast={toast} />
 
       {/* На компьютере нижнего меню нет — «Записать» прямо на главной. */}

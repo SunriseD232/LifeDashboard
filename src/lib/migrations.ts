@@ -1119,6 +1119,54 @@ export const MIGRATIONS: Migration[] = [
     alter table money_ops add column need integer;
     `),
   },
+  {
+    version: 26,
+    name: 'Уведомления: уровни (один раз / повторять / будильник), Telegram, будильники «Команд»',
+    up: (db) =>
+      db.exec(`
+    -- once — один push; repeat — повторять каждые nag минут, пока не отметят;
+    -- alarm — как repeat и ещё будильник в «Часах» через «Команды» iOS.
+    alter table reminders add column alert text not null default 'once';
+    update reminders set alert = 'repeat' where nag is not null;
+
+    -- Telegram: чат человека (после /start с кодом) и пояс, чтобы слать без push.
+    create table telegram_links (
+      user_id text primary key references users(id) on delete cascade,
+      chat_id text not null unique,
+      tz text not null default 'Europe/Moscow',
+      created_at text not null default (datetime('now'))
+    );
+    -- Одноразовые коды привязки (в базе — хэш), живут 15 минут.
+    create table telegram_codes (
+      code_hash text primary key,
+      user_id text not null references users(id) on delete cascade,
+      tz text not null,
+      expires_at text not null
+    );
+    -- Кнопки под сообщением: короткий ключ → что отметить (callback_data ≤ 64 байт).
+    create table telegram_msgs (
+      key text primary key,
+      user_id text not null references users(id) on delete cascade,
+      chat_id text not null,
+      message_id integer,
+      reminder_id text not null,
+      day text not null,
+      slot text not null,
+      created_at text not null default (datetime('now'))
+    );
+    create index telegram_msgs_occ_idx on telegram_msgs (reminder_id, day, slot);
+    -- offset getUpdates и прочее состояние бота.
+    create table telegram_state (key text primary key, value text not null);
+
+    -- Ключ для «Команд» iOS, которые ставят будильники (в базе — хэш).
+    create table alarm_tokens (
+      user_id text primary key references users(id) on delete cascade,
+      token_hash text not null unique,
+      created_at text not null default (datetime('now')),
+      last_used text
+    );
+    `),
+  },
 ];
 
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;

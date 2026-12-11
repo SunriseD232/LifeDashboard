@@ -113,7 +113,13 @@ self.addEventListener('push', (event) => {
       ? [{ action: 'done', title: 'Сделано' }].concat(snoozeAt() ? [{ action: 'snooze', title: 'Через час' }] : [])
       : [],
   };
-  event.waitUntil(self.registration.showNotification(data.title || 'LifeDashboard', options));
+  // Число на иконке — сервер считает, сколько осталось на сегодня. Без этого
+  // счётчик обновлялся только при открытом приложении.
+  const badge =
+    typeof data.badge === 'number' && self.navigator && 'setAppBadge' in self.navigator
+      ? (data.badge > 0 ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()).catch(() => undefined)
+      : Promise.resolve();
+  event.waitUntil(Promise.all([self.registration.showNotification(data.title || 'LifeDashboard', options), badge]));
 });
 
 /** Местное время через час, 'ЧЧ:ММ'; null — если это уже завтра. */

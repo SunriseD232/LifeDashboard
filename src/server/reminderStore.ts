@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { Rule } from '@/lib/recur';
-import type { Priority, Reminder, Snooze } from '@/lib/types';
+import { ALERTS, type Alert, type Priority, type Reminder, type Snooze } from '@/lib/types';
 import { visibleWhere } from './household';
 
 /**
@@ -17,6 +17,7 @@ interface Row {
   checklist_id: string | null;
   last_done: string | null;
   nag: number | null;
+  alert: string;
   tags: string;
   priority: number;
   note: string | null;
@@ -36,7 +37,7 @@ export function readReminders(d: Database.Database, userId: string): StoredRemin
   const v = visibleWhere(d, userId, 'r');
   const rows = d
     .prepare(
-      `select r.id, r.title, r.times, r.rule, r.checklist_id, r.nag, r.tags, r.priority, r.note, c.title as checklist_title,
+      `select r.id, r.title, r.times, r.rule, r.checklist_id, r.nag, r.alert, r.tags, r.priority, r.note, c.title as checklist_title,
          r.user_id, r.household_id, r.assignee_id, a.login as assignee, u.login as author,
          (select max(day) from reminder_done x where x.reminder_id = r.id) as last_done
        from reminders r left join checklists c on c.id = r.checklist_id
@@ -54,6 +55,7 @@ export function readReminders(d: Database.Database, userId: string): StoredRemin
     checklist_title: r.checklist_title ?? null,
     last_done: r.last_done,
     nag: r.nag ?? null,
+    alert: (ALERTS as string[]).includes(r.alert) ? (r.alert as Alert) : 'once',
     tags: JSON.parse(r.tags) as string[],
     priority: r.priority as Priority,
     note: r.note,

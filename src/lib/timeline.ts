@@ -82,3 +82,20 @@ export function leftToday(groups: Group[]): number {
     .filter((g) => g.id === 'overdue' || g.id === 'today')
     .reduce((n, g) => n + g.rows.filter((r) => (r.kind === 'rem' ? !r.occ.done : true)).length, 0);
 }
+
+/**
+ * Напоминания, чьё время уже прошло, а «Сделано» не нажали: просроченные с
+ * прошлых дней и сегодняшние до этой минуты (hm — местное 'ЧЧ:ММ'). Для
+ * плашки «Просрочено» на главной.
+ */
+export function lateNow(groups: Group[], hm: string): string[] {
+  const out: string[] = [];
+  for (const g of groups) {
+    if (g.id !== 'overdue' && g.id !== 'today') continue;
+    for (const r of g.rows) {
+      if (r.kind !== 'rem' || r.occ.done) continue;
+      if (g.id === 'overdue' || (r.occ.snoozedTo ?? r.occ.slot) <= hm) out.push(r.occ.reminder.title);
+    }
+  }
+  return out;
+}

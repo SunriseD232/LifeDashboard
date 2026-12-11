@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { parseRule, RuleError, type Rule } from '@/lib/recur';
 import { findChecklist } from '../checklistStore';
-import { loginOf, notifyFamily, notifyUser } from '../familyEvents';
+import { loginOf, notifyUser } from '../familyEvents';
 import { assigneeOf, householdOf } from '../household';
 import { DAY_RE, HttpError, text, type Ctx } from '../http';
 import { findReminder } from '../reminderStore';
 import { priority, tagsFor } from '../tagStore';
+import { markDone, snooze } from '../reminderMarks';
+import { ALERTS, type Alert } from '@/lib/types';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_TIMES = 8;
@@ -15,6 +17,13 @@ function nag(v: unknown): number | null {
   if (v === null || v === undefined || v === 0) return null;
   if (typeof v !== 'number' || !NAG_OPTIONS.includes(v)) throw new HttpError(400, 'Повтор — через 15, 30 или 60 минут.');
   return v;
+}
+
+/** Как напоминать; не прислали — повторять до «Сделано» (так по умолчанию с v26). */
+function alert(v: unknown, fallback: Alert = 'repeat'): Alert {
+  if (v === undefined || v === null) return fallback;
+  if (typeof v !== 'string' || !(ALERTS as string[]).includes(v)) throw new HttpError(400, 'Неверный способ напоминать.');
+  return v as Alert;
 }
 
 function times(v: unknown): string[] {
@@ -36,7 +45,7 @@ function rule(v: unknown): Rule {
 
 /**
  * Напоминания: /api/reminders[/:id[/done|snooze]].
- * Тело: { title, times: ['09:00', …], rule (src/lib/recur.ts), checklist_id, nag, tags: [...], priority: 0–3, note,
+ * Тело: { title, times: ['09:00', …], rule (src/lib/recur.ts), checklist_id, nag, alert ('once'|'repeat'|'alarm'), tags: [...], priority: 0–3, note,
  * shared (общее для семьи), assignee (логин — кто делает и кому push; пусто — всем) }.
  * Общее: менять и отмечать могут все в семье (отметил один — сделано у всех),
  * удалить или сделать личным — только автор. «Отложить» у каждого своё.
@@ -71,7 +80,7 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
     const who = assigneeOf(d, hh, body.assignee);
     const title = text(body.title, 120, 'Что сделать')!;
     d.prepare(
-      'insert into reminders (id, user_id, title, times, rule, checklist_id, nag, tags, priority, note, household_id, assignee_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'insert into reminders (id, user_id, title, times, rule, checklist_id, nag, alert, tags, priority, note, household_id, assignee_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).run(
       rid,
       userId,
@@ -80,6 +89,7 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
       JSON.stringify(r),
       checklistId(body.checklist_id),
       nag(body.nag),
+      alert(body.alert),
       tagsFor(d, userId, body.tags),
       priority(body.priority),
       text(body.note, 2000, 'Заметка', true),
@@ -111,6 +121,7 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
     d.transaction(() => {
       if (body.title !== undefined) d.prepare('update reminders set title = ? where id = ?').run(text(body.title, 120, 'Что сделать'), id);
       if (body.nag !== undefined) d.prepare('update reminders set nag = ? where id = ?').run(nag(body.nag), id);
+      if (body.alert !== undefined) d.prepare('update reminders set alert = ? where id = ?').run(alert(body.alert), id);
       if (body.tags !== undefined) d.prepare('update reminders set tags = ? where id = ?').run(tagsFor(d, userId, body.tags), id);
       if (body.priority !== undefined) d.prepare('update reminders set priority = ? where id = ?').run(priority(body.priority), id);
       if (body.note !== undefined) d.prepare('update reminders set note = ? where id = ?').run(text(body.note, 2000, 'Заметка', true), id);
@@ -141,32 +152,15 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
     return { ok: true };
   }
   if (method === 'PUT' && action === 'done') {
-    const day = dayOf(body.day);
-    const slot = slotOf(body.slot);
-    d.transaction(() => {
-      if (body.done) {
-        const fresh = d.prepare('insert or ignore into reminder_done (reminder_id, user_id, day, slot) values (?, ?, ?, ?)').run(id, userId, day, slot).changes;
-        d.prepare('delete from reminder_snooze where reminder_id = ? and day = ? and slot = ?').run(id, day, slot);
-        if (fresh && cur.household_id) notifyFamily(d, userId, 'done', `${cur.title} (${loginOf(d, userId)})`, '/task/tasks', cur.household_id);
-      } else {
-        d.prepare('delete from reminder_done where reminder_id = ? and day = ? and slot = ?').run(id, day, slot);
-      }
-    })();
+    markDone(d, userId, cur, dayOf(body.day), slotOf(body.slot), !!body.done);
     return { ok: true };
   }
   if (method === 'POST' && action === 'snooze') {
     // Время «отложить до» считает устройство — оно знает местное время.
     const day = dayOf(body.day);
     const slot = slotOf(body.slot);
-    if (body.at === null) {
-      d.prepare('delete from reminder_snooze where reminder_id = ? and day = ? and slot = ?').run(id, day, slot);
-      return { ok: true };
-    }
-    if (typeof body.at !== 'string' || !TIME_RE.test(body.at)) throw new HttpError(400, 'Неверное время.');
-    d.prepare(
-      `insert into reminder_snooze (reminder_id, user_id, day, slot, at) values (?, ?, ?, ?, ?)
-       on conflict (reminder_id, day, slot) do update set at = excluded.at`,
-    ).run(id, userId, day, slot, body.at);
+    if (body.at !== null && (typeof body.at !== 'string' || !TIME_RE.test(body.at))) throw new HttpError(400, 'Неверное время.');
+    snooze(d, userId, id!, day, slot, body.at as string | null);
     return { ok: true };
   }
   return undefined;
