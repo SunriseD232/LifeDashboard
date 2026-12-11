@@ -241,7 +241,8 @@ async function tick(): Promise<void> {
 
     // Итоги недели — в воскресенье в 19:00; если это тихие часы — за час до их начала
     // (не утром: неделя ещё не кончилась, а в понедельник уже не воскресенье).
-    if (weekday(lp.day) === 0) {
+    // Только тем, кто включил «Итог дня вечером», — отдельной настройки не заводим.
+    if (weekday(lp.day) === 0 && st.review_time) {
       const at = inQuiet(19 * 60, quiet) && quiet ? Math.max(12 * 60, minutesOf(quiet.from) - 60) : 19 * 60;
       const late = lp.minutes - at;
       if (late >= 0 && late <= WINDOW_MIN && mark(`week:${userId}`, 'week')) {
