@@ -241,7 +241,7 @@ function NutrForm({ init, onSave, onCancel }: { init: Nutrition | null; onSave: 
   );
 }
 
-export function FridgeRow({ i, onToShop }: { i: FridgeItem; onToShop?: () => void }) {
+export function FridgeRow({ i, onToShop }: { i: FridgeItem; onToShop?: () => Promise<boolean> }) {
   const { mutate, reload, toast } = useApp();
   const ready = useAiReady();
   const input = useRef<HTMLInputElement>(null);
@@ -343,9 +343,8 @@ export function FridgeRow({ i, onToShop }: { i: FridgeItem; onToShop?: () => voi
               <button
                 className="btn btn-ghost"
                 type="button"
-                onClick={() => {
-                  onToShop();
-                  setQty(0);
+                onClick={async () => {
+                  if (await onToShop()) setQty(0);
                 }}
               >
                 <Icon name="cart" size={16} />
@@ -356,48 +355,5 @@ export function FridgeRow({ i, onToShop }: { i: FridgeItem; onToShop?: () => voi
         )}
       </div>
     </details>
-  );
-}
-
-// ---------------------------------------------------------------- экран
-
-export default function Fridge() {
-  const { data } = useApp();
-  const list = data.kitchen.fridge;
-  const [draft, setDraft] = useState<FridgeDraft[] | null>(null);
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 760 }}>
-      {draft ? (
-        <ReceiptReview items={draft} onDone={() => setDraft(null)} />
-      ) : (
-        <section className="card" aria-labelledby="fridge-title">
-          <div className="card-head">
-            <h2 className="card-title display" id="fridge-title">
-              Холодильник
-            </h2>
-            {list.length > 0 && (
-              <span className="card-link" style={{ color: 'var(--muted)', fontWeight: 500 }}>
-                {plural(list.length, 'продукт', 'продукта', 'продуктов')}
-              </span>
-            )}
-          </div>
-          <p style={{ margin: '-8px 0 0', ...small }}>
-            Загрузите чек — продукты появятся здесь с КБЖУ на 100 г и попадут в «Есть дома». Если КБЖУ — догадка, а не с упаковки, так и напишу.
-          </p>
-          <ReceiptInput onFound={setDraft} />
-          {list.length > 0 && <Warning list={list} />}
-          {list.length === 0 ? (
-            <p style={{ margin: 0, color: 'var(--muted)', fontSize: 'calc(14px * var(--fs))' }}>Пока пусто.</p>
-          ) : (
-            <div>
-              {list.map((i) => (
-                <FridgeRow key={i.id} i={i} />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-    </div>
   );
 }

@@ -145,7 +145,14 @@ export async function ai({ d, userId, method, body, id }: Ctx): Promise<unknown>
     case 'invent': {
       const products = readProducts(d);
       const byId = new Map(products.map((p) => [p.id, p]));
-      const have = readPantry(d, scopeOf(d, userId)).map((x) => byId.get(x)?.name).filter(Boolean);
+      // Как в «Дома»: без «всегда есть» (соль, вода…), плюс продукты из чеков без справочника.
+      const scope = scopeOf(d, userId);
+      const have = [
+        ...new Set([
+          ...readPantry(d, scope).map((x) => byId.get(x)).filter((p) => p && !p.basic).map((p) => p!.name),
+          ...(d.prepare('select title from fridge_items where scope = ? and product_id is null').all(scope) as { title: string }[]).map((r) => r.title),
+        ]),
+      ];
       if (have.length < 2) throw new HttpError(400, 'Отметьте в «Дома» хотя бы пару продуктов — придумаю из них.');
       const prefs = text(body.prefs, 200, 'Пожелания', true);
       const known = readRecipes(d, userId).map((r) => r.title);

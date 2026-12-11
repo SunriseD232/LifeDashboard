@@ -136,13 +136,16 @@ function Home() {
       toast((e as Error).message);
     }
   };
-  const toShop = async (productId: string | null, title: string) => {
+  /** В покупки — только по продукту справочника; true — получилось. */
+  const toShop = async (productId: string, title: string): Promise<boolean> => {
     try {
-      await api('kitchen/shopping', 'POST', { items: [productId ? { product_id: productId } : { name: title }] });
+      await api('kitchen/shopping', 'POST', { items: [{ product_id: productId }] });
       await reload();
       toast(`«${title}» — в покупках`);
+      return true;
     } catch (e) {
       toast((e as Error).message);
+      return false;
     }
   };
 
@@ -184,12 +187,12 @@ function Home() {
       ) : (
         <div>
           {fridge.map((i) => (
-            <FridgeRow key={i.id} i={i} onToShop={() => toShop(i.product_id, i.product ?? i.title)} />
+            <FridgeRow key={i.id} i={i} onToShop={i.product_id ? () => toShop(i.product_id!, i.product ?? i.title) : undefined} />
           ))}
           {plain.map((p) => (
             <div key={p.id} className="task-row" style={{ borderBottom: '1px solid var(--line)', padding: '6px 0' }}>
               <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{p.name}</span>
-              <button className="btn btn-ghost" type="button" style={{ minHeight: 36, padding: '0 10px' }} onClick={() => toShop(p.id, p.name).then(() => setHave(p, false))}>
+              <button className="btn btn-ghost" type="button" style={{ minHeight: 36, padding: '0 10px' }} onClick={async () => (await toShop(p.id, p.name)) && setHave(p, false)}>
                 <Icon name="cart" size={16} />
                 Купить
               </button>
@@ -262,7 +265,7 @@ function Recipes() {
           action="Выбрать из каталога"
           onAction={() => router.replace('/kitchen?tab=catalog')}
           secondary={seeding ? 'Добавляем…' : `Сразу ${SEED_RECIPES.length} домашних: омлет, борщ, плов…`}
-          onSecondary={seed}
+          onSecondary={() => !seeding && seed()}
         />
         <RecipeTools />
       </>
@@ -635,7 +638,6 @@ export function Shopping() {
 
 /** Кухня: рецепты с подбором по «что есть дома» и список покупок. */
 type KitchenTab = 'home' | 'shopping' | 'recipes' | 'catalog';
-const TAB_KEY = 'kitchen:tab';
 
 export default function Kitchen() {
   const { data } = useApp();
@@ -645,24 +647,9 @@ export default function Kitchen() {
   const q = params.get('tab');
   // Старые ссылки: «pantry» и «fridge» теперь одна вкладка «Дома».
   const fromUrl: KitchenTab | null = q === 'shopping' ? 'shopping' : q === 'pantry' || q === 'fridge' || q === 'home' ? 'home' : q === 'catalog' ? 'catalog' : q === 'recipes' ? 'recipes' : null;
-  const [last, setLast] = useState<KitchenTab>('recipes');
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(TAB_KEY);
-      if (v === 'home' || v === 'shopping' || v === 'recipes') setLast(v);
-    } catch {
-      /* приватный режим */
-    }
-  }, []);
-  const tab = fromUrl ?? last;
-  const go = (t: KitchenTab) => {
-    try {
-      if (t !== 'catalog') localStorage.setItem(TAB_KEY, t);
-    } catch {
-      /* не запомним */
-    }
-    router.replace(`/kitchen?tab=${t}`);
-  };
+  // Без вкладки в адресе — «Готовить»: туда ведут ссылки «что приготовить» и «к рецептам».
+  const tab = fromUrl ?? 'recipes';
+  const go = (t: KitchenTab) => router.replace(`/kitchen?tab=${t}`);
   const toBuy = data.items.filter((i) => i.checklist_id === data.kitchen.shopping_id && !i.done).length;
 
   return (
