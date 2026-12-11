@@ -101,9 +101,11 @@ export interface HubPrefs {
   off: string[];
   /** «Деньги» не нужны: ни в меню, ни на главной (вернуть — «Разделы меню»). */
   noMoney: boolean;
+  /** Поднимать плитки, нужные в это время суток (утром — дела и тренировка, вечером — ужин и траты). */
+  byTime: boolean;
 }
 
-export const DEFAULT_HUB: HubPrefs = { bar: null, tiles: null, auto: true, pins: [], off: [], noMoney: false };
+export const DEFAULT_HUB: HubPrefs = { bar: null, tiles: null, auto: true, pins: [], off: [], noMoney: false, byTime: true };
 
 const ids = (raw: unknown, known: { id: string }[], max: number): string[] => {
   if (!Array.isArray(raw)) return [];
@@ -129,7 +131,7 @@ export function parseHub(raw: unknown): HubPrefs {
     }
     if (!tiles.length) tiles = null;
   }
-  return { bar: bar.length === 4 ? bar : null, tiles, auto: r.auto !== false, pins: ids(r.pins, SHORTCUTS, SHORTCUT_SLOTS), off: ids(r.off, SHORTCUTS, SHORTCUTS.length), noMoney: r.noMoney === true };
+  return { bar: bar.length === 4 ? bar : null, tiles, auto: r.auto !== false, pins: ids(r.pins, SHORTCUTS, SHORTCUT_SLOTS), off: ids(r.off, SHORTCUTS, SHORTCUTS.length), noMoney: r.noMoney === true, byTime: r.byTime !== false };
 }
 
 /** Плитки по порядку: сохранённые, затем новые из каталога (с их видимостью по умолчанию). */
@@ -142,6 +144,20 @@ export function arrangeTiles(p: HubPrefs, hasMoney: boolean): (TileDef & { hidde
     ...TILES.filter((t) => !listed.has(t.id)).map((t) => ({ ...t, hidden: !t.on })),
   ];
   return all.filter((t) => hasMoney || !t.money);
+}
+
+/** Что поднять наверх в каждую часть дня (ночь, утро, день, вечер). */
+const BY_TIME: string[][] = [[], ['today', 'gym', 'soon', 'shopping'], ['today', 'shopping', 'soon'], ['today', 'cook', 'spend', 'shopping']];
+
+/**
+ * Порядок плиток на этот час: нужные сейчас — первыми (в своём порядке),
+ * остальные — как расставил человек. Выключено (byTime) — как расставлено.
+ */
+export function tilesForHour<T extends { id: string }>(tiles: T[], p: Pick<HubPrefs, 'byTime'>, hour: number): T[] {
+  if (!p.byTime) return tiles;
+  const want = BY_TIME[dayPart(hour)];
+  const top = want.map((id) => tiles.find((t) => t.id === id)).filter((t): t is T => !!t);
+  return [...top, ...tiles.filter((t) => !want.includes(t.id))];
 }
 
 /** Кнопки нижнего меню главной. Без «Денег» денежные кнопки меняем на свободные. */

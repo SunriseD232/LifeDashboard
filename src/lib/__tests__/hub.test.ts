@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { arrangeTiles, bumpUsage, dayPart, parseHub, parseUsage, pickShortcuts, TILES, type HubUsage } from '../hub';
+import { arrangeTiles, bumpUsage, dayPart, parseHub, parseUsage, pickShortcuts, tilesForHour, TILES, type HubUsage } from '../hub';
 
 describe('главная: плитки, действия, меню', () => {
   it('сохранённое чистим: чужие плитки, повторы, неполное меню', () => {
     const p = parseHub({ bar: ['home', 'tasks', 'evil'], tiles: [{ id: 'spend', size: 'w' }, { id: 'spend' }, { id: 'nope' }, { id: 'today', size: 'x', hidden: 1 }], auto: false, pins: ['op', 'op', 'zzz'] });
-    expect(p).toEqual({ bar: null, tiles: [{ id: 'spend', size: 'w', hidden: false }, { id: 'today', size: 's', hidden: true }], auto: false, pins: ['op'], off: [], noMoney: false });
+    expect(p).toEqual({ bar: null, tiles: [{ id: 'spend', size: 'w', hidden: false }, { id: 'today', size: 's', hidden: true }], auto: false, pins: ['op'], off: [], noMoney: false, byTime: true });
     expect(parseHub(null)).toMatchObject({ bar: null, tiles: null, auto: true, pins: [] });
   });
 
@@ -39,5 +39,16 @@ describe('главная: плитки, действия, меню', () => {
     expect(parseUsage({ op: [1, 2, 3, 4], bad: [1, 1, 1, 1], gym: [1, 2], note: [-1, 'x', 2.7, 0] })).toEqual({ op: [1, 2, 3, 4], note: [0, 0, 2, 0] });
     const big = bumpUsage({ op: [0, 200, 0, 0], gym: [0, 9, 0, 0] }, 'op', 9);
     expect(big).toEqual({ op: [0, 100, 0, 0], gym: [0, 4, 0, 0] });
+  });
+});
+
+describe('плитки по времени суток', () => {
+  const t = (...ids: string[]) => ids.map((id) => ({ id }));
+  it('утром наверх дела, тренировка, сроки и покупки; вечером — ужин и траты; остальные — как расставлены', () => {
+    const tiles = t('goal', 'spend', 'today', 'shopping', 'gym', 'cook');
+    expect(tilesForHour(tiles, { byTime: true }, 8).map((x) => x.id)).toEqual(['today', 'gym', 'shopping', 'goal', 'spend', 'cook']);
+    expect(tilesForHour(tiles, { byTime: true }, 20).map((x) => x.id)).toEqual(['today', 'cook', 'spend', 'shopping', 'goal', 'gym']);
+    expect(tilesForHour(tiles, { byTime: true }, 2).map((x) => x.id)).toEqual(['goal', 'spend', 'today', 'shopping', 'gym', 'cook']);
+    expect(tilesForHour(tiles, { byTime: false }, 8)).toBe(tiles);
   });
 });

@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import { handOffReceipt } from '@/lib/audio';
 import { money } from '@/lib/currencies';
 import { localDay, plural } from '@/lib/dates';
-import { arrangeTiles, parseHub, parseUsage, pickShortcuts, type ShortcutDef } from '@/lib/hub';
+import { arrangeTiles, parseHub, parseUsage, pickShortcuts, tilesForHour, type ShortcutDef } from '@/lib/hub';
 import { convert, type MoneyState } from '@/lib/money';
 import { shortDate } from '@/lib/tasks';
 import { timeline, leftToday, lateNow, type Row } from '@/lib/timeline';
@@ -204,7 +204,8 @@ export default function Hub() {
     GO[s.id]();
   };
 
-  const tiles = arrangeTiles(prefs, hasMoney).filter((t) => !t.hidden);
+  // Утром наверху дела и тренировка, вечером — ужин и траты (выключается в настройках главной).
+  const tiles = tilesForHour(arrangeTiles(prefs, hasMoney).filter((t) => !t.hidden), prefs, hour);
   const tile = (id: string, wide: boolean): ReactNode => {
     switch (id) {
       case 'today':
@@ -367,6 +368,9 @@ function TodayTile({ wide }: { wide: boolean }) {
   const tasks = useTaskActions();
   const rem = useReminderActions();
   const other = day === today ? [] : dots(day);
+  // Тренировка по шаблону на сегодня, ещё не начатая, — тоже дело дня.
+  const planned = plannedFor(data.gym.templates, today);
+  const plan = planned && !data.gym.workouts.some((w) => w.day === today) ? planned : null;
   const text = summary?.day === day ? summary.text : null;
 
   const makeSummary = async () => {
@@ -418,6 +422,18 @@ function TodayTile({ wide }: { wide: boolean }) {
               </div>
             );
           })}
+          {plan && (
+            <div className="hub-task">
+              <span className="hub-box" aria-hidden="true" style={{ borderStyle: 'dashed' }} />
+              <Link className="hub-tt" href="/workouts">
+                <b>Тренировка: {plan.title}</b>
+                <small>по плану на сегодня</small>
+              </Link>
+              <Link className="btn btn-ghost hub-nudge-go" href="/workouts">
+                Начать
+              </Link>
+            </div>
+          )}
           {more > 0 && (
             <Link className="hub-more" href="/tasks">
               Ещё {plural(more, 'дело', 'дела', 'дел')}

@@ -152,16 +152,35 @@ export default function ReceiptSheet({ file, op, onClose }: { file?: File; op?: 
     return [...m].sort((a, b) => b[1] - a[1]);
   }, [items]);
 
+  // «Еду — в Кухню» помним между чеками; по умолчанию включено.
+  const [toKitchen, setToKitchenState] = useState(() => {
+    try {
+      return localStorage.getItem('money:receiptKitchen') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const setToKitchen = (v: boolean) => {
+    setToKitchenState(v);
+    try {
+      localStorage.setItem('money:receiptKitchen', v ? '1' : '0');
+    } catch {
+      /* приватный режим */
+    }
+  };
+
   const setItem = (i: number, patch: Partial<DraftItem>) => setItems((l) => l.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
   async function save(attachTo?: MoneyOp) {
     setError(null);
+    let savedId: string | null = null;
     const target = op ?? attachTo;
     const list = items.map((i) => ({ ...i, name: i.name.trim() || 'Без названия' }));
     setBusy(true);
     try {
       if (target) {
         await api(`money/ops/${target.id}`, 'PATCH', { only_items: true, items: list, category_id: mainCategory(list) });
+        savedId = target.id;
       } else {
         if (!acc) throw new Error('Сначала заведите счёт.');
         if (!total) throw new Error('Введите итог чека.');
@@ -179,11 +198,11 @@ export default function ReceiptSheet({ file, op, onClose }: { file?: File; op?: 
           ...(foreign ? { orig_amount_minor: total, orig_currency: cur } : {}),
         };
         try {
-          await api('money/ops', 'POST', body);
+          savedId = (await api<{ id: string }>('money/ops', 'POST', body)).id;
         } catch (e) {
           // Такой чек уже есть — записать второй раз, только если человек так решил.
           if ((e as { status?: number }).status !== 409 || !confirm(`${(e as Error).message} Записать ещё раз?`)) throw e;
-          await api('money/ops', 'POST', { ...body, force: true });
+          savedId = (await api<{ id: string }>('money/ops', 'POST', { ...body, force: true })).id;
         }
         try {
           localStorage.setItem('money:lastAccount', acc.id);
@@ -194,6 +213,14 @@ export default function ReceiptSheet({ file, op, onClose }: { file?: File; op?: 
       await reload();
       const where = target ? null : reveal(day);
       toast(target ? 'Позиции сохранены' : where ? `Чек от ${shortDay(day)} записан — показываю ${where}` : 'Чек записан');
+      // Один чек — в три места: еда в «Дома» на Кухне, купленное — вычеркнуть из покупок.
+      if (toKitchen && savedId && list.length) {
+        api<{ added: number; crossed: string[] }>('kitchen/fridge/from-receipt', 'POST', { op_id: savedId })
+          .then((r) => {
+            if (r.added || r.crossed.length) toast(`Кухня: ${r.added ? `${r.added} в «Дома»` : ''}${r.added && r.crossed.length ? ', ' : ''}${r.crossed.length ? `вычеркнул из покупок: ${r.crossed.slice(0, 3).join(', ')}` : ''}`);
+          })
+          .catch(() => undefined);
+      }
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -453,6 +480,17 @@ export default function ReceiptSheet({ file, op, onClose }: { file?: File; op?: 
               </div>
             )}
 
+            {items.length > 0 && !op && (
+              <label className="m-check" style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+                <input type="checkbox" checked={toKitchen} onChange={(e) => setToKitchen(e.target.checked)} style={{ marginTop: 3 }} />
+                <span>
+                  Еду — в «Дома» на Кухне, купленное — вычеркнуть из покупок
+                  <span className="muted m-small" style={{ display: 'block' }}>
+                    Не нужно фотографировать чек второй раз в Холодильнике.
+                  </span>
+                </span>
+              </label>
+            )}
             {error && (
               <p className="m-error" role="alert">
                 {error}

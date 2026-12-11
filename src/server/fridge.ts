@@ -3,12 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { cleanNutrition, nutrKey, parseDraft, parseDrafts, type Confidence, type FridgeDraft, type FridgeItem, type NutrSource, type Nutrition } from '@/lib/fridge';
 import { askJson, aiConfigured, receiptModel } from './ai';
 import { DAY_RE, HttpError, text, type Ctx } from './http';
-import { addToPantry, productByName, scopeOf } from './kitchenStore';
+import { addToPantry, productByName, scopeOf, shoppingList } from './kitchenStore';
+import { visibleAccount } from './moneyStore';
 
 /**
  * Холодильник: /api/kitchen/fridge/…
  *  receipt      POST { image | text } — ИИ читает чек: позиции и КБЖУ (черновик, не сохраняет);
  *  (без action) POST { items, bought } — положить в холодильник (и в «есть дома»);
+ *  from-receipt POST { op_id } — чек из «Деньги»: еду в холодильник, купленное вычеркнуть из покупок;
  *  :id          PATCH { qty | nutr | title } — съели часть, поправили КБЖУ; DELETE — кончилось;
  *               POST { image } — КБЖУ с фото этикетки (точно).
  * Точное КБЖУ (этикетка, руками) запоминается по названию из чека — для
@@ -170,37 +172,12 @@ export async function fridge({ d, userId, method, body, action }: Ctx): Promise<
   if (method === 'POST' && !action) {
     if (!Array.isArray(body.items) || !body.items.length) throw new HttpError(400, 'Нечего положить.');
     const bought = typeof body.bought === 'string' && DAY_RE.test(body.bought) ? body.bought : null;
-    let added = 0;
-    d.transaction(() => {
-      for (const raw of (body.items as unknown[]).slice(0, 200)) {
-        const x = parseDraft(raw);
-        if (!x || !x.food) continue;
-        // Источник верим только «ai» или тому, что уже запомнено: этикетку клиент не подделает.
-        const k = known(d, scope, x.name);
-        const exact = k && k.source !== 'ai';
-        const n = exact ? { kcal: k.kcal, protein: k.protein, fat: k.fat, carbs: k.carbs } : x.nutr;
-        const source: NutrSource = exact ? k.source : 'ai';
-        const confidence: Confidence = exact ? 'high' : x.confidence;
-        const note = exact ? null : x.note;
-        const p = x.product ? productByName(d, userId, x.product) : null;
-        if (p) addToPantry(d, scope, p.id);
-        // Такой же товар уже лежит — докупили: прибавляем к нему.
-        const same = (d.prepare('select id, name from fridge_items where scope = ?').all(scope) as { id: string; name: string }[]).find(
-          (f) => nutrKey(f.name) === nutrKey(x.name),
-        );
-        if (same) {
-          d.prepare('update fridge_items set qty = qty + ?, bought = coalesce(?, bought) where id = ?').run(x.qty, bought, same.id);
-        } else {
-          d.prepare(
-            `insert into fridge_items (id, scope, added_by, name, title, product_id, qty, size, size_unit, bought, kcal, protein, fat, carbs, source, confidence, note)
-             values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(randomUUID(), scope, userId, x.name, x.title, p?.id ?? null, x.qty, x.size, x.size_unit, bought, n?.kcal ?? null, n?.protein ?? null, n?.fat ?? null, n?.carbs ?? null, source, confidence, note);
-        }
-        if (n && !exact) remember(d, scope, x.name, n, 'ai', confidence, note);
-        added++;
-      }
-    })();
-    return { added };
+    return { added: putInFridge(d, userId, scope, body.items as unknown[], bought) };
+  }
+
+  // ---- чек из «Денег»: еду — в холодильник, купленное — вычеркнуть из покупок ----
+  if (method === 'POST' && action === 'from-receipt') {
+    return fromReceipt(d, userId, scope, body);
   }
 
   const item = findItem(d, scope, action);
@@ -259,4 +236,78 @@ function del(d: Database.Database, scope: string, item: Row): void {
   if (!item.product_id) return;
   const left = d.prepare('select 1 from fridge_items where scope = ? and product_id = ? limit 1').get(scope, item.product_id);
   if (!left) d.prepare('delete from pantry where scope = ? and product_id = ?').run(scope, item.product_id);
+}
+
+/** Положить черновики в холодильник (и в «есть дома»); такой же товар уже лежит — прибавить. */
+function putInFridge(d: Database.Database, userId: string, scope: string, items: unknown[], bought: string | null): number {
+  let added = 0;
+  d.transaction(() => {
+    for (const raw of items.slice(0, 200)) {
+      const x = parseDraft(raw);
+      if (!x || !x.food) continue;
+      // Источник верим только «ai» или тому, что уже запомнено: этикетку клиент не подделает.
+      const k = known(d, scope, x.name);
+      const exact = k && k.source !== 'ai';
+      const n = exact ? { kcal: k.kcal, protein: k.protein, fat: k.fat, carbs: k.carbs } : x.nutr;
+      const source: NutrSource = exact ? k.source : 'ai';
+      const confidence: Confidence = exact ? 'high' : x.confidence;
+      const note = exact ? null : x.note;
+      const p = x.product ? productByName(d, userId, x.product) : null;
+      if (p) addToPantry(d, scope, p.id);
+      const same = (d.prepare('select id, name from fridge_items where scope = ?').all(scope) as { id: string; name: string }[]).find(
+        (f) => nutrKey(f.name) === nutrKey(x.name),
+      );
+      if (same) {
+        d.prepare('update fridge_items set qty = qty + ?, bought = coalesce(?, bought) where id = ?').run(x.qty, bought, same.id);
+      } else {
+        d.prepare(
+          `insert into fridge_items (id, scope, added_by, name, title, product_id, qty, size, size_unit, bought, kcal, protein, fat, carbs, source, confidence, note)
+           values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(randomUUID(), scope, userId, x.name, x.title, p?.id ?? null, x.qty, x.size, x.size_unit, bought, n?.kcal ?? null, n?.protein ?? null, n?.fat ?? null, n?.carbs ?? null, source, confidence, note);
+      }
+      if (n && !exact) remember(d, scope, x.name, n, 'ai', confidence, note);
+      added++;
+    }
+  })();
+  return added;
+}
+
+/**
+ * Вычеркнуть из списка покупок то, что купили (по продукту). Возвращает
+ * названия вычеркнутого. Пункт уже в «есть дома» — через putInFridge.
+ */
+export function crossShopping(d: Database.Database, userId: string, productIds: string[]): string[] {
+  const list = shoppingList(d, userId, false);
+  if (!list || !productIds.length) return [];
+  const rows = d
+    .prepare(`select id, title from checklist_items where checklist_id = ? and done = 0 and product_id in (${productIds.map(() => '?').join(',')})`)
+    .all(list.id, ...productIds) as { id: string; title: string }[];
+  const upd = d.prepare('update checklist_items set done = 1, done_by = ? where id = ?');
+  for (const r of rows) upd.run(userId, r.id);
+  return rows.map((r) => r.title);
+}
+
+/**
+ * Позиции чека, уже записанного в «Деньгах» (op_id), — тем же разбором, что
+ * и фото в Холодильнике, только текстом: ИИ отделяет еду и оценивает КБЖУ.
+ */
+async function fromReceipt(d: Database.Database, userId: string, scope: string, body: Record<string, unknown>) {
+  if (!aiConfigured()) throw new HttpError(503, 'ИИ пока не подключён.');
+  const opId = typeof body.op_id === 'string' ? body.op_id : '';
+  const row = d.prepare('select id, day, account_id from money_ops where id = ?').get(opId) as { id: string; day: string; account_id: string } | undefined;
+  const op = row && visibleAccount(d, userId, row.account_id) ? row : null;
+  if (!op) throw new HttpError(404, 'Чек не найден.');
+  const lines = d.prepare('select name, qty from money_items where op_id = ? order by position').all(op.id) as { name: string; qty: number | null }[];
+  if (!lines.length) return { added: 0, crossed: [] };
+  const raw = await askJson(d, userId, {
+    model: receiptModel(),
+    system: RECEIPT_PROMPT,
+    user: `Текст чека:\n${lines.map((l) => `${l.name}${l.qty && l.qty !== 1 ? ` × ${l.qty}` : ''}`).join('\n')}`,
+    maxTokens: 8000,
+  });
+  const drafts = parseDrafts(raw).map((x) => withKnown(d, scope, x)).filter((x) => x.food);
+  const added = putInFridge(d, userId, scope, drafts, op.day);
+  const ids = drafts.map((x) => (x.product ? productByName(d, userId, x.product).id : null)).filter((x): x is string => !!x);
+  const crossed = crossShopping(d, userId, [...new Set(ids)]);
+  return { added, crossed };
 }

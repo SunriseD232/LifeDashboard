@@ -167,6 +167,13 @@ function TilesCard({ p, save }: CardProps) {
         Плитки
       </h2>
       <p style={hint}>Порядок, размер и что показывать. Плитка без данных сама прячется — например, «Бюджет», пока ни один не близок к пределу.</p>
+      <label className="check" style={{ alignItems: 'flex-start' }}>
+        <input type="checkbox" checked={p.byTime} onChange={(e) => save({ ...p, byTime: e.target.checked })} />
+        <span className="check-text">
+          Подстраивать под время суток
+          <small style={{ display: 'block', color: 'var(--muted)' }}>Утром наверху дела, тренировка и покупки, вечером — что приготовить и траты. Остальные — в вашем порядке.</small>
+        </span>
+      </label>
       <ol className="hubset-list">
         {tiles.map((t, i) => (
           <li key={t.id} className="nav-edit hubset-tile" data-hidden={t.hidden || undefined}>
