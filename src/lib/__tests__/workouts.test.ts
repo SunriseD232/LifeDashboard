@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duration, lastTime, personalBest, plannedFor, recordSetIds, setLabel, tonnage, weeklyBest, type Workout } from '../workouts';
+import { beatTarget, duration, lastTime, personalBest, plannedFor, recentDistinct, recordSetIds, setLabel, tonnage, weeklyBest, type Workout } from '../workouts';
 
 const w = (id: string, day: string, sets: [string, string, number | null, number][]): Workout => {
   const by = new Map<string, Workout['exercises'][number]>();
@@ -50,5 +50,23 @@ describe('тренировки', () => {
     const t = [{ id: 'legs', title: 'Ноги', weekdays: [1, 4], plan: [] }];
     expect(plannedFor(t, '2026-10-05')?.id).toBe('legs');
     expect(plannedFor(t, '2026-10-06')).toBeNull();
+  });
+});
+
+describe('побей прошлый раз и повторить прошлую', () => {
+  it('цель: +1 повтор; с 12 повторов — +2,5 кг и меньше повторов; свой вес — повторы', () => {
+    expect(beatTarget({ weight: 80, reps: 6 })).toEqual({ weight: 80, reps: 7 });
+    expect(beatTarget({ weight: 80, reps: 12 })).toEqual({ weight: 82.5, reps: 8 });
+    expect(beatTarget({ weight: 20, reps: 15 })).toEqual({ weight: 22.5, reps: 11 });
+    expect(beatTarget({ weight: null, reps: 15 })).toEqual({ weight: null, reps: 16 });
+  });
+  it('последние тренировки с разными названиями, свежие первыми, пустые — нет', () => {
+    const list = [
+      { ...history[0], title: 'Грудь' },
+      { ...history[1], title: 'Ноги' },
+      { ...history[2], title: 'грудь ' },
+      { ...w('d', '2026-10-02', []), title: 'Пустая' },
+    ];
+    expect(recentDistinct(list, 3).map((x) => x.id)).toEqual(['c', 'b']);
   });
 });

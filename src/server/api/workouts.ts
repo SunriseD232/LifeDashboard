@@ -40,15 +40,25 @@ export function workouts({ d, userId, method, body, id, action }: Ctx): unknown 
             | { id: string; title: string; plan: string }
             | undefined)
         : undefined;
+    // «Повторить прошлую»: то же название и упражнения в том же порядке (подходы — заново).
+    const prev = typeof body.repeat_of === 'string' ? readWorkouts(d, userId).find((x) => x.id === body.repeat_of) : undefined;
+    if (body.repeat_of !== undefined && !prev) throw new HttpError(404, 'Тренировка не найдена.');
     const wid = randomUUID();
     d.transaction(() => {
       d.prepare('insert into workouts (id, user_id, title, day, template_id) values (?, ?, ?, ?, ?)').run(
         wid,
         userId,
-        text(body.title, 80, 'Название', true) ?? tpl?.title ?? 'Тренировка',
+        text(body.title, 80, 'Название', true) ?? prev?.title ?? tpl?.title ?? 'Тренировка',
         body.day,
-        tpl?.id ?? null,
+        tpl?.id ?? prev?.template_id ?? null,
       );
+      if (prev) {
+        const names = d.prepare('select name from exercises where id = ? and user_id = ?');
+        for (const e of prev.exercises) {
+          const ex = names.get(e.exercise_id, userId) as { name: string } | undefined;
+          if (ex) addExercise(d, userId, wid, ex.name);
+        }
+      }
       if (tpl) {
         const names = d.prepare('select name from exercises where id = ? and user_id = ?');
         for (const p of JSON.parse(tpl.plan) as TemplatePlanItem[]) {

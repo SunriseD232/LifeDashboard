@@ -73,3 +73,22 @@ describe('тренировки на сервере', () => {
     expect(readWorkouts(d, 'other')).toEqual([]);
   });
 });
+
+describe('повторить прошлую', () => {
+  it('то же название и упражнения в том же порядке, подходы — заново; чужую — нельзя', () => {
+    const d = setup();
+    const { id: wid } = call(workouts, d, 'me', 'POST', [], { day: '2026-10-01', title: 'Грудь и спина' }) as { id: string };
+    const { id: bench } = call(workouts, d, 'me', 'POST', [wid, 'exercises'], { name: 'Жим лёжа' }) as { id: string };
+    call(workoutExercises, d, 'me', 'POST', [bench, 'sets'], { weight: 70, reps: 8 });
+    call(workouts, d, 'me', 'POST', [wid, 'exercises'], { name: 'Тяга' });
+    const { id: again } = call(workouts, d, 'me', 'POST', [], { day: '2026-10-03', repeat_of: wid }) as { id: string };
+    const w2 = readWorkouts(d, 'me').find((x) => x.id === again)!;
+    const names = new Map(readExercises(d, 'me').map((e) => [e.id, e.name]));
+    expect(w2.title).toBe('Грудь и спина');
+    expect(w2.exercises.map((e) => [names.get(e.exercise_id), e.sets.length])).toEqual([
+      ['Жим лёжа', 0],
+      ['Тяга', 0],
+    ]);
+    expect(() => call(workouts, d, 'other', 'POST', [], { day: '2026-10-03', repeat_of: wid })).toThrow();
+  });
+});

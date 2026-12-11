@@ -1120,6 +1120,55 @@ input[type='time'].field::-webkit-date-and-time-value {
   border: 1.5px dashed var(--line-strong);
   padding: 6px 10px;
 }
+.ex-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.ex-step {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.ex-step button {
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--accent-ink);
+  font-size: calc(22px * var(--fs));
+  font-weight: 700;
+  cursor: pointer;
+}
+.ex-step span {
+  font-size: calc(17px * var(--fs));
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ex-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: calc(14px * var(--fs));
+  color: var(--muted);
+}
+.ex-nav .btn {
+  min-height: 44px;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ex-goal {
+  font-size: calc(13px * var(--fs));
+  color: var(--muted);
+  border: 1.5px dashed var(--accent);
+  border-radius: 10px;
+  padding: 3px 8px;
+}
 .set.new .field {
   min-height: 40px;
   padding: 6px 10px;

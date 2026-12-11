@@ -188,3 +188,26 @@ export const COMMON_EXERCISES = [
   'Скручивания',
   'Планка',
 ];
+
+/**
+ * Цель подхода «побей прошлый раз»: +1 повтор; с 12 повторов — +2,5 кг и
+ * повторов на 4 меньше (не меньше 6). Свой вес — только повторы.
+ */
+export function beatTarget(last: Pick<WorkoutSet, 'weight' | 'reps'>): { weight: number | null; reps: number } {
+  if (last.weight === null || last.reps < 12) return { weight: last.weight, reps: last.reps + 1 };
+  return { weight: Math.round((last.weight + 2.5) * 100) / 100, reps: Math.max(6, last.reps - 4) };
+}
+
+/** Последние тренировки с разными названиями — для «Повторить прошлую». */
+export function recentDistinct(workouts: Workout[], n: number): Workout[] {
+  const out: Workout[] = [];
+  const seen = new Set<string>();
+  for (const w of [...workouts].sort(chrono).reverse()) {
+    const key = w.title.trim().toLowerCase();
+    if (!w.exercises.length || seen.has(key)) continue;
+    seen.add(key);
+    out.push(w);
+    if (out.length >= n) break;
+  }
+  return out;
+}

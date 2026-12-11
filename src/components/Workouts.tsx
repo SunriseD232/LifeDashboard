@@ -6,7 +6,9 @@ import { api } from '@/lib/api';
 import { localDay, plural } from '@/lib/dates';
 import { WEEKDAY_SHORT } from '@/lib/recur';
 import {
+  beatTarget,
   COMMON_EXERCISES,
+  recentDistinct,
   duration,
   lastTime,
   personalBest,
@@ -28,6 +30,11 @@ import { Fab, useIsPhone } from './Phone';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const fmtW = (n: number) => String(n).replace('.', ',');
+/** Вес из поля ± шаг; пустое поле — свой вес, «+» начинает с шага. */
+const bump = (v: string, step: number) => {
+  const n = Math.round(((Number(v.replace(',', '.')) || 0) + step) * 100) / 100;
+  return n > 0 ? fmtW(n) : '';
+};
 
 /** «ср 1 окт» по местной дате. */
 function dayShort(day: string): string {
@@ -71,7 +78,11 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
   const { gym, names, records, editWorkout, mutate, toast } = useGym();
   const last = lastTime(gym.workouts, e.exercise_id, w);
   const plan = w.template_id ? gym.templates.find((t) => t.id === w.template_id)?.plan.find((p) => p.exercise_id === e.exercise_id) : undefined;
-  const prev = e.sets[e.sets.length - 1] ?? last?.best ?? null;
+  // Тот же по счёту подход в прошлый раз — с ним и сравниваем («побей прошлый раз»).
+  const lastSets = last?.sets ?? [];
+  const ref = lastSets[e.sets.length] ?? lastSets[lastSets.length - 1] ?? null;
+  const target = ref ? beatTarget(ref) : null;
+  const prev = e.sets[e.sets.length - 1] ?? ref ?? last?.best ?? null;
   // Поля — как в прошлом подходе (или прошлой тренировке), иначе по плану шаблона.
   const [weight, setWeight] = useState(prev ? (prev.weight === null ? '' : fmtW(prev.weight)) : plan?.weight ? fmtW(plan.weight) : '');
   const [reps, setReps] = useState(String(prev?.reps ?? plan?.reps ?? 8));
@@ -179,11 +190,52 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
         </form>
       )}
       {!w.finished_at && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <button className="chip" type="button" onClick={() => setWeight(fmtW(Math.round(((Number(weight.replace(',', '.')) || 0) + 2.5) * 100) / 100))}>
-            +2,5 кг
-          </button>
-          {lastSet && (
+        <div className="ex-steps">
+          <div className="ex-step" role="group" aria-label="Вес">
+            <button type="button" aria-label="Вес меньше на 2,5 кг" onClick={() => setWeight(bump(weight, -2.5))}>
+              −
+            </button>
+            <span className="mono">{weight.trim() ? `${weight} кг` : 'свой вес'}</span>
+            <button type="button" aria-label="Вес больше на 2,5 кг" onClick={() => setWeight(bump(weight, 2.5))}>
+              +
+            </button>
+          </div>
+          <div className="ex-step" role="group" aria-label="Повторы">
+            <button type="button" aria-label="Меньше повторов" onClick={() => setReps(String(Math.max(1, (Number(reps) || 1) - 1)))}>
+              −
+            </button>
+            <span className="mono">× {reps || '—'}</span>
+            <button type="button" aria-label="Больше повторов" onClick={() => setReps(String((Number(reps) || 0) + 1))}>
+              +
+            </button>
+          </div>
+        </div>
+      )}
+      {!w.finished_at && (ref || lastSet) && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          {ref && target && (
+            <span className="ex-goal" title="Цель — немного лучше, чем этот же подход в прошлый раз">
+              прошлый раз {setLabel(ref)} · цель {setLabel(target)}
+            </span>
+          )}
+          {ref && (
+            <button className="chip" type="button" onClick={() => log(ref.weight === null ? '' : String(ref.weight), String(ref.reps))}>
+              Как прошлый
+            </button>
+          )}
+          {target && (
+            <button
+              className="chip chip-on"
+              type="button"
+              onClick={() => {
+                setWeight(target.weight === null ? '' : fmtW(target.weight));
+                setReps(String(target.reps));
+              }}
+            >
+              Побить
+            </button>
+          )}
+          {lastSet && !ref && (
             <button className="chip" type="button" onClick={() => log(lastSet.weight === null ? '' : String(lastSet.weight), String(lastSet.reps))}>
               Повторить {setLabel(lastSet)}
             </button>
@@ -209,7 +261,7 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
 // ---------------------------------------------------------------- тренировка
 
 function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void; onDeleted: () => void }) {
-  const { gym, editWorkout, mutate, reload, toast, now } = useGym();
+  const { gym, names, editWorkout, mutate, reload, toast, now } = useGym();
   const [exName, setExName] = useState('');
   const [lastAt, setLastAt] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
@@ -232,6 +284,7 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
       await api(`workouts/${w.id}/exercises`, 'POST', { name: exName.trim() });
       setExName('');
       await reload();
+      setIdx(w.exercises.length);
     } catch (e) {
       toast((e as Error).message);
     }
@@ -256,6 +309,13 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
 
   const suggestions = [...new Set([...gym.exercises.map((e) => e.name), ...COMMON_EXERCISES])];
   const sets = w.exercises.reduce((n, e) => n + e.sets.length, 0);
+  // В зале на телефоне — по одному упражнению на экран, листаем кнопками.
+  const phone = useIsPhone();
+  const focus = phone && !w.finished_at && w.exercises.length > 1;
+  const [idx, setIdx] = useState(0);
+  const cur = Math.min(idx, w.exercises.length - 1);
+  const shownEx = focus ? w.exercises.slice(cur, cur + 1) : w.exercises;
+  const exName_ = (i: number) => names.get(w.exercises[i]?.exercise_id) ?? 'Упражнение';
 
   return (
     <article className="card" style={{ gap: 16 }}>
@@ -346,7 +406,21 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
       )}
 
       {w.exercises.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>Добавьте первое упражнение.</p>}
-      {w.exercises.map((e) => (
+      {focus && (
+        <div className="ex-nav" role="group" aria-label="Упражнения">
+          <button className="btn btn-ghost" type="button" disabled={cur === 0} onClick={() => setIdx(cur - 1)} aria-label={cur > 0 ? `Назад: ${exName_(cur - 1)}` : 'Назад'}>
+            <Icon name="back" size={16} />
+          </button>
+          <span>
+            {cur + 1} из {w.exercises.length}
+          </span>
+          <button className="btn btn-ghost" type="button" disabled={cur >= w.exercises.length - 1} onClick={() => setIdx(cur + 1)}>
+            {cur < w.exercises.length - 1 ? exName_(cur + 1) : 'Дальше'}
+            <Icon name="arrow" size={16} />
+          </button>
+        </div>
+      )}
+      {shownEx.map((e) => (
         <ExerciseCard key={e.id} w={w} e={e} onLogged={() => setLastAt(Date.now())} />
       ))}
 
@@ -551,6 +625,75 @@ function Templates({ onStarted }: { onStarted: (id: string) => void }) {
   );
 }
 
+// ---------------------------------------------------------------- начать
+
+/** Чаще всего тренировку повторяют — она и первая; шаблон на сегодня и пустая — рядом. */
+function StartCard({ onStarted }: { onStarted: (id: string) => void }) {
+  const { gym, start, today, reload, toast } = useGym();
+  const recent = recentDistinct(gym.workouts, 3);
+  const planned = plannedFor(gym.templates, today);
+  const [busy, setBusy] = useState(false);
+  const go = async (fn: () => Promise<string | null>) => {
+    setBusy(true);
+    const id = await fn();
+    setBusy(false);
+    if (id) onStarted(id);
+  };
+  const repeat = (id: string) => go(async () => {
+    try {
+      const r = await api<{ id: string }>('workouts', 'POST', { day: today, repeat_of: id });
+      await reload();
+      return r.id;
+    } catch (e) {
+      toast((e as Error).message);
+      return null;
+    }
+  });
+  if (!recent.length && !planned) return null;
+  const [first, ...more] = recent;
+  return (
+    <section className="card" aria-labelledby="start-title" style={{ gap: 10, marginBottom: 12 }}>
+      {first && (
+        <>
+          <span className="group-title" id="start-title" style={{ padding: 0 }}>
+            Повторить прошлую
+          </span>
+          <div className="display" style={{ fontSize: 'calc(22px * var(--fs))', fontWeight: 700 }}>
+            {first.title}
+          </div>
+          <span style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
+            {dayShort(first.day)} · {plural(first.exercises.length, 'упражнение', 'упражнения', 'упражнений')}
+          </span>
+          <button className="btn btn-primary" type="button" disabled={busy} onClick={() => repeat(first.id)}>
+            <Icon name="repeat" size={18} />
+            Повторить
+          </button>
+        </>
+      )}
+      {more.map((w) => (
+        <div key={w.id} className="task-row" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <b>{w.title}</b> <small style={{ color: 'var(--muted)' }}>{dayShort(w.day)}</small>
+          </span>
+          <button className="btn btn-ghost" type="button" disabled={busy} style={{ minHeight: 36, padding: '0 10px' }} onClick={() => repeat(w.id)}>
+            Повторить
+          </button>
+        </div>
+      ))}
+      {planned && (
+        <div className="task-row" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <b>{planned.title}</b> <small style={{ color: 'var(--muted)' }}>шаблон на сегодня</small>
+          </span>
+          <button className="btn btn-ghost" type="button" disabled={busy} style={{ minHeight: 36, padding: '0 10px' }} onClick={() => go(() => start(planned.id))}>
+            По плану
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- экран
 
 /** Тренировки: журнал слева, открытая тренировка, справа — прогресс и шаблоны. */
@@ -570,7 +713,6 @@ export default function Workouts() {
     router.replace(id ? `/workouts?open=${id}` : '/workouts', { scroll: false });
   };
   const open = gym.workouts.find((w) => w.id === sel) ?? null;
-  const planned = plannedFor(gym.templates, today);
   const phone = useIsPhone();
 
   return (
@@ -585,22 +727,13 @@ export default function Workouts() {
           </button>
         ) : (
           <>
-            {planned && (
-              <button className="btn btn-primary" type="button" onClick={async () => {
-                const id = await start(planned.id);
-                if (id) select(id);
-              }}>
-                <Icon name="dumbbell" size={18} />
-                {planned.title} — по плану
-              </button>
-            )}
             {gym.workouts.length > 0 && (
-              <button className={`btn hide-phone ${planned ? 'btn-ghost' : 'btn-primary'}`} type="button" onClick={async () => {
+              <button className="btn hide-phone btn-ghost" type="button" onClick={async () => {
                 const id = await start();
                 if (id) select(id);
               }}>
                 <Icon name="plus" size={18} />
-                Новая тренировка
+                Пустая тренировка
               </button>
             )}
           </>
@@ -618,8 +751,9 @@ export default function Workouts() {
       )}
       <div className="gym-layout" data-detail={open ? 'true' : 'false'}>
         <aside className="gym-log">
+          {!active && <StartCard onStarted={select} />}
           <h2 className="group-title" style={{ padding: '0 4px 4px' }}>
-            Журнал
+            История
           </h2>
           {gym.workouts.length === 0 && (
             <Empty
