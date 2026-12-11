@@ -1398,3 +1398,39 @@ a.m-acc {
 .m-warn {
   color: var(--warm);
 }
+
+/* Календарь трат по дням месяца (Отчёты → Дни). */
+.m-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 8px;
+}
+.m-cal-wd {
+  text-align: center;
+  font-size: calc(11px * var(--fs));
+  color: var(--muted);
+}
+.m-cal-d {
+  aspect-ratio: 1;
+  min-height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(13px * var(--fs));
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.m-cal-d:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.m-cal-d.now {
+  font-weight: 800;
+}
+.m-cal-d.on {
+  outline: 2px solid var(--warm);
+  outline-offset: 1px;
+}

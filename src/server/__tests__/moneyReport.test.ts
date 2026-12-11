@@ -174,3 +174,20 @@ describe('отчёты', () => {
     expect((await fail(call(d, 'me', 'POST', ['ai', 'say'], { text: 'привет', today: '2026-10-30' })))?.status).toBe(422);
   });
 });
+
+describe('отчёты: выводы и календарь', () => {
+  it('куда ушли и бюджет за месяц; календарь — траты по дням', async () => {
+    const d = setup();
+    const { cat } = await world(d);
+    await call(d, 'me', 'PUT', ['budgets'], { category_id: cat('Продукты'), limit_minor: 200000 });
+    const ins = await call(d, 'me', 'GET', ['report', 'insights'], {}, '?period=month&day=2026-10-30&scope=all&today=2026-10-15');
+    expect(ins.spend).toBe(50000 + 90000 + 147760);
+    expect(ins.change).toBe(188);
+    expect(ins.reason.name).toBe('Продукты');
+    expect(ins.budget).toEqual({ limit: 200000, spent: 17980 + 98890, elapsed: 0.48 });
+    const cal = await call(d, 'me', 'GET', ['report', 'calendar'], {}, '?period=day&day=2026-10-30&scope=all&today=2026-10-26');
+    expect(cal.days).toHaveLength(26);
+    expect(cal.days.find((x: { day: string }) => x.day === '2026-10-05').spend).toBe(50000);
+    expect(cal.weekday_avg).toHaveLength(7);
+  });
+});

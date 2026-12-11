@@ -24,6 +24,7 @@ import { samePayee } from '@/lib/moneyMerchants';
 import { readFrequent } from '../moneyFrequent';
 import { fnsConfigured, receiptByQr } from '../moneyFns';
 import { checkRows, readJob, saveTemplate, startImport } from '../moneyImport';
+import { calendar, insights } from '../moneyInsights';
 import { ask, categoryReport, monthFlow, prices, readBudgets, readFamilyBudget, report, setBudget, setFamilyBudget, type Scope } from '../moneyReport';
 import { PERIODS, type Period } from '@/lib/moneyReport';
 import { validMapping } from '@/lib/moneyImport';
@@ -62,7 +63,7 @@ function monthRange(month: string): [string, string] {
  *  POST   import/start { kind: 'file', name, data } | { kind: 'screens', images } → { job };
  *  GET    import/job?id= → { status, result?, error? }; POST import/check { account_id, rows } — повторы;
  *  POST   import/commit { account_id, rows, signature?, mapping?, bank? } — записать выбранное;
- *  GET    report?period=week|month|year&day=&scope= — отчёт; report/category?cat=&period=&day=&scope= — одна категория; PUT budgets { category_id, limit_minor|null };
+ *  GET    report?period=week|month|year&day=&scope= — отчёт; report/insights|calendar?…&today= — выводы и траты по дням; report/category?cat=&period=&day=&scope= — одна категория; PUT budgets { category_id, limit_minor|null };
  *  GET    prices?q=|key= — цены товаров из чеков; POST ask { question, today } — вопрос ИИ о своих деньгах.
  * Пока раздел тестовый — только для MONEY_USERS (src/server/moneyStore.ts).
  */
@@ -361,6 +362,11 @@ export async function money({ d, userId, method, body, id: sub, action: id, req 
       const cat = q.get('cat');
       return categoryReport(d, userId, !cat || cat === 'none' ? null : cat, period, anchor, scope);
     }
+    // Сегодня — по часам устройства (для доли месяца и календаря).
+    const today = DAY_RE.test(q.get('today') ?? '') ? q.get('today')! : anchor;
+    // report/insights — «куда ушли», «где сэкономить», бюджет; report/calendar — траты по дням месяца.
+    if (id === 'insights') return insights(d, userId, period, anchor, scope, today);
+    if (id === 'calendar') return calendar(d, userId, anchor.slice(0, 7), scope, today);
     return report(d, userId, period, anchor, scope);
   }
   if (sub === 'budgets' && method === 'PUT') {

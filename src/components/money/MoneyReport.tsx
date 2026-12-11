@@ -27,6 +27,36 @@ interface Report {
   missing_rates: string[];
 }
 
+interface Insights {
+  spend: number;
+  prev: number;
+  change: number | null;
+  reason: { category_id: string | null; name: string; delta_minor: number } | null;
+  need_no: number;
+  save_total: number;
+  budget: { limit: number; spent: number; elapsed: number } | null;
+  cards: {
+    kind: 'frequent' | 'need' | 'above' | 'subs' | 'cheaper';
+    title: string;
+    count?: number;
+    amount_minor: number;
+    save_minor: number | null;
+    avg_minor?: number;
+    category_id?: string | null;
+    subs?: number;
+    deal?: { last_payee: string; last_price: number; cheap_payee: string; cheap_price: number; currency: string };
+  }[];
+}
+
+interface Calendar {
+  from: string;
+  to: string;
+  days: { day: string; spend: number }[];
+  weekday_avg: number[];
+}
+
+const WEEKDAY_IN = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'];
+
 const PERIOD_LABEL: Record<Period, string> = { day: 'День', week: 'Неделя', month: 'Месяц', year: 'Год' };
 const PREV_LABEL: Record<Period, string> = { day: 'к прошлому дню', week: 'к прошлой неделе', month: 'к прошлому месяцу', year: 'к прошлому году' };
 
@@ -48,6 +78,9 @@ export default function MoneyReport() {
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
   const [openCat, setOpenCat] = useState<string | null>(null);
+  const [tab, setTab] = useState<'where' | 'save'>('where');
+  const [ins, setIns] = useState<Insights | null>(null);
+  const [cal, setCal] = useState<Calendar | null>(null);
 
   useEffect(() => {
     let stop = false;
@@ -55,6 +88,14 @@ export default function MoneyReport() {
     api<Report>(`money/report?period=${period}&day=${day}&scope=${scope}`)
       .then((r) => !stop && (setRep(r), setPicked(null)))
       .catch((e) => !stop && setError((e as Error).message));
+    // Выводы и (для «Дней») календарь месяца — отдельными запросами, отчёт не ждёт их.
+    api<Insights>(`money/report/insights?period=${period}&day=${day}&scope=${scope}&today=${localDay()}`)
+      .then((r) => !stop && setIns(r))
+      .catch(() => !stop && setIns(null));
+    if (period === 'day')
+      api<Calendar>(`money/report/calendar?period=day&day=${day}&scope=${scope}&today=${localDay()}`)
+        .then((r) => !stop && setCal(r))
+        .catch(() => !stop && setCal(null));
     return () => {
       stop = true;
     };
@@ -86,6 +127,16 @@ export default function MoneyReport() {
           ))}
         </div>
         <ScopeSwitch scope={scope} onChange={setScope} />
+        {period !== 'day' && (
+          <div className="seg" role="group" aria-label="Что смотреть" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <button type="button" aria-pressed={tab === 'where'} onClick={() => setTab('where')}>
+              Куда ушли
+            </button>
+            <button type="button" aria-pressed={tab === 'save'} onClick={() => setTab('save')}>
+              Где сэкономить
+            </button>
+          </div>
+        )}
         <div className="m-month">
           <button className="icon-btn bare" type="button" aria-label="Раньше" onClick={() => shift(-1)}>
             <Icon name="back" />
@@ -138,7 +189,32 @@ export default function MoneyReport() {
                   </>
                 )}
               </div>
-              {period === 'day' ? (
+              {ins?.reason && ins.change !== null && ins.change > 0 && (
+                <p style={{ margin: '4px 0 0' }}>
+                  Главная причина — {ins.reason.name}: <span className="mono m-up">+{money(ins.reason.delta_minor, base, { whole: true })}</span>.
+                </p>
+              )}
+              {ins?.budget && (
+                <div style={{ marginTop: 6 }}>
+                  <div className="m-row-between m-small muted">
+                    <span>
+                      Бюджет: {Math.round((ins.budget.spent / ins.budget.limit) * 100)}% из {money(ins.budget.limit, base, { whole: true })}
+                    </span>
+                    <span>{ins.budget.elapsed < 1 ? `прошло ${Math.round(ins.budget.elapsed * 100)}% месяца` : 'месяц закончился'}</span>
+                  </div>
+                  <span className="bar" style={{ marginTop: 4 }}>
+                    <i
+                      style={{
+                        width: `${Math.min(100, Math.round((ins.budget.spent / ins.budget.limit) * 100))}%`,
+                        background: ins.budget.spent / ins.budget.limit > Math.max(ins.budget.elapsed, 0.05) + 0.1 ? 'var(--warm)' : undefined,
+                      }}
+                    />
+                  </span>
+                </div>
+              )}
+              {period === 'day' && cal ? (
+                <MonthCalendar cal={cal} sel={day} today={today} base={base} onPick={setDay} />
+              ) : period === 'day' ? (
                 <div className="m-bars m-bars-days" role="group" aria-label="Траты по дням недели — нажмите на день">
                   {rep.bars.map((b) => {
                     const on = b.from === rep.from;
@@ -222,6 +298,9 @@ export default function MoneyReport() {
               )}
             </section>
 
+            {tab === 'save' && period !== 'day' && <Savings ins={ins} base={base} />}
+
+            {(tab === 'where' || period === 'day') && (
             <section className="m-card">
               <h2 className="m-card-title">По категориям</h2>
               {rep.categories.filter((c) => c.spend > 0).length === 0 && <p className="muted" style={{ margin: 0 }}>За этот период трат нет.</p>}
@@ -250,8 +329,9 @@ export default function MoneyReport() {
                   );
                 })}
             </section>
+            )}
 
-            {rep.payees.length > 0 && (
+            {(tab === 'where' || period === 'day') && rep.payees.length > 0 && (
               <section className="m-card" style={{ gap: 0 }}>
                 <h2 className="m-card-title" style={{ marginBottom: 6 }}>
                   Где больше всего
@@ -269,10 +349,120 @@ export default function MoneyReport() {
           </>
         )}
 
-        {shown('budgets') && <Budgets />}
-        {shown('prices') && <Prices />}
-        {aiOn() && <Ask />}
+        {/* Бюджеты и цены из чеков — к «Где сэкономить», вопрос ИИ — к «Куда ушли». */}
+        {tab === 'save' && period !== 'day' && shown('prices') && <Prices />}
+        {tab === 'save' && period !== 'day' && shown('budgets') && <Budgets />}
+        {(tab === 'where' || period === 'day') && aiOn() && <Ask />}
       </main>
+    </>
+  );
+}
+
+/** Календарь месяца: цвет дня — сколько потрачено; нажать — этот день ниже. */
+function MonthCalendar({ cal, sel, today, base, onPick }: { cal: Calendar; sel: string; today: string; base: string; onPick: (d: string) => void }) {
+  const max = Math.max(1, ...cal.days.map((d) => d.spend));
+  const lead = (new Date(`${cal.from}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const total = Number(cal.to.slice(8));
+  const byDay = new Map(cal.days.map((d) => [d.day, d.spend]));
+  const pick = byDay.get(sel);
+  const wd = new Date(`${sel}T12:00:00Z`).getUTCDay();
+  const usual = cal.weekday_avg[wd];
+  return (
+    <>
+      <div className="m-cal" role="group" aria-label="Траты по дням месяца — нажмите на день">
+        {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((w) => (
+          <span key={w} className="m-cal-wd">
+            {w}
+          </span>
+        ))}
+        {Array.from({ length: lead }, (_, i) => (
+          <span key={`e${i}`} />
+        ))}
+        {Array.from({ length: total }, (_, i) => {
+          const day = `${cal.from.slice(0, 8)}${String(i + 1).padStart(2, '0')}`;
+          const v = byDay.get(day);
+          const future = day > today;
+          const k = v ? 0.18 + 0.82 * (v / max) : 0;
+          return (
+            <button
+              key={day}
+              type="button"
+              className={`m-cal-d${day === sel ? ' on' : ''}${day === today ? ' now' : ''}`}
+              disabled={future}
+              aria-pressed={day === sel}
+              aria-label={`${i + 1}: ${v ? money(v, base, { trim: true }) : 'трат нет'}`}
+              style={v ? { background: `color-mix(in srgb, var(--accent) ${Math.round(k * 100)}%, transparent)`, color: k > 0.55 ? '#fff' : undefined } : undefined}
+              onClick={() => onPick(day)}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
+      </div>
+      {pick !== undefined && usual > 0 && (
+        <p className="muted m-small" style={{ margin: 0 }}>
+          Обычно {WEEKDAY_IN[wd]} — около {money(usual, base, { whole: true })}
+          {pick > usual * 1.5 ? ', этот день заметно дороже' : pick < usual * 0.5 ? ', этот день экономнее' : ''}.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** «Где сэкономить»: карточки по правилам, тап — операции категории. */
+function Savings({ ins, base }: { ins: Insights | null; base: string }) {
+  if (!ins) return null;
+  if (!ins.cards.length)
+    return (
+      <section className="m-card">
+        <p className="muted" style={{ margin: 0 }}>
+          Явных мест для экономии не нашёл: частых мелких трат, роста категорий и «можно было без» за этот период нет.
+        </p>
+      </section>
+    );
+  const m = (n: number) => money(n, base, { whole: true });
+  return (
+    <>
+      {ins.save_total > 0 && (
+        <section className="m-card" style={{ gap: 2 }}>
+          <div className="muted m-small">Можно было сэкономить</div>
+          <div className="display m-total">≈ {m(ins.save_total)}</div>
+          <div className="muted m-small">оценка по карточкам ниже, они могут пересекаться</div>
+        </section>
+      )}
+      {ins.cards.map((c, i) => (
+        <section key={i} className="m-card" style={{ gap: 2 }}>
+          <b>{c.title}</b>
+          <span className="m-small">
+            {c.kind === 'frequent' && (
+              <>
+                {plural(c.count ?? 0, 'раз', 'раза', 'раз')} · {m(c.amount_minor)} · в среднем {m(c.avg_minor ?? 0)}. Вдвое реже — сберегли бы {m(c.save_minor ?? 0)}.
+              </>
+            )}
+            {c.kind === 'need' && <>Отмечено как «можно было без»: {m(c.amount_minor)}.</>}
+            {c.kind === 'above' && (
+              <>
+                {m(c.amount_minor)} против обычных {m(c.avg_minor ?? 0)} — на {m(c.save_minor ?? 0)} больше.
+              </>
+            )}
+            {c.kind === 'subs' && (
+              <>
+                {m(c.amount_minor)} в месяц = {m(c.amount_minor * 12)} в год · {plural(c.subs ?? 0, 'платёж', 'платежа', 'платежей')}. Проверьте, всеми ли пользуетесь.
+              </>
+            )}
+            {c.kind === 'cheaper' && c.deal && (
+              <>
+                В «{c.deal.cheap_payee}» было {money(c.deal.cheap_price, c.deal.currency, { trim: true })}, в последний раз в «{c.deal.last_payee}» — {money(c.deal.last_price, c.deal.currency, { trim: true })}.
+              </>
+            )}
+          </span>
+          {c.kind === 'subs' && (
+            <Link className="m-link-btn" href="/money/recurring" style={{ alignSelf: 'flex-start' }}>
+              Регулярные платежи
+            </Link>
+          )}
+        </section>
+      ))}
     </>
   );
 }
