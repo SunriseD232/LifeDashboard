@@ -121,7 +121,7 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
     d.transaction(() => {
       if (body.title !== undefined) d.prepare('update reminders set title = ? where id = ?').run(text(body.title, 120, 'Что сделать'), id);
       if (body.nag !== undefined) d.prepare('update reminders set nag = ? where id = ?').run(nag(body.nag), id);
-      if (body.alert !== undefined) d.prepare('update reminders set alert = ? where id = ?').run(alert(body.alert), id);
+      if (body.alert !== undefined && body.alert !== null) d.prepare('update reminders set alert = ? where id = ?').run(alert(body.alert), id);
       if (body.tags !== undefined) d.prepare('update reminders set tags = ? where id = ?').run(tagsFor(d, userId, body.tags), id);
       if (body.priority !== undefined) d.prepare('update reminders set priority = ? where id = ?').run(priority(body.priority), id);
       if (body.note !== undefined) d.prepare('update reminders set note = ? where id = ?').run(text(body.note, 2000, 'Заметка', true), id);

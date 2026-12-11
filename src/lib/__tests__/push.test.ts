@@ -53,4 +53,11 @@ describe('sendsDue', () => {
     expect(sendsDue(nagging({ snoozedTo: '10:00' }), at('09:31'))).toEqual([]);
     expect(sendsDue(nagging({ snoozedTo: '10:00' }), at('10:30'))).toEqual([{ mark: '10:00+1', hm: '10:00', repeat: 1 }]);
   });
+  it('срок пришёлся на тихие часы — в их конце не шлём «напоминаю ещё раз»', () => {
+    const o = occ({ slot: '06:30', key: 'r@06:30' });
+    const r = { ...o, reminder: { ...o.reminder, times: ['06:30'], alert: 'repeat' as const, nag: 15 } };
+    const quiet = { from: '23:00', to: '07:00' };
+    expect(sendsDue(r, at('07:00'), quiet)).toEqual([]);
+    expect(sendsDue(r, at('07:00'))).toEqual([{ mark: '06:30+2', hm: '06:30', repeat: 2 }]);
+  });
 });

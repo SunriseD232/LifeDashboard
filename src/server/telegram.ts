@@ -4,6 +4,7 @@ import { fetch as undiciFetch, ProxyAgent } from 'undici';
 import { db } from '@/lib/db';
 import { hm, localParts, validTz } from '@/lib/localTime';
 import { findReminder } from './reminderStore';
+import { userTz } from './alarms';
 import { markDone, snooze } from './reminderMarks';
 
 /**
@@ -253,8 +254,8 @@ export async function handleUpdate(d: DB, u: Update, now = new Date()): Promise<
       markDone(d, row.user_id, cur, row.day, row.slot, true);
       done = `✓ ${esc(cur.title)} — сделано`;
     } else {
-      const link = linkOf(d, row.user_id);
-      const lp = localParts(link?.tz ?? 'Europe/Moscow', now);
+      // Пояс — как у рассылки: самое свежее устройство с push, иначе чат.
+      const lp = localParts(userTz(d, row.user_id), now);
       const at = lp.day === row.day ? snoozeTarget(lp.minutes) : null;
       if (!at) {
         await call('answerCallbackQuery', { callback_query_id: q.id, text: 'Уже поздно откладывать на сегодня.' }).catch(() => undefined);

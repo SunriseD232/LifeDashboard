@@ -9,7 +9,7 @@ import { daySummary } from '../server/summary';
 import { dueDay } from './recur';
 import { pausedOn } from './vacations';
 import { readVacationList } from '../server/vacationStore';
-import { inQuiet, outOfQuiet, quietMissed, quietOf, reviewItems } from './quiet';
+import { inQuiet, outOfQuiet, quietMissed, quietOf, reviewItems, type Quiet } from './quiet';
 import { plural } from './dates';
 import { batchMessage, pendingBatches } from '../server/familyEvents';
 import { eveningText, moneyPushes, pruneMoneyPush } from '../server/moneyPush';
@@ -112,7 +112,7 @@ export async function sendToUser(userId: string, payload: PushPayload): Promise<
  * отметка об отправке (push_sent.slot). Окно в 10 минут переживает
  * перезапуск процесса и пропущенный тик, но не шлёт «пора» спустя час.
  */
-export function sendsDue(o: Occurrence, minutes: number): { mark: string; hm: string; repeat?: number }[] {
+export function sendsDue(o: Occurrence, minutes: number, quiet: Quiet | null = null): { mark: string; hm: string; repeat?: number }[] {
   if (o.done) return [];
   const late = (base: number) => minutes - base;
   const inWindow = (base: number) => late(base) >= 0 && late(base) <= WINDOW_MIN;
@@ -123,9 +123,11 @@ export function sendsDue(o: Occurrence, minutes: number): { mark: string; hm: st
   // последнего срока (своего или «отложено до»), но не дольше REPEAT_HOURS.
   // Отметили «сделано» — o.done, тишина. Из окна берём только последний
   // повтор: после простоя не надо слать три подряд.
-  if (o.reminder.alert !== 'once') {
+  // Срок пришёлся на тихие часы — первого push не было, и «ещё раз» было бы
+  // неправдой: о нём скажет одно утреннее сообщение.
+  const base = o.snoozedTo ?? o.slot;
+  if (o.reminder.alert !== 'once' && !inQuiet(minutesOf(base), quiet)) {
     const every = o.reminder.nag || REPEAT_EVERY;
-    const base = o.snoozedTo ?? o.slot;
     const k = Math.floor((minutes - minutesOf(base)) / every);
     if (k >= 1 && k * every <= REPEAT_HOURS * 60 && inWindow(minutesOf(base) + k * every)) out.push({ mark: `${base}+${k}`, hm: base, repeat: k });
   }
@@ -175,7 +177,7 @@ async function tick(): Promise<void> {
     };
 
     for (const o of quietNow ? [] : occ) {
-      for (const s of sendsDue(o, lp.minutes)) {
+      for (const s of sendsDue(o, lp.minutes, quiet)) {
         // Сначала помечаем, потом шлём: два тика подряд не отправят дважды.
         // Общее звенит у каждого — и отметка об отправке у каждого своя.
         const sentKey = o.reminder.household_id ? `${o.reminder.id}:${userId}` : o.reminder.id;
@@ -200,7 +202,8 @@ async function tick(): Promise<void> {
           day: lp.day,
           slot: o.slot,
         });
-        if (tg) await tgReminder(d, userId, { title: r.title, body, reminderId: r.id, day: lp.day, slot: o.slot, minutes: lp.minutes });
+        // Telegram — не ждём: зависший прокси не должен задерживать push остальным.
+        if (tg) void tgReminder(d, userId, { title: r.title, body, reminderId: r.id, day: lp.day, slot: o.slot, minutes: lp.minutes });
       }
     }
 
@@ -209,17 +212,16 @@ async function tick(): Promise<void> {
       const late = lp.minutes - minutesOf(quiet.to);
       const missed = quietMissed(occ, quiet);
       if (late >= 0 && late <= WINDOW_MIN && missed.length && mark(`quiet:${userId}`, 'morning')) {
-        await sendToUser(userId, {
-          title: missed.length === 1 ? missed[0].reminder.title : `Не отмечено: ${plural(missed.length, 'напоминание', 'напоминания', 'напоминаний')}`,
-          body: missed.length === 1 ? `${missed[0].slot} — было в тихие часы` : missed.map((o) => o.reminder.title).slice(0, 5).join(', '),
-          tag: `quiet:${lp.day}`,
-          url: '/task/tasks',
-        });
+        const title = missed.length === 1 ? missed[0].reminder.title : `Не отмечено: ${plural(missed.length, 'напоминание', 'напоминания', 'напоминаний')}`;
+        const body = missed.length === 1 ? `${missed[0].slot} — было в тихие часы` : missed.map((o) => o.reminder.title).slice(0, 5).join(', ');
+        await sendToUser(userId, { title, body, tag: `quiet:${lp.day}`, url: '/task/tasks' });
+        if (tg) void tgText(d, userId, `<b>${tgEscape(title)}</b>\n${tgEscape(body)}`);
       }
     }
 
     // Утренняя сводка от ИИ — в выбранное время, раз в день.
-    if (st.summary_time && aiConfigured()) {
+    // Сводка и «Деньги» уходят только push — без устройств не тратим на них ИИ.
+    if (st.summary_time && aiConfigured() && seen.has(userId)) {
       const late = lp.minutes - minutesOf(outOfQuiet(st.summary_time, quiet));
       if (late >= 0 && late <= WINDOW_MIN) {
         const fresh = d.prepare('insert or ignore into push_sent (reminder_id, day, slot) values (?, ?, ?)').run(`summary:${userId}`, lp.day, 'summary');
@@ -238,7 +240,7 @@ async function tick(): Promise<void> {
     if (st.review_time && !paused) {
       const late = lp.minutes - minutesOf(outOfQuiet(st.review_time, quiet));
       if (late >= 0 && late <= WINDOW_MIN) {
-        if (tg && mark(`tgreview:${userId}`, 'review')) await tgText(d, userId, dayReport(d, userId, lp.day, occ));
+        if (tg && mark(`tgreview:${userId}`, 'review')) void tgText(d, userId, dayReport(d, userId, lp.day, occ));
         const n = reviewItems(occ).length;
         if (n > 0 && mark(`review:${userId}`, 'review')) {
           await sendToUser(userId, {
@@ -254,6 +256,7 @@ async function tick(): Promise<void> {
 
   // «Деньги»: бюджет почти кончился и вечерний итог трат.
   for (const [userId, tz] of users) {
+    if (!seen.has(userId)) continue;
     try {
       const lp = localParts(tz, now);
       const st = readSettings(d, userId);
