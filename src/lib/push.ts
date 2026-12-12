@@ -118,7 +118,9 @@ export function sendsDue(o: Occurrence, minutes: number, quiet: Quiet | null = n
   const late = (base: number) => minutes - base;
   const inWindow = (base: number) => late(base) >= 0 && late(base) <= WINDOW_MIN;
   const out: { mark: string; hm: string; repeat?: number }[] = [];
-  if (inWindow(minutesOf(o.slot))) out.push({ mark: o.slot, hm: o.slot });
+  // Отложили на позже, ещё до срока («+1 час» в «Следующем») — по исходному времени не звеним.
+  const movedLater = !!o.snoozedTo && minutesOf(o.snoozedTo) > minutesOf(o.slot);
+  if (inWindow(minutesOf(o.slot)) && !movedLater) out.push({ mark: o.slot, hm: o.slot });
   if (o.snoozedTo && inWindow(minutesOf(o.snoozedTo))) out.push({ mark: `${o.slot}>${o.snoozedTo}`, hm: o.snoozedTo });
   // «Повторять» и «Будильник»: не отметили — повторяем каждые nag минут от
   // последнего срока (своего или «отложено до»), но не дольше REPEAT_HOURS.

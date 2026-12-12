@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { useApp } from './AppShell';
 import { Icon } from './icons';
 
 /**
@@ -48,6 +49,8 @@ function Copy({ value, label }: { value: string; label: string }) {
 const when = (utc: string) => new Date(`${utc.replace(' ', 'T')}Z`).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default function NotifyChannels({ toast }: { toast: (m: string) => void }) {
+  // Включили или выключили будильники — обновим данные: от этого зависит «Как напоминать» по умолчанию.
+  const { reload } = useApp();
   const [s, setS] = useState<Status | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -156,7 +159,7 @@ export default function NotifyChannels({ toast }: { toast: (m: string) => void }
             )}
           </div>
           {!token && (
-            <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => run(async () => (setToken((await api<{ token: string }>('notify/alarms', 'POST')).token), setGuide(true), await load()))}>
+            <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => run(async () => (setToken((await api<{ token: string }>('notify/alarms', 'POST')).token), setGuide(true), await load(), await reload()))}>
               {al.on ? 'Новый ключ' : 'Настроить'}
             </button>
           )}
@@ -200,7 +203,7 @@ export default function NotifyChannels({ toast }: { toast: (m: string) => void }
           </button>
         )}
         {al.on && (
-          <button className="btn btn-ghost" type="button" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => run(async () => (await api('notify/alarms', 'DELETE'), setToken(null), await load()))}>
+          <button className="btn btn-ghost" type="button" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => run(async () => (await api('notify/alarms', 'DELETE'), setToken(null), await load(), await reload()))}>
             Отключить будильники
           </button>
         )}

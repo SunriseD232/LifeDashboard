@@ -160,7 +160,7 @@ function shortDay(d: Date): string {
  */
 /** Раздел по адресу — его цвет у шапки и «+» на телефоне (globals.css, data-section). */
 export function sectionOf(path: string): string | null {
-  if (path === '/tasks' || path.startsWith('/tasks/') || path.startsWith('/review')) return 'tasks';
+  if (path === '/tasks' || path.startsWith('/tasks/')) return 'tasks';
   if (path === '/money' || path.startsWith('/money/')) return 'money';
   if (path === '/kitchen' || path.startsWith('/kitchen/')) return 'kitchen';
   if (path === '/workouts' || path.startsWith('/workouts/')) return 'gym';

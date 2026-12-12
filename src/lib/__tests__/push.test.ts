@@ -69,4 +69,8 @@ describe('sendsDue', () => {
     const quiet = { from: '23:00', to: '07:00' };
     for (const t of ['07:15', '10:00', '11:00']) expect(sendsDue(r, at(t), quiet), t).toEqual([]);
   });
+  it('отложили на позже ещё до срока — по исходному времени не звеним', () => {
+    expect(sendsDue(occ({ snoozedTo: '10:00' }), at('09:02'))).toEqual([]);
+    expect(sendsDue(occ({ snoozedTo: '10:00' }), at('10:02'))).toEqual([{ mark: '09:00>10:00', hm: '10:00' }]);
+  });
 });

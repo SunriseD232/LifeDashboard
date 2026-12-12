@@ -537,7 +537,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
           {d.alert !== 'once' && (
             <div className="alert-every" role="group" aria-label="Как часто повторять">
               {[15, 30, 60].map((n) => (
-                <button key={n} type="button" className="chip" aria-pressed={(d.nag || 15) === n} onClick={() => set({ nag: n })}>
+                <button key={n} type="button" className="chip" aria-pressed={([15, 30, 60].includes(d.nag) ? d.nag : 15) === n} onClick={() => set({ nag: n })}>
                   {n === 60 ? 'каждый час' : `каждые ${n} мин`}
                 </button>
               ))}

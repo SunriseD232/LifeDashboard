@@ -359,7 +359,6 @@ const PRIO_FILTERS: { v: Priority; label: string }[] = [
   { v: 1, label: 'С любой отметкой' },
 ];
 
-/** Свои метки: переименовать, удалить (уберётся и из задач), добавить. */
 /** Часы (до минуты) и дата — шапка «Дел» на телефоне. */
 function TasksClock() {
   const { now } = useApp();
@@ -415,7 +414,7 @@ function NextCard({ groups }: { groups: Group[] }) {
         <button type="button" className="next-done" onClick={() => rem.done(r, next.occ.slot, true)}>
           Сделано
         </button>
-        <button type="button" className="next-later" onClick={() => rem.snooze(next.occ, 60)}>
+        <button type="button" className="next-later" onClick={() => rem.snooze(next.occ, minutesOf(next.time) + 60 - nowMin)}>
           +1 час
         </button>
       </div>
@@ -464,6 +463,7 @@ function QuickLine() {
   );
 }
 
+/** Свои метки: переименовать, удалить (уберётся и из задач), добавить. */
 function TagManager({ onClose }: { onClose: () => void }) {
   const { data, reload, toast } = useApp();
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(data.tags.map((t) => [t, t])));
