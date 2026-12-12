@@ -5295,3 +5295,73 @@ a.hub-tile:hover {
 .hub-tile:is(.t-money, .t-kitchen, .t-gym) .bar > i { background: #fff; }
 .hub-tile:is(.t-money, .t-kitchen, .t-gym) :is(.m-up, .m-down, .chip) { color: #fff; }
 a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
+
+/* «Дела» нового дизайна: плашка «Следующее» (везде) и часы вместо шапки (телефон). */
+.next-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 26px;
+  background: var(--sec-tasks);
+  color: #fff;
+}
+.next-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: calc(14px * var(--fs));
+  font-weight: 700;
+}
+.next-top .mono { opacity: 0.9; white-space: nowrap; }
+.next-title {
+  margin: 0;
+  font-size: calc(28px * var(--fs));
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.next-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.next-tags span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+}
+.next-actions { display: flex; gap: 8px; }
+.next-actions button {
+  min-height: 50px;
+  border-radius: 16px;
+  font: inherit;
+  font-size: calc(16px * var(--fs));
+  font-weight: 800;
+  cursor: pointer;
+}
+.next-done { flex: 1; border: 0; background: #fff; color: #1f4fa8; }
+.next-later { padding: 0 18px; border: 2px solid rgb(255 255 255 / 0.6); background: transparent; color: #fff; }
+.tasks-clock { display: none; }
+@media (max-width: 860px) {
+  /* В «Делах» цветная шапка не нужна: синий — у плашки «Следующее». */
+  :root[data-section='tasks'] .mtop { background: transparent; color: var(--ink); }
+  :root[data-section='tasks'] .mtop .icon-btn { color: var(--ink); }
+  /* Дата — у часов ниже, в верхней строке остаются поиск и настройки. */
+  :root[data-section='tasks'] .mtop > a:first-child { visibility: hidden; }
+  :root[data-section='tasks'] .page .page-head.tasks-head {
+    margin: 0 0 12px;
+    padding: 0 4px;
+    background: none;
+    color: var(--ink);
+  }
+  .tasks-head .h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .tasks-clock {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .tasks-clock .mono { font-size: calc(40px * var(--fs)); font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+  .tasks-clock small { text-align: right; font-size: calc(14px * var(--fs)); font-weight: 600; color: var(--muted); line-height: 1.35; }
+  .tasks-main > .next-card { margin-bottom: 4px; }
+}

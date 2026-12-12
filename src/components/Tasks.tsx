@@ -9,7 +9,7 @@ import { localDay, minutesOf } from '@/lib/dates';
 import { occurrenceKey, occurrencesOn, type Occurrence } from '@/lib/occurrences';
 import { addDays, dueDay } from '@/lib/recur';
 import { isMine, knownTags, shortDate, type Task } from '@/lib/tasks';
-import { sortTasks, timeline, type Row } from '@/lib/timeline';
+import { sortTasks, timeline, type Group, type Row } from '@/lib/timeline';
 import { vacationOn } from '@/lib/vacations';
 import type { Priority, Reminder } from '@/lib/types';
 import { useApp } from './AppShell';
@@ -360,6 +360,69 @@ const PRIO_FILTERS: { v: Priority; label: string }[] = [
 ];
 
 /** Свои метки: переименовать, удалить (уберётся и из задач), добавить. */
+/** Часы (до минуты) и дата — шапка «Дел» на телефоне. */
+function TasksClock() {
+  const { now } = useApp();
+  const two = (n: number) => String(n).padStart(2, '0');
+  const date = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).split(', ');
+  return (
+    <div className="tasks-clock only-mobile" aria-hidden="true">
+      <span className="mono">
+        {two(now.getHours())}:{two(now.getMinutes())}
+      </span>
+      <small>
+        {date[0]}
+        <br />
+        {date[1]}
+      </small>
+    </div>
+  );
+}
+
+/**
+ * «Следующее»: ближайшее неотмеченное напоминание сегодня, время которого ещё
+ * не прошло (просроченное — в списке и плашке на главной). Крупно, с кнопками.
+ */
+function NextCard({ groups }: { groups: Group[] }) {
+  const { now } = useApp();
+  const rem = useReminderActions();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const rows = (groups.find((g) => g.id === 'today')?.rows ?? []).filter((r): r is Extract<Row, { kind: 'rem' }> => r.kind === 'rem' && !r.occ.done && minutesOf(r.time) >= nowMin);
+  const next = rows[0];
+  if (!next) return null;
+  const left = minutesOf(next.time) - nowMin;
+  const inText = left === 0 ? 'сейчас' : left < 60 ? `через ${left} мин` : `через ${Math.floor(left / 60)} ч${left % 60 ? ` ${left % 60} мин` : ''}`;
+  const r = next.occ.reminder;
+  const list = r.checklist_id ? r.checklist_id : null;
+  return (
+    <section className="next-card" aria-label="Следующее">
+      <div className="next-top">
+        <span>Следующее</span>
+        <span className="mono">
+          {inText} · {next.time}
+        </span>
+      </div>
+      <h2 className="next-title">{r.title}</h2>
+      {(r.tags.length > 0 || list) && (
+        <div className="next-tags">
+          {r.tags.slice(0, 3).map((t) => (
+            <span key={t}>{t}</span>
+          ))}
+          {list && <span>чек-лист</span>}
+        </div>
+      )}
+      <div className="next-actions">
+        <button type="button" className="next-done" onClick={() => rem.done(r, next.occ.slot, true)}>
+          Сделано
+        </button>
+        <button type="button" className="next-later" onClick={() => rem.snooze(next.occ, 60)}>
+          +1 час
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /**
  * Строка «Добавить» над списком: Enter — и дело записано. «завтра в 10»,
  * «в пятницу», «15.12 9:30» в тексте делают напоминание. Подробности — в окне.
@@ -819,10 +882,12 @@ export default function Tasks() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head tasks-head">
         <h1 className="h1 display" style={{ flex: 1 }}>
           Задачи
         </h1>
+        {/* На телефоне вместо заголовка — время и дата, как в новом дизайне. */}
+        <TasksClock />
         {!phone && (
           <button className="btn btn-primary" type="button" onClick={() => setDialog(day && day >= today ? { day } : {})}>
             <Icon name="plus" size={18} />
@@ -841,6 +906,7 @@ export default function Tasks() {
               </span>
             </Link>
           )}
+          {!day && <NextCard groups={groups} />}
           {phone && <WeekStrip key="week" sel={day ?? today} today={today} onPick={pickDay} dots={dots} vacation={vac} />}
           {!day && <QuickLine />}
           {filters}
