@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { handOffReceipt } from '@/lib/audio';
 import { money } from '@/lib/currencies';
 import { localDay, plural } from '@/lib/dates';
+import { addDays } from '@/lib/recur';
 import { arrangeTiles, parseHub, parseUsage, pickShortcuts, tilesForHour, type ShortcutDef } from '@/lib/hub';
 import { convert, type MoneyState } from '@/lib/money';
 import { shortDate } from '@/lib/tasks';
@@ -260,12 +261,10 @@ export default function Hub() {
       />
       <header className="hub-head">
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="hub-date">
-            {dayText.charAt(0).toUpperCase() + dayText.slice(1)} <HubClock />
-          </div>
-          <h1 className="h1 display" style={{ margin: 0 }}>
-            {greeting(now.getHours())}
-          </h1>
+          <div className="hub-date">{dayText.charAt(0).toUpperCase() + dayText.slice(1)}</div>
+          {/* Время до секунды — крупно, как в новом дизайне; приветствие — для читалки экрана. */}
+          <HubClock />
+          <h1 className="sr-only">{greeting(now.getHours())}</h1>
         </div>
         {city && w && (
           <span className="hub-weather" title={w.now.label}>
@@ -333,11 +332,52 @@ export default function Hub() {
         ))}
       </div>
 
+      <HubStats hasMoney={hasMoney} m={m} />
+
       <div className="hub-grid">
         {tiles.map((t) => (
           <Fragment key={t.id}>{tile(t.id, t.size === 'w')}</Fragment>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Сводка одной строкой: потрачено сегодня, дел осталось, серия тренировок. */
+function HubStats({ hasMoney, m }: { hasMoney: boolean; m: MoneyState | null }) {
+  const { data, now } = useApp();
+  const today = localDay(now);
+  const groups = timeline(data.tasks, data.reminders, today, new Set(data.done), data.snoozed);
+  const left = leftToday(groups);
+  const doneToday = data.done.length + data.tasksDoneToday.length;
+  // Серия: дни подряд с тренировкой, считая от сегодня (сегодня ещё не было — от вчера).
+  const days = new Set(data.gym.workouts.map((w) => w.day));
+  let streak = 0;
+  for (let d = days.has(today) ? today : addDays(today, -1); days.has(d); d = addDays(d, -1)) streak++;
+  let spent: string | null = null;
+  if (hasMoney && m) {
+    const ids = new Set(m.ops.filter((o) => o.day === today).map((o) => o.id));
+    const sum = m.month_parts.filter((p) => ids.has(p.op_id)).reduce((s, p) => s + p.base_minor, 0);
+    spent = money(sum, m.settings!.base_currency, { whole: true });
+  }
+  return (
+    <div className="hub-stats" role="group" aria-label="Сводка дня">
+      {spent !== null && (
+        <Link href="/money" className="hub-stat">
+          <span>потрачено</span>
+          <b className="mono">{spent}</b>
+        </Link>
+      )}
+      <Link href="/tasks" className="hub-stat">
+        <span>дела</span>
+        <b className="mono">
+          {left}/{left + doneToday}
+        </b>
+      </Link>
+      <Link href="/workouts" className="hub-stat">
+        <span>серия зала</span>
+        <b className="mono">{plural(streak, 'день', 'дня', 'дней')}</b>
+      </Link>
     </div>
   );
 }
@@ -505,7 +545,7 @@ function ShoppingTile({ wide }: { wide: boolean }) {
   const items = data.items.filter((i) => i.checklist_id === data.kitchen.shopping_id && !i.done);
   const n = wide ? 6 : 3;
   return (
-    <Link className={cls(wide)} href="/kitchen?tab=shopping">
+    <Link className={cls(wide, ' t-kitchen')} href="/kitchen?tab=shopping">
       <span className="hub-lbl">
         <Lbl icon="cart" tone="blue">
           Купить
@@ -538,7 +578,7 @@ function GymTile({ wide, today }: { wide: boolean; today: string }) {
           ? `последняя ${new Date(`${last.day}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}`
           : 'ещё не было';
   return (
-    <Link className={cls(wide)} href={todays && !todays.finished_at ? `/workouts?open=${todays.id}` : '/workouts'}>
+    <Link className={cls(wide, ' t-gym')} href={todays && !todays.finished_at ? `/workouts?open=${todays.id}` : '/workouts'}>
       <span className="hub-lbl">
         <Lbl icon="dumbbell" tone="blue">
           Тренировки
@@ -624,7 +664,7 @@ function CookTile({ wide }: { wide: boolean }) {
     .sort((a, b) => a.m.missing.length - b.m.missing.length)
     .slice(0, wide ? 3 : 2);
   return (
-    <Link className={cls(wide)} href="/kitchen">
+    <Link className={cls(wide, ' t-kitchen')} href="/kitchen">
       <span className="hub-lbl">
         <Lbl icon="pot" tone="blue">
           Что приготовить
@@ -656,7 +696,7 @@ function SpendTile({ wide, m }: { wide: boolean; m: MoneyState }) {
   for (const p of m.month_parts) byCat.set(p.category_id, (byCat.get(p.category_id) ?? 0) + p.base_minor);
   const top = [...byCat].sort((a, b) => b[1] - a[1]).slice(0, 3);
   return (
-    <Link className={cls(wide)} href="/money/report">
+    <Link className={cls(wide, ' t-money')} href="/money/report">
       <span className="hub-lbl">
         <Lbl icon="chart">Траты месяца</Lbl>
       </span>
@@ -688,7 +728,7 @@ function BalanceTile({ wide, m }: { wide: boolean; m: MoneyState }) {
   const total = live.reduce((s, a) => s + toBase(a.balance_minor, a.currency), 0);
   const foreign = live.filter((a) => a.currency !== base && a.balance_minor > 0);
   return (
-    <Link className={cls(wide)} href="/money/accounts">
+    <Link className={cls(wide, ' t-money')} href="/money/accounts">
       <span className="hub-lbl">
         <Lbl icon="wallet">На счетах</Lbl>
       </span>
@@ -765,7 +805,7 @@ function GoalTile({ wide, m }: { wide: boolean; m: MoneyState }) {
   const have = acc ? (convert(Math.max(0, acc.balance_minor), acc.currency, g.currency, rateOf(m)) ?? 0) : g.saved_minor;
   const share = g.target_minor ? Math.min(1, have / g.target_minor) : 0;
   return (
-    <Link className={cls(wide)} href="/money/goals" style={{ minHeight: 0 }}>
+    <Link className={cls(wide, ' t-money')} href="/money/goals" style={{ minHeight: 0 }}>
       <span className="hub-lbl">
         <Lbl icon="flag">Цель: {g.name}</Lbl>
         {wide && (

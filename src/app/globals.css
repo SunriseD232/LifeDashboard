@@ -5239,3 +5239,59 @@ a.hub-tile:hover {
 
 :root[data-theme='dark'] { --capsule: #262b31; }
 @media (prefers-color-scheme: dark) { :root[data-theme='system'] { --capsule: #262b31; } }
+
+/* Главная нового дизайна: крупные часы, сводка дня, цветные плитки разделов. */
+.hub-clock {
+  display: block;
+  margin: 2px 0 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: calc(36px * var(--fs));
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.hub-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 12px;
+}
+.hub-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+.hub-stat span {
+  font-size: calc(12px * var(--fs));
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hub-stat b {
+  font-size: calc(17px * var(--fs));
+  white-space: nowrap;
+}
+.hub-tile.t-money { --tile: var(--sec-money); }
+.hub-tile.t-kitchen { --tile: var(--sec-kitchen); }
+.hub-tile.t-gym { --tile: var(--sec-gym); }
+.hub-tile.t-money,
+.hub-tile.t-kitchen,
+.hub-tile.t-gym {
+  border-color: transparent;
+  background: var(--tile);
+  color: #fff;
+}
+.hub-tile:is(.t-money, .t-kitchen, .t-gym) :is(.hub-lbl, .hub-sub, .hub-when, small) { color: rgb(255 255 255 / 0.88); }
+.hub-tile:is(.t-money, .t-kitchen, .t-gym) .hub-ico { background: rgb(255 255 255 / 0.2); color: #fff; }
+.hub-tile:is(.t-money, .t-kitchen, .t-gym) .bar { background: rgb(255 255 255 / 0.25); }
+.hub-tile:is(.t-money, .t-kitchen, .t-gym) .bar > i { background: #fff; }
+.hub-tile:is(.t-money, .t-kitchen, .t-gym) :is(.m-up, .m-down, .chip) { color: #fff; }
+a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
