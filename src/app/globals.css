@@ -5,14 +5,14 @@
    <html data-theme>: light, dark или system — как в системе. */
 :root {
   color-scheme: light;
-  --font-display: 'Onest';
-  --font-body: 'Golos Text';
+  --font-display: 'Manrope';
+  --font-body: 'Manrope';
   --font-mono: 'JetBrains Mono';
-  --ink: #13201f;
-  --muted: #566563;
-  --line: #d9e2e0;
-  --line-strong: #c3d0cd;
-  --ground: #eef3f2;
+  --ink: #14161b;
+  --muted: #5a5f6b;
+  --line: #e3e5ea;
+  --line-strong: #c9cdd6;
+  --ground: #eceef2;
   --surface: #ffffff;
   --soft: #f5f8f7;
   --field: #ffffff;
@@ -41,7 +41,15 @@
   --toast-ink: #ffffff;
   --shadow: rgb(19 32 31 / 0.08);
   --scrim: rgb(19 32 31 / 0.35);
-  --radius: 16px;
+  --radius: 20px;
+  /* Цвет раздела (новый дизайн «Итог · Б»): шапка раздела на телефоне, «+» в меню,
+     плитки главной. <html data-section> ставит AppShell/MoneyShell по адресу. */
+  --sec-tasks: #2f6bd8;
+  --sec-money: #0e7c7b;
+  --sec-kitchen: #b4530a;
+  --sec-gym: #6d4ad8;
+  --sec: var(--accent);
+  --capsule: #14161b;
 }
 
 /* Тёмная тема: явно выбранная — и «как в системе», когда система тёмная. */
@@ -5159,3 +5167,75 @@ a.hub-tile:hover {
 .someday > summary::-webkit-details-marker {
   display: none;
 }
+
+
+/* ================================================================ новый дизайн («Итог · Б»)
+   Цвета и скругления — везде; цветная шапка раздела и меню-капсула — только на
+   телефоне (≤860px), компьютерная раскладка не меняется. */
+:root[data-section='tasks'] { --sec: var(--sec-tasks); }
+:root[data-section='money'] { --sec: var(--sec-money); }
+:root[data-section='kitchen'] { --sec: var(--sec-kitchen); }
+:root[data-section='gym'] { --sec: var(--sec-gym); }
+.card { border-radius: 22px; }
+.h1, .display, h1, h2 { letter-spacing: -0.01em; }
+.mono { font-family: var(--font-mono), ui-monospace, monospace; }
+
+@media (max-width: 860px) {
+  /* Карточки без рамок на сером фоне — как на макете. */
+  .card { border-color: transparent; }
+
+  /* Меню-капсула: тёмная, плавает над экраном, активный раздел — белая «таблетка». */
+  .sbar {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    height: 68px;
+    border: 0;
+    border-radius: 34px;
+    background: var(--capsule);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  }
+  .sbar-row { height: 68px; padding: 0 6px; align-items: center; }
+  .sbar-btn { min-height: 54px; border-radius: 24px; color: #b9bdc8; }
+  .sbar-btn[aria-current='page'] { background: #fff; color: #14161b; }
+  .sbar-btn.sbar-home::after { background: rgb(255 255 255 / 0.18); }
+  .sbar-plus {
+    top: 7px;
+    left: calc(50% - 27px);
+    width: 54px;
+    height: 54px;
+    border-radius: 27px;
+    background: var(--sec);
+    box-shadow: none;
+  }
+  .typing .sbar-plus { left: 7px; background: #2a2d34; color: #fff; border-color: transparent; }
+  .sbar-say { top: 7px; left: 69px; right: 7px; height: 54px; border: 0; border-radius: 27px; background: #fff; }
+  .sbar-mic { border-radius: 22px; background: var(--sec); }
+  .fab { bottom: calc(96px + env(safe-area-inset-bottom)); background: var(--sec); }
+  .toast { bottom: calc(96px + max(8px, env(safe-area-inset-bottom))); }
+  .page { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+
+  /* Цветная шапка раздела: верхняя строка и заголовок страницы — одним блоком. */
+  :root[data-section] .mtop { background: var(--sec); color: #fff; border-bottom: 0; }
+  :root[data-section] .mtop .icon-btn { color: #fff; }
+  :root[data-section] .page .page-head {
+    margin: -16px -16px 16px;
+    padding: 4px 16px 20px;
+    border-radius: 0 0 30px 30px;
+    background: var(--sec);
+    color: #fff;
+    align-items: center;
+  }
+  :root[data-section] .page-head .h1 { color: #fff; }
+  :root[data-section] .page-head .tabs-row { background: rgb(255 255 255 / 0.18); }
+  :root[data-section] .page-head .tabs-row button { color: #fff; }
+  :root[data-section] .page-head .tabs-row button[aria-pressed='true'],
+  :root[data-section] .page-head .tabs-row button[aria-selected='true'] { background: #fff; color: var(--sec); box-shadow: none; }
+  :root[data-section] .page-head .badge { background: #fff; color: var(--sec); }
+  :root[data-section] .page .btn-primary { background: var(--sec); border-color: var(--sec); }
+  :root[data-section] .page-head .btn-primary { background: #fff; color: var(--sec); border-color: #fff; }
+  :root[data-section] .page-head .btn-ghost { color: #fff; border-color: rgb(255 255 255 / 0.5); background: transparent; }
+}
+
+:root[data-theme='dark'] { --capsule: #262b31; }
+@media (prefers-color-scheme: dark) { :root[data-theme='system'] { --capsule: #262b31; } }

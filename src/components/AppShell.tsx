@@ -156,8 +156,22 @@ function shortDay(d: Date): string {
  * (src/components/money/MoneyShell.tsx): каркас LifeDashboard и его данные им
  * не нужны.
  */
+/** Раздел по адресу — его цвет у шапки и «+» на телефоне (globals.css, data-section). */
+export function sectionOf(path: string): string | null {
+  if (path === '/tasks' || path.startsWith('/tasks/') || path.startsWith('/review')) return 'tasks';
+  if (path === '/money' || path.startsWith('/money/')) return 'money';
+  if (path === '/kitchen' || path.startsWith('/kitchen/')) return 'kitchen';
+  if (path === '/workouts' || path.startsWith('/workouts/')) return 'gym';
+  return null;
+}
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  useEffect(() => {
+    const sec = sectionOf(pathname);
+    if (sec) document.documentElement.dataset.section = sec;
+    else delete document.documentElement.dataset.section;
+  }, [pathname]);
   if (pathname === '/money' || pathname.startsWith('/money/')) return <>{children}</>;
   return <LdShell>{children}</LdShell>;
 }

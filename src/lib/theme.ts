@@ -33,7 +33,7 @@ export const SIZE_COOKIE = 'ld_size';
 
 /** Фон: оттенок подложки, карточек и линий. light/dark — для образца в настройках. */
 export const BGS = [
-  { id: 'cool', label: 'Прохладный', light: ['#eef3f2', '#ffffff'], dark: ['#0e1615', '#16211f'] },
+  { id: 'cool', label: 'Прохладный', light: ['#eceef2', '#ffffff'], dark: ['#0e1615', '#16211f'] },
   { id: 'neutral', label: 'Нейтральный', light: ['#f1f1f2', '#ffffff'], dark: ['#121214', '#1b1b1e'] },
   { id: 'warm', label: 'Тёплый', light: ['#f5f0e8', '#fffdf9'], dark: ['#17130e', '#211b15'] },
   { id: 'blue', label: 'Голубой', light: ['#eef2f8', '#ffffff'], dark: ['#0e131b', '#161d28'] },
