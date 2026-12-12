@@ -5199,6 +5199,9 @@ a.hub-tile:hover {
   .sbar-btn { min-height: 54px; border-radius: 24px; color: #b9bdc8; }
   .sbar-btn[aria-current='page'] { background: #fff; color: #14161b; }
   .sbar-btn.sbar-home::after { background: rgb(255 255 255 / 0.18); }
+  /* Шесть кнопок в капсуле: подпись 10px и без полей — «Операции» влезает на 360px. */
+  .six .sbar-btn { font-size: calc(10px * min(var(--fs), 1.1)); }
+  .six .sbar-label { padding: 0; }
   .sbar-plus {
     top: 7px;
     left: calc(50% - 27px);

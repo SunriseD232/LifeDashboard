@@ -1434,3 +1434,28 @@ a.m-acc {
   outline: 2px solid var(--warm);
   outline-offset: 1px;
 }
+
+/* ================================================================ новый дизайн («Итог · Б»):
+   на телефоне шапка раздела — бирюзовая полоса со скруглением снизу, карточки без
+   рамок; строка быстрого ввода и всплывашки — над меню-капсулой. */
+.m-card { border-radius: 22px; }
+@media (max-width: 860px) {
+  .m-app { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .m-head {
+    padding: max(16px, env(safe-area-inset-top)) 16px 20px;
+    margin-bottom: 8px;
+    border-radius: 0 0 30px 30px;
+    background: var(--sec-money);
+    color: #fff;
+  }
+  .m-head .muted,
+  .m-head .m-small { color: rgb(255 255 255 / 0.85); }
+  .m-head .icon-btn { color: #fff; }
+  .m-head .btn-ghost { color: #fff; border-color: rgb(255 255 255 / 0.5); background: transparent; }
+  .m-head .btn-primary { background: #fff; color: var(--sec-money); border-color: #fff; }
+  .m-card { border-color: transparent; }
+  .m-qbar { bottom: calc(92px + env(safe-area-inset-bottom)); border-color: transparent; }
+  .m-qbar-go { background: var(--sec-money); border-color: var(--sec-money); }
+  .m-toast { bottom: calc(162px + env(safe-area-inset-bottom)); }
+  .m-import-go { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
