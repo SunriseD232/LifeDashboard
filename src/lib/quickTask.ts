@@ -33,7 +33,7 @@ const lower = (w: string) => w.toLowerCase().replace(/ё/g, 'е').replace(/[,!?]
 const isDayWord = (w: string) => w === 'сегодня' || w === 'завтра' || w === 'послезавтра' || WEEKDAYS.some(([re]) => re.test(w));
 const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
-/** «10:30» всегда; «10.30» — только после «в»/«к»: иначе это цена или объём («сок 1.45»). */
+/** «10:30» всегда; «10.30» — только после «в»: иначе это цена или объём («сок 1.45»), а «к 15.12» — дата. */
 function timeOf(w: string, afterPrep: boolean): string | null {
   const m = /^([01]?\d|2[0-3])([:.])([0-5]\d)$/.exec(w);
   if (!m) return null;
@@ -54,7 +54,9 @@ export function parseQuickTask(input: string, today: string, nowMinutes: number,
   // «каждый пн» — это повтор: строкой его не завести, пусть уточнят в окне.
   if (lw.some((w) => /^(каждый|каждую|каждое|каждые|ежедневно|еженедельно)$/.test(w))) return { kind: 'task', title: input.trim() };
   // Дата через точку («15.12») без предлога — только рядом со временем: иначе это часто цена («скидка 20.10»).
-  const hasClock = lw.some((w) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(w));
+  const clock = (w: string | undefined) => !!w && /^([01]?\d|2[0-3]):[0-5]\d$/.test(w);
+  // «Рядом» — соседнее слово или через предлог: «врач 15.12 9:30», «15.12 в 18:00».
+  const nearClock = (i: number) => clock(lw[i + 1]) || clock(lw[i - 1]) || (/^(в|к|до)$/.test(lw[i + 1] ?? '') && clock(lw[i + 2]));
   let date: string | null = null;
   let time: string | null = null;
   const keep: string[] = [];
@@ -77,11 +79,12 @@ export function parseQuickTask(input: string, today: string, nowMinutes: number,
       const next = lw[i + 1];
       // Предлог уходит из названия, только если за ним действительно день или время.
       const monthDate = /^\d{1,2}$/.test(next) && MONTHS.includes(lw[i + 2] ?? '');
-      if (isDayWord(next) || timeOf(next, true) || monthDate || (!time && (w === 'в' || w === 'к') && hourAt(i + 1)) || (!date && dateOf(next, today))) continue;
+      if (isDayWord(next) || timeOf(next, w === 'в' || w === 'во') || monthDate || (!time && (w === 'в' || w === 'к') && hourAt(i + 1)) || (!date && w !== 'в' && dateOf(next, today))) continue;
       keep.push(words[i]);
       continue;
     }
     const afterPrep = i > 0 && /^(в|к)$/.test(lw[i - 1]);
+    const afterV = i > 0 && /^(в|во)$/.test(lw[i - 1]);
     if (w === 'сегодня' && !date) {
       date = today;
       continue;
@@ -101,7 +104,7 @@ export function parseQuickTask(input: string, today: string, nowMinutes: number,
       continue;
     }
     if (!time) {
-      const t = timeOf(w, afterPrep);
+      const t = timeOf(w, afterV);
       if (t) {
         time = t;
         continue;
@@ -109,7 +112,7 @@ export function parseQuickTask(input: string, today: string, nowMinutes: number,
     }
     // Дата через точку: после предлога, с годом или рядом со временем «9:30».
     const datePrep = i > 0 && /^(на|к|до)$/.test(lw[i - 1]);
-    if (!date && (datePrep || hasClock || /^\d{1,2}\.\d{2}\.\d+$/.test(w))) {
+    if (!date && (datePrep || nearClock(i) || /^\d{1,2}\.\d{2}\.\d+$/.test(w))) {
       const dm = dateOf(w, today);
       if (dm) {
         date = dm;
