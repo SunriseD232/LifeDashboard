@@ -45,6 +45,15 @@ describe('как напоминать (alert)', () => {
     expect(() => add(d, { title: 'x', times: ['10:00'], rule: { kind: 'once', date: '2026-12-12' }, alert: 'loud' })).toThrow();
   });
 
+  it('настроены будильники «Команд» — новое напоминание по умолчанию «Будильником»; явный выбор сохраняется', () => {
+    const d = setup();
+    add(d, { title: 'До', times: ['18:00'], rule: { kind: 'once', date: '2026-12-12' } });
+    alarmCreate(d, 'me');
+    add(d, { title: 'После', times: ['18:00'], rule: { kind: 'once', date: '2026-12-12' } });
+    add(d, { title: 'Один раз', times: ['18:00'], rule: { kind: 'once', date: '2026-12-12' }, alert: 'once' });
+    expect(Object.fromEntries(readReminders(d, 'me').map((r) => [r.title, r.alert]))).toEqual({ До: 'repeat', После: 'alarm', 'Один раз': 'once' });
+  });
+
   it('миграция 26: у кого был повтор — «повторять», остальные — «один раз»', () => {
     const d = new Database(':memory:');
     d.pragma('foreign_keys = ON');

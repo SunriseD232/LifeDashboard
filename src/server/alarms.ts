@@ -22,6 +22,11 @@ type DB = Database.Database;
 
 const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 
+/** Будильники «Команд» настроены (есть ключ) — новые напоминания по умолчанию «Будильником». */
+export function alarmsOn(d: DB, userId: string): boolean {
+  return !!d.prepare('select 1 from alarm_tokens where user_id = ?').get(userId);
+}
+
 export function alarmStatus(d: DB, userId: string) {
   const row = d.prepare('select created_at, last_used from alarm_tokens where user_id = ?').get(userId) as { created_at: string; last_used: string | null } | undefined;
   return { on: !!row, created_at: row?.created_at ?? null, last_used: row?.last_used ?? null };

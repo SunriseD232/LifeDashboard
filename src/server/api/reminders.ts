@@ -7,6 +7,7 @@ import { DAY_RE, HttpError, text, type Ctx } from '../http';
 import { findReminder } from '../reminderStore';
 import { priority, tagsFor } from '../tagStore';
 import { markDone, snooze } from '../reminderMarks';
+import { alarmsOn } from '../alarms';
 import { ALERTS, type Alert } from '@/lib/types';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -19,7 +20,7 @@ function nag(v: unknown): number | null {
   return v;
 }
 
-/** Как напоминать; не прислали — повторять до «Сделано» (так по умолчанию с v26). */
+/** Как напоминать; не прислали — повторять до «Сделано» (а если настроены будильники «Команд» — будильником). */
 function alert(v: unknown, fallback: Alert = 'repeat'): Alert {
   if (v === undefined || v === null) return fallback;
   if (typeof v !== 'string' || !(ALERTS as string[]).includes(v)) throw new HttpError(400, 'Неверный способ напоминать.');
@@ -89,7 +90,7 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
       JSON.stringify(r),
       checklistId(body.checklist_id),
       nag(body.nag),
-      alert(body.alert),
+      alert(body.alert, alarmsOn(d, userId) ? 'alarm' : 'repeat'),
       tagsFor(d, userId, body.tags),
       priority(body.priority),
       text(body.note, 2000, 'Заметка', true),

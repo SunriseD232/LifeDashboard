@@ -50,8 +50,8 @@ export type DialogTarget = { task: Task } | { reminder: Reminder } | { day?: str
 /** Необязательные части окна: появляются кнопкой «+ …» или когда заполнены. */
 type Extra = 'repeat' | 'tags' | 'priority' | 'checklist' | 'note' | 'nag';
 
-function draftOf(target: NonNullable<DialogTarget>, today: string, at: string): Draft {
-  const base: Draft = { kind: 'task', title: '', note: '', tags: [], priority: 0, checklist_id: '', shared: false, assignee: '', rule: { kind: 'once', date: today }, times: [at], alert: 'repeat', nag: 15 };
+function draftOf(target: NonNullable<DialogTarget>, today: string, at: string, alarms = false): Draft {
+  const base: Draft = { kind: 'task', title: '', note: '', tags: [], priority: 0, checklist_id: '', shared: false, assignee: '', rule: { kind: 'once', date: today }, times: [at], alert: alarms ? 'alarm' : 'repeat', nag: 15 };
   if ('task' in target) {
     const t = target.task;
     return { ...base, title: t.title, note: t.note ?? '', tags: t.tags, priority: t.priority, checklist_id: t.checklist_id ?? '', shared: !!t.household_id, assignee: t.assignee ?? '' };
@@ -186,7 +186,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
   const today = localDay(now);
   const phone = useIsPhone();
   const at = defaultTime(now, data.settings.deadline_time);
-  const [d, setD] = useState<Draft>(() => draftOf(target, today, at));
+  const [d, setD] = useState<Draft>(() => draftOf(target, today, at, !!data.alarms_on));
   const [ruleKey, setRuleKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -517,27 +517,37 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
 
       {d.kind === 'rem' && (
         <div className="fld" data-extra="nag">
-          <label className="label" htmlFor="td-alert">
-            Напоминать
-          </label>
-          <select
-            id="td-alert"
-            className="field"
-            value={d.alert === 'once' ? 'once' : d.alert === 'alarm' ? 'alarm:15' : `repeat:${[15, 30, 60].includes(d.nag) ? d.nag : 15}`}
-            onChange={(e) => {
-              const [alert, every] = e.target.value.split(':');
-              set({ alert: alert as Alert, nag: Number(every) || 15 });
-            }}
-          >
-            <option value="once">Один раз</option>
-            <option value="repeat:15">Повторять каждые 15 минут, пока не отмечу</option>
-            <option value="repeat:30">Повторять каждые 30 минут, пока не отмечу</option>
-            <option value="repeat:60">Повторять каждый час, пока не отмечу</option>
-            <option value="alarm:15">Будильником — звонит даже без звука</option>
-          </select>
+          <span className="label" id="td-alert">
+            Как напоминать
+          </span>
+          <div className="alert-cards" role="radiogroup" aria-labelledby="td-alert">
+            {(
+              [
+                ['once', 'Один раз', 'обычный push'],
+                ['repeat', 'Повторять', 'пока не нажму «Сделано»'],
+                ['alarm', 'Будильник', 'звонит даже без звука'],
+              ] as [Alert, string, string][]
+            ).map(([id, t, sub]) => (
+              <button key={id} type="button" role="radio" aria-checked={d.alert === id} className="alert-card" onClick={() => set({ alert: id })}>
+                <b>{t}</b>
+                <small>{sub}</small>
+              </button>
+            ))}
+          </div>
+          {d.alert !== 'once' && (
+            <div className="alert-every" role="group" aria-label="Как часто повторять">
+              {[15, 30, 60].map((n) => (
+                <button key={n} type="button" className="chip" aria-pressed={(d.nag || 15) === n} onClick={() => set({ nag: n })}>
+                  {n === 60 ? 'каждый час' : `каждые ${n} мин`}
+                </button>
+              ))}
+            </div>
+          )}
           {d.alert === 'alarm' && (
             <span className="hint" style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
-              Будильник ставит команда iPhone — настройте её один раз в Настройках → Уведомления. Плюс push повторяется, пока не отметите.
+              {data.alarms_on
+                ? 'Будильник поставит команда iPhone при следующем запуске. Push тоже повторяется, пока не отметите.'
+                : 'Будильник ставит команда iPhone — настройте её один раз в Настройках → Уведомления. Пока не настроена, придёт повторяющийся push.'}
             </span>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { userLogin } from '@/lib/auth';
+import { alarmsOn } from '../alarms';
 import { readChecklists, readItems } from '../checklistStore';
 import { householdInfo, invitesFor } from '../household';
 import { readPantry, readProducts, readRecipes, scopeOf, shoppingList } from '../kitchenStore';
@@ -56,6 +57,8 @@ export function state({ d, userId, method, req }: Ctx): unknown {
       login: userLogin(userId),
       ai: aiConfigured(),
       admin: isAdmin(userLogin(userId)),
+      // Будильники «Команд» настроены — новое напоминание по умолчанию «Будильником».
+      alarms_on: alarmsOn(d, userId),
     };
   }
   return undefined;
