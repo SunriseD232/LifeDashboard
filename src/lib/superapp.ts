@@ -62,6 +62,12 @@ export const MORE_ITEM: BarItem = { href: '/more', label: 'Ещё', icon: 'dots'
  * «Ещё» — ко всем разделам и настройкам (последняя), даже если в меню главной
  * их убрали.
  */
+/** Настройки (те же кнопки, что у главной): домой можно всегда, даже если «Главную» убрали из меню. */
+export function withHome(hub: BarItem[], path: string): BarItem[] {
+  if (path === '/' || hub.some((b) => b.href === '/')) return hub;
+  return [HUB_ITEM, ...hub.slice(1)];
+}
+
 export function dashHubBar(hub: BarItem[]): BarItem[] {
   const out = [...hub];
   if (!out.some((b) => b.href === '/')) out[0] = HUB_ITEM;

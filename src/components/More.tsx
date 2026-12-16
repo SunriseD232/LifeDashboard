@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { parseHub } from '@/lib/hub';
 import { arrange, HELP } from '@/lib/nav';
+import { dashHubBar, hubBar } from '@/lib/superapp';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 
@@ -9,7 +11,10 @@ import { Icon } from './icons';
 export default function More() {
   const { data } = useApp();
   const nav = arrange(data.settings.nav);
-  const rest = nav.visible.filter((s) => !nav.phone.includes(s));
+  // Всё, чего нет в нижнем меню (оно — как у главной), — здесь.
+  const hub = parseHub(data.settings.hub);
+  const inBar = new Set(dashHubBar(hubBar(hub, !hub.noMoney)).map((b) => b.href));
+  const rest = nav.visible.filter((s) => !inBar.has(s.href) && !(hub.noMoney && s.href.startsWith('/money')));
   const card = { flexDirection: 'row', alignItems: 'center', textDecoration: 'none', color: 'inherit' } as const;
   return (
     <>
