@@ -5435,7 +5435,9 @@ body::before {
   top: 0;
   left: 0;
   right: 0;
-  z-index: 24;
+  /* Поверх всего, включая окна: под часами ничего не видно, текст статуса
+     всегда на тёмном цветном фоне. Окна сами отступают ниже этой полосы. */
+  z-index: 200;
   height: env(safe-area-inset-top);
   background: var(--capsule);
   pointer-events: none;
@@ -5445,9 +5447,19 @@ body::before {
   /* На главной своей шапки нет — содержимое начинается под полосой статуса. */
   :root:not([data-section]) .page { padding-top: calc(16px + env(safe-area-inset-top)); }
   .search-overlay { padding-top: max(8px, env(safe-area-inset-top)); }
+  .search-box { max-height: calc(100dvh - 8px - max(8px, env(safe-area-inset-top))); }
 }
+/* Окна по центру и снизу не заходят под полосу статуса. */
+.overlay:not(.search-overlay) { padding-top: max(16px, env(safe-area-inset-top)); }
+.skip-link { top: max(8px, env(safe-area-inset-top)); }
+.dialog.task-dialog { max-height: calc(100dvh - 16px - max(16px, env(safe-area-inset-top))); }
+html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-inset-top)); }
 @media (min-width: 861px) {
   /* iPad с экрана «Домой»: всё — ниже полосы статуса. */
   .shell { padding-top: env(safe-area-inset-top); }
   .side { top: env(safe-area-inset-top); height: calc(100dvh - env(safe-area-inset-top)); }
+  .offline-bar { top: env(safe-area-inset-top); }
+  .tasks-side { top: calc(16px + env(safe-area-inset-top)); }
+  /* «Деньги»: отступ уже дал .shell — шапке второй не нужен. */
+  .m-shell .m-head { padding-top: 16px; }
 }

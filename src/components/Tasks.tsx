@@ -886,7 +886,7 @@ export default function Tasks() {
         <h1 className="h1 display" style={{ flex: 1 }}>
           Задачи
         </h1>
-        {/* На телефоне вместо заголовка — время и дата, как в новом дизайне. */}
+        {/* На телефоне справа от заголовка — время. */}
         <TasksClock />
         {!phone && (
           <button className="btn btn-primary" type="button" onClick={() => setDialog(day && day >= today ? { day } : {})}>

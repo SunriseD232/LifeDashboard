@@ -122,14 +122,16 @@ function TourCard({
   }, []);
 
   const w = Math.min(340, vp.w - 32);
+  // Верхний край — ниже полосы статуса iPhone (её высоту даёт body::before).
+  const minTop = 16 + (typeof document === 'undefined' ? 0 : parseFloat(getComputedStyle(document.body, '::before').height) || 0);
   let style: React.CSSProperties;
   if (rect) {
     // Под элементом, если влезает; иначе над ним; по горизонтали — в пределах экрана.
     const below = rect.bottom + PAD + GAP;
-    const top = below + cardH <= vp.h - 16 ? below : Math.max(16, rect.top - PAD - GAP - cardH);
+    const top = below + cardH <= vp.h - 16 ? below : Math.max(minTop, rect.top - PAD - GAP - cardH);
     const left = Math.min(Math.max(16, rect.left + rect.width / 2 - w / 2), vp.w - w - 16);
     style = { top, left, width: w };
-  } else style = { top: Math.max(16, (vp.h - cardH) / 2), left: (vp.w - w) / 2, width: w };
+  } else style = { top: Math.max(minTop, (vp.h - cardH) / 2), left: (vp.w - w) / 2, width: w };
 
   return (
     <div className="tour" role="presentation">

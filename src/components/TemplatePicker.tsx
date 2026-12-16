@@ -196,7 +196,7 @@ export default function TemplatePicker({ onClose, onCreated }: { onClose: () => 
   }
   return (
     <div className="overlay" onClick={onClose}>
-      <div ref={boxRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="tpl-dlg" style={{ width: 'min(560px, 100%)', maxHeight: '90dvh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+      <div ref={boxRef} className="dialog" role="dialog" aria-modal="true" aria-labelledby="tpl-dlg" style={{ width: 'min(560px, 100%)', maxHeight: 'calc(100dvh - 16px - max(16px, env(safe-area-inset-top)))', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
         <h2 id="tpl-dlg" className="display" style={{ margin: 0, fontSize: 'calc(20px * var(--fs))' }}>
           {pick ? pick.title : 'Чек-лист из шаблона'}
         </h2>

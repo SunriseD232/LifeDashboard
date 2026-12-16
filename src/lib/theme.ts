@@ -56,8 +56,9 @@ export function saveCookie(name: string, value: string): void {
 
 /**
  * Цвет полосы статуса iPhone и панели браузера (meta theme-color): на
- * телефоне в разделе с цветной шапкой — её цвет, иначе — цвет фона. Система
- * сама красит эту полосу, страница туда не дотягивается.
+ * телефоне в разделе с цветной шапкой — её цвет, иначе — цвет фона. В
+ * приложении с экрана «Домой» iPhone рисует страницу под полосой статуса
+ * (black-translucent), и место под часами красит body::before в globals.css.
  */
 export function syncThemeColor(): void {
   const root = document.documentElement;
