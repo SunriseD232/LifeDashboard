@@ -21,8 +21,8 @@ describe('sectionOf', () => {
     expect(sectionOf('/tasksx')).toBeNull();
     expect(sectionOf('/moneybox')).toBeNull();
   });
-  it('без цветной полосы — только «Дела» (там часы)', () => {
-    expect(BANDLESS).toEqual(['tasks']);
+  it('цветная шапка у всех разделов', () => {
+    expect(BANDLESS).toEqual([]);
   });
   it('три гаммы; у каждой в CSS есть все цвета разделов', () => {
     expect(PALETTES.map((p) => p.id)).toEqual(['bright', 'soft', 'grey']);

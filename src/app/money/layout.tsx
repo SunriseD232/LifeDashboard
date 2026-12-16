@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   description: 'Траты, счета и валюты',
   manifest: '/task/money/manifest.webmanifest',
   icons: { icon: '/task/money/favicon-32.png', apple: '/task/money/apple-touch-icon.png' },
-  appleWebApp: { capable: true, title: 'Деньги', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Деньги', statusBarStyle: 'black-translucent' },
 };
 
 export default function MoneyLayout({ children }: { children: React.ReactNode }) {

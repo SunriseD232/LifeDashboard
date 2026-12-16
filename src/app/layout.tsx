@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     icon: [{ url: '/task/icon-192.png', sizes: '192x192', type: 'image/png' }],
     apple: [{ url: '/task/apple-touch-icon.png', sizes: '180x180' }],
   },
-  appleWebApp: { capable: true, title: 'LifeDashboard', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'LifeDashboard', statusBarStyle: 'black-translucent' },
 };
 
 export const viewport: Viewport = {

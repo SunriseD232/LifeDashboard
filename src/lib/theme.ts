@@ -81,8 +81,8 @@ export function syncThemeColor(): void {
   });
 }
 
-/** Разделы без цветной полосы сверху: в «Делах» вместо неё часы (макет «Итог»). */
-export const BANDLESS = ['tasks'];
+/** Разделы без цветной полосы сверху (сейчас таких нет — у «Дел» тоже шапка). */
+export const BANDLESS: string[] = [];
 
 /**
  * Раздел по адресу — его цвет у шапки, «+» и кнопок (globals.css, data-section).

@@ -5351,26 +5351,13 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
 .next-later { padding: 0 18px; border: 2px solid rgb(255 255 255 / 0.6); background: transparent; color: #fff; }
 .tasks-clock { display: none; }
 @media (max-width: 860px) {
-  /* В «Делах» цветная шапка не нужна: синий — у плашки «Следующее». */
-  :root[data-section='tasks'] .mtop { background: var(--ground); color: var(--ink); }
-  :root[data-section='tasks'] .mtop .icon-btn { color: var(--ink); }
-  /* Дата — у часов ниже, в верхней строке остаются поиск и настройки. */
-  :root[data-section='tasks'] .mtop > a:first-child { visibility: hidden; }
-  :root[data-section='tasks'] .page .page-head.tasks-head {
-    margin: 0 0 12px;
-    padding: 0 4px;
-    background: none;
-    color: var(--ink);
-  }
-  .tasks-head .h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  /* «Дела»: цветная шапка, как у остальных; справа — время (дата — в строке выше). */
   .tasks-clock {
     display: flex;
-    flex: 1;
-    justify-content: space-between;
-    align-items: center;
+    align-items: baseline;
   }
-  .tasks-clock .mono { font-size: calc(40px * var(--fs)); font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
-  .tasks-clock small { text-align: right; font-size: calc(14px * var(--fs)); font-weight: 600; color: var(--muted); line-height: 1.35; }
+  .tasks-clock .mono { font-size: calc(28px * var(--fs)); font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+  .tasks-clock small { display: none; }
   .tasks-main > .next-card { margin-bottom: 4px; }
 }
 
@@ -5436,4 +5423,31 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
 @media (prefers-color-scheme: dark) {
   :root[data-theme='system'] .btn-primary { background: var(--sec); border-color: var(--sec); }
   :root[data-theme='system'] .btn-primary:hover:not(:disabled) { background: color-mix(in oklch, var(--sec) 88%, #000); }
+}
+
+/* Полоса статуса iPhone: приложение с экрана «Домой» рисуется под ней
+   (black-translucent в layout.tsx, текст статуса белый), поэтому место под
+   часами и батареей заливаем сами: цветом раздела, на главной — цветом
+   капсулы меню. В обычном браузере отступ 0 — полосы нет. */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 24;
+  height: env(safe-area-inset-top);
+  background: var(--capsule);
+  pointer-events: none;
+}
+@media (max-width: 860px) {
+  :root[data-section] body::before { background: var(--sec); }
+  /* На главной своей шапки нет — содержимое начинается под полосой статуса. */
+  :root:not([data-section]) .page { padding-top: calc(16px + env(safe-area-inset-top)); }
+  .search-overlay { padding-top: max(8px, env(safe-area-inset-top)); }
+}
+@media (min-width: 861px) {
+  /* iPad с экрана «Домой»: всё — ниже полосы статуса. */
+  .shell { padding-top: env(safe-area-inset-top); }
+  .side { top: env(safe-area-inset-top); height: calc(100dvh - env(safe-area-inset-top)); }
 }
