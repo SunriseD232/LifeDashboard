@@ -136,7 +136,8 @@ export default function Checklists({ data, mutate, reload, openId, setOpenId, to
       <h1 className="h1 display" style={{ flex: 1 }}>
         Чек-листы
       </h1>
-      <span className="badge">{plural(lists.length, 'список', 'списка', 'списков')}</span>
+      {/* В открытом списке число списков ни к чему. */}
+      {!(openId && selected) && <span className="badge">{plural(lists.length, 'список', 'списка', 'списков')}</span>}
     </div>
     <div className="lists-layout" data-detail={openId && selected ? 'true' : 'false'}>
       <aside className="lists-aside" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

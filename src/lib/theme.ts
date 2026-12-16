@@ -10,14 +10,16 @@ export const THEME_COOKIE = 'ld_theme';
 
 /**
  * Цветовая гамма: у каждого раздела свой цвет (шапка, «+», кнопки), гамма
- * меняет их характер разом. Цвета — в globals.css (data-palette); здесь —
- * образцы для Настроек: Дела, Деньги, Кухня, Тренировки, Чек-листы.
+ * меняет их характер разом. Цвета — только в globals.css (data-palette);
+ * образцы в Настройках берут их оттуда же (SWATCHES — имена переменных).
  */
 export const PALETTES = [
-  { id: 'bright', label: 'Яркая', hint: 'насыщенные цвета разделов', colors: ['#2f6bd8', '#0e7c7b', '#b4530a', '#6d4ad8', '#2f7d32'] },
-  { id: 'soft', label: 'Мягкая', hint: 'приглушённые, спокойные', colors: ['#4f6fae', '#3d7f7b', '#a5623a', '#72649f', '#4f7d55'] },
-  { id: 'grey', label: 'Серая', hint: 'почти без цвета', colors: ['#44516a', '#3f5a57', '#5f4c40', '#514a66', '#475a4b'] },
+  { id: 'bright', label: 'Яркая', hint: 'Насыщенные цвета' },
+  { id: 'soft', label: 'Мягкая', hint: 'Приглушённые цвета' },
+  { id: 'grey', label: 'Серая', hint: 'Почти серые цвета' },
 ] as const;
+/** Образцы: Дела, Деньги, Кухня, Тренировки, Чек-листы, Заметки, Отпуска. */
+export const SWATCHES = ['tasks', 'money', 'kitchen', 'gym', 'lists', 'notes', 'vacations'] as const;
 export type Palette = (typeof PALETTES)[number]['id'];
 export const PALETTE_COOKIE = 'ld_palette';
 export const isPalette = (v: unknown): v is Palette => PALETTES.some((p) => p.id === v);

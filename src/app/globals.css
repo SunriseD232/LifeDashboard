@@ -25,10 +25,10 @@
   /* Акцент — цвет текущего раздела (--sec, ниже): кнопки, отметки и выбранное
      в «Кухне» оранжевые, в «Делах» синие. Оттенки — смесью от него. */
   --accent: var(--sec);
-  --accent-hover: color-mix(in srgb, var(--sec) 84%, #000);
-  --accent-ink: color-mix(in srgb, var(--sec) 84%, #000);
-  --sel: color-mix(in srgb, var(--sec) 11%, var(--surface));
-  --sel-ink: color-mix(in srgb, var(--sec) 72%, #000);
+  --accent-hover: color-mix(in oklch, var(--sec) 84%, #000);
+  --accent-ink: color-mix(in oklch, var(--sec) 84%, #000);
+  --sel: color-mix(in oklch, var(--sec) 11%, var(--surface));
+  --sel-ink: color-mix(in oklch, var(--sec) 72%, #000);
   --warm: #9a5a09;
   --warm-bg: #fdf1de;
   --warm-line: #efc98d;
@@ -48,15 +48,6 @@
      плитки главной. <html data-section> ставит AppShell по адресу (sectionOf).
      Гамма «Яркая» — по умолчанию; «Мягкая» и «Серая» — ниже (data-palette).
      Белый текст на каждом цвете — не меньше 4.5:1. */
-  --sec-home: #0e7c7b;
-  --sec-tasks: #2f6bd8;
-  --sec-money: #0e7c7b;
-  --sec-kitchen: #b4530a;
-  --sec-gym: #6d4ad8;
-  --sec-lists: #2f7d32;
-  --sec-notes: #9a5b13;
-  --sec-vacations: #c0306a;
-  --sec-more: #3f4a56;
   --sec: var(--sec-home);
   --capsule: #14161b;
 }
@@ -78,11 +69,11 @@
   --field-line: #5d716e;
   --box-done: #5d716e;
   /* На тёмном фоне цвет раздела темноват для рамок и фокуса — светлее. */
-  --accent: color-mix(in srgb, var(--sec) 72%, #fff);
-  --accent-hover: color-mix(in srgb, var(--sec) 62%, #fff);
-  --accent-ink: color-mix(in srgb, var(--sec) 50%, #fff);
-  --sel: color-mix(in srgb, var(--sec) 24%, var(--surface));
-  --sel-ink: color-mix(in srgb, var(--sec) 38%, #fff);
+  --accent: color-mix(in oklch, var(--sec) 72%, #fff);
+  --accent-hover: color-mix(in oklch, var(--sec) 62%, #fff);
+  --accent-ink: color-mix(in oklch, var(--sec) 50%, #fff);
+  --sel: color-mix(in oklch, var(--sec) 24%, var(--surface));
+  --sel-ink: color-mix(in oklch, var(--sec) 38%, #fff);
   --warm: #f0b45c;
   --warm-bg: #33260f;
   --warm-line: #6b4a1a;
@@ -113,11 +104,11 @@
     --box: #6f8582;
     --field-line: #5d716e;
     --box-done: #5d716e;
-    --accent: color-mix(in srgb, var(--sec) 72%, #fff);
-    --accent-hover: color-mix(in srgb, var(--sec) 62%, #fff);
-    --accent-ink: color-mix(in srgb, var(--sec) 50%, #fff);
-    --sel: color-mix(in srgb, var(--sec) 24%, var(--surface));
-    --sel-ink: color-mix(in srgb, var(--sec) 38%, #fff);
+    --accent: color-mix(in oklch, var(--sec) 72%, #fff);
+    --accent-hover: color-mix(in oklch, var(--sec) 62%, #fff);
+    --accent-ink: color-mix(in oklch, var(--sec) 50%, #fff);
+    --sel: color-mix(in oklch, var(--sec) 24%, var(--surface));
+    --sel-ink: color-mix(in oklch, var(--sec) 38%, #fff);
     --warm: #f0b45c;
     --warm-bg: #33260f;
     --warm-line: #6b4a1a;
@@ -4031,7 +4022,7 @@ html.kb-open .sheet {
   min-height: 128px;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--ink);
   text-decoration: none;
@@ -4345,7 +4336,7 @@ a.hub-tile:hover {
      первой отрисовки (useLayoutEffect). */
   .hub-grid {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    grid-auto-flow: row dense;
+    grid-auto-flow: row;
     grid-auto-rows: 2px;
     row-gap: 0;
     column-gap: 12px;
@@ -5143,30 +5134,49 @@ a.hub-tile:hover {
 :root[data-section='more'] { --sec: var(--sec-more); }
 :root[data-section='week'] { --sec: var(--sec-tasks); }
 
-/* Цветовая гамма (Настройки → Оформление): те же разделы, другой характер. */
-:root[data-palette='soft'] {
-  --sec-home: #3d7f7b;
-  --sec-tasks: #4f6fae;
-  --sec-money: #3d7f7b;
-  --sec-kitchen: #a5623a;
-  --sec-gym: #72649f;
-  --sec-lists: #4f7d55;
-  --sec-notes: #86683a;
-  --sec-vacations: #a8566f;
+/* Цветовая гамма (Настройки → Оформление): у раздела постоянный оттенок (OKLCH H),
+   гамма меняет только светлоту и насыщенность. Белый текст — не меньше 4.6:1.
+   Селектор без :root — для образцов в Настройках (свой data-palette у блока).
+   Главная — синяя, как «+» в макете; бирюза остаётся только у «Денег». */
+:root,
+[data-palette='bright'] {
+  --sec-tasks: #2f6bd8;
+  --sec-money: #0e7c7b;
+  --sec-kitchen: #b4530a;
+  --sec-gym: #6d4ad8;
+  --sec-lists: #2f7d32;
+  --sec-notes: #a133a9;
+  --sec-vacations: #c0306a;
+  --sec-more: #3f4a56;
+  --sec-home: var(--sec-tasks);
+}
+[data-palette='soft'] {
+  /* Насыщенность ~58% от возможной при этой светлоте — ровно у всех. */
+  --sec-tasks: #416fc2;
+  --sec-money: #497c7b;
+  --sec-kitchen: #9a6243;
+  --sec-gym: #715ec5;
+  --sec-lists: #498149;
+  --sec-notes: #9c4ea1;
+  --sec-vacations: #ac4d6d;
   --sec-more: #59626e;
+  --sec-home: var(--sec-tasks);
 }
-:root[data-palette='grey'] {
-  --sec-home: #4a4f57;
-  --sec-tasks: #44516a;
-  --sec-money: #3f5a57;
-  --sec-kitchen: #5f4c40;
-  --sec-gym: #514a66;
-  --sec-lists: #475a4b;
-  --sec-notes: #5a5446;
-  --sec-vacations: #5e4952;
+[data-palette='grey'] {
+  --sec-tasks: #465265;
+  --sec-money: #3a5757;
+  --sec-kitchen: #624c40;
+  --sec-gym: #504e64;
+  --sec-lists: #465645;
+  --sec-notes: #5b4b5c;
+  --sec-vacations: #624950;
   --sec-more: #4a4f57;
+  --sec-home: var(--sec-tasks);
 }
-.card { border-radius: 22px; }
+:root { --radius-card: 22px; }
+.card,
+.hub-tile,
+.hub-stat { border-radius: var(--radius-card); }
 .h1, .display, h1, h2 { letter-spacing: -0.01em; }
 .mono { font-family: var(--font-mono), ui-monospace, monospace; }
 
@@ -5224,7 +5234,7 @@ a.hub-tile:hover {
     align-items: center;
   }
   :root[data-section] .page-head:not([style]) .h1 { color: #fff; }
-  :root[data-section] .page-head:not([style]) .tabs-row { background: rgb(255 255 255 / 0.18); }
+  :root[data-section] .page-head:not([style]) .tabs-row { background: rgb(0 0 0 / 0.18); }
   :root[data-section] .page-head:not([style]) .tabs-row button { color: #fff; }
   :root[data-section] .page-head:not([style]) .tabs-row button[aria-pressed='true'],
   :root[data-section] .page-head:not([style]) .tabs-row button[aria-selected='true'] { background: #fff; color: var(--sec); box-shadow: none; }
@@ -5260,7 +5270,7 @@ a.hub-tile:hover {
   gap: 4px;
   min-width: 0;
   padding: 12px 14px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--ink);
   text-decoration: none;
@@ -5300,7 +5310,7 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
   flex-direction: column;
   gap: 12px;
   padding: 20px;
-  border-radius: 26px;
+  border-radius: 30px; /* = 10px у кнопок + 20px отступа */
   background: var(--sec-tasks);
   color: #fff;
 }
@@ -5331,7 +5341,7 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
 .next-actions { display: flex; gap: 8px; }
 .next-actions button {
   min-height: 50px;
-  border-radius: 16px;
+  border-radius: 10px;
   font: inherit;
   font-size: calc(16px * var(--fs));
   font-weight: 800;
@@ -5389,3 +5399,26 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
 
 /* Белый текст на цветных плитках — и там, где у элемента свой цвет в разметке. */
 .hub-tile:is(.t-money, .t-kitchen, .t-gym) [style*='var(--ink)'] { color: #fff !important; }
+
+/* Отклик на нажатие: лёгкое сжатие (scale, не transform — у некоторых кнопок
+   свой transform в разметке). Без анимации, если в системе «Уменьшить движение». */
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .icon-btn,
+  .palette,
+  .sbar-btn,
+  .next-actions button,
+  a.hub-tile {
+    transition-property: background-color, border-color, color, scale;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-out;
+  }
+  .btn:active:not(:disabled),
+  .icon-btn:active:not(:disabled),
+  .palette:active,
+  .sbar-btn:active,
+  .next-actions button:active,
+  a.hub-tile:active {
+    scale: 0.96;
+  }
+}

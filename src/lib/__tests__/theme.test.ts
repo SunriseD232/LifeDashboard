@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BANDLESS, PALETTES, sectionOf } from '../theme';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { BANDLESS, PALETTES, SWATCHES, sectionOf } from '../theme';
 
 describe('sectionOf', () => {
   it('у каждого раздела свой цвет, вложенные адреса — того же раздела', () => {
@@ -22,8 +24,13 @@ describe('sectionOf', () => {
   it('без цветной полосы — только «Дела» (там часы)', () => {
     expect(BANDLESS).toEqual(['tasks']);
   });
-  it('три гаммы, по пять образцов', () => {
+  it('три гаммы; у каждой в CSS есть все цвета разделов', () => {
     expect(PALETTES.map((p) => p.id)).toEqual(['bright', 'soft', 'grey']);
-    for (const p of PALETTES) expect(p.colors).toHaveLength(5);
+    const css = readFileSync(path.join(__dirname, '../../app/globals.css'), 'utf8');
+    for (const p of PALETTES) {
+      const m = css.match(new RegExp(`\\[data-palette='${p.id}'\\] \\{([^}]*)\\}`));
+      expect(m, p.id).toBeTruthy();
+      for (const sec of [...SWATCHES, 'more']) expect(m![1], `${p.id} ${sec}`).toMatch(new RegExp(`--sec-${sec}: #[0-9a-f]{6};`));
+    }
   });
 });

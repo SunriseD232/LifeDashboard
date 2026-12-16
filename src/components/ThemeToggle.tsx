@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BG_COOKIE, BGS, isBg, isPalette, isSize, PALETTE_COOKIE, PALETTES, saveCookie, SIZE_COOKIE, SIZES, syncThemeColor, THEMES as ORDER, THEME_COOKIE, type Bg, type Palette, type Size, type Theme } from '@/lib/theme';
+import { BG_COOKIE, BGS, isBg, isPalette, isSize, PALETTE_COOKIE, PALETTES, saveCookie, SWATCHES, SIZE_COOKIE, SIZES, syncThemeColor, THEMES as ORDER, THEME_COOKIE, type Bg, type Palette, type Size, type Theme } from '@/lib/theme';
 import { Icon } from './icons';
 import { rovingKeys } from './roving';
 
@@ -114,9 +114,9 @@ export function AppearancePicker() {
                 <b>{p.label}</b>
                 <small>{p.hint}</small>
               </span>
-              <span className="palette-dots" aria-hidden="true">
-                {p.colors.map((c) => (
-                  <i key={c} style={{ background: c }} />
+              <span className="palette-dots" data-palette={p.id} aria-hidden="true">
+                {SWATCHES.map((sec) => (
+                  <i key={sec} style={{ background: `var(--sec-${sec})` }} />
                 ))}
               </span>
               {palette === p.id && <Icon name="check" size={18} strokeWidth={2.4} />}
@@ -124,7 +124,7 @@ export function AppearancePicker() {
           ))}
         </div>
         <small className="muted" style={{ fontSize: 'calc(12px * var(--fs))' }}>
-          У каждого раздела свой цвет: Дела — синий, Деньги — бирюза, Кухня — оранжевый, Тренировки — фиолетовый, Чек-листы — зелёный.
+          У каждого раздела свой цвет — гамма меняет все сразу.
         </small>
       </div>
       <div className="fld">

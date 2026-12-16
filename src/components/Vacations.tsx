@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api';
 import { localDay, plural } from '@/lib/dates';
@@ -54,6 +54,15 @@ export default function Vacations() {
   const [edit, setEdit] = useState<Edit | null>(null);
   // Удалили последний отпуск того года — счёт возвращается в доступные годы.
   const year = Math.min(lastYear, Math.max(firstYear, pickedYear));
+  // Дошли до края — кнопка выключается; фокус не теряем, переводим на соседнюю.
+  const prevRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const goYear = (y: number) => {
+    setYear(y);
+    // Соседняя кнопка включится только после отрисовки — фокус туда следом.
+    const to = y <= firstYear ? nextRef : y >= lastYear ? prevRef : null;
+    if (to) setTimeout(() => to.current?.focus(), 0);
+  };
   const count = yearCount(list, year, today, allowance);
   const current = vacationOn(list, today);
   const ahead = list.filter((v) => v.end >= today);
@@ -140,10 +149,10 @@ export default function Vacations() {
               </h2>
               {lastYear > firstYear && (
                 <div className="vac-year-nav">
-                  <button type="button" className="icon-btn" aria-label="Предыдущий год" disabled={year <= firstYear} onClick={() => setYear(year - 1)}>
+                  <button ref={prevRef} type="button" className="icon-btn" aria-label="Предыдущий год" disabled={year <= firstYear} onClick={() => goYear(year - 1)}>
                     <Icon name="back" size={18} />
                   </button>
-                  <button type="button" className="icon-btn" aria-label="Следующий год" disabled={year >= lastYear} onClick={() => setYear(year + 1)} style={{ transform: 'scaleX(-1)' }}>
+                  <button ref={nextRef} type="button" className="icon-btn" aria-label="Следующий год" disabled={year >= lastYear} onClick={() => goYear(year + 1)} style={{ transform: 'scaleX(-1)' }}>
                     <Icon name="back" size={18} />
                   </button>
                 </div>
