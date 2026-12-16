@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
+import { NotifyRowHead } from './PushPanel';
 
 /**
  * Каналы, которые заметнее push: Telegram-бот и будильники «Команд» iOS.
@@ -56,6 +57,8 @@ export default function NotifyChannels({ toast }: { toast: (m: string) => void }
   const [token, setToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [guide, setGuide] = useState(false);
+  const [openTg, setOpenTg] = useState(false);
+  const [openAl, setOpenAl] = useState(false);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = useCallback(() => api<Status>('notify').then(setS), []);
@@ -105,7 +108,9 @@ export default function NotifyChannels({ toast }: { toast: (m: string) => void }
   return (
     <>
       {tg.configured && (
-        <div className="panel" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="nrow" data-open={openTg || undefined}>
+        <NotifyRowHead icon="chat" color="var(--sec-money)" title="Telegram" sub={tg.linked ? 'напоминания с кнопками и итог дня' : 'напоминания с кнопками «Сделано» и «Через час»'} chip={tg.linked ? 'подключён' : 'подключить'} on={tg.linked} open={openTg} onToggle={() => setOpenTg(!openTg)} />
+        <div className="panel nrow-body" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <span style={{ color: tg.linked ? 'var(--accent-ink)' : 'var(--muted)', paddingTop: 2 }}>
               <Icon name="chat" />
@@ -139,9 +144,12 @@ export default function NotifyChannels({ toast }: { toast: (m: string) => void }
             </div>
           )}
         </div>
+        </div>
       )}
 
-      <div className="panel" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="nrow" data-open={openAl || undefined}>
+      <NotifyRowHead icon="clock" color="var(--sec-kitchen)" title="Будильники на iPhone" sub={al.on ? (al.last_used ? `команда заходила ${when(al.last_used)}` : 'команда ещё не заходила') : 'звонят даже в беззвучном режиме'} chip={al.on ? 'вкл' : 'настроить'} on={al.on} open={openAl} onToggle={() => setOpenAl(!openAl)} />
+      <div className="panel nrow-body" style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <span style={{ color: al.on ? 'var(--accent-ink)' : 'var(--muted)', paddingTop: 2 }}>
             <Icon name="clock" />
@@ -207,6 +215,7 @@ export default function NotifyChannels({ toast }: { toast: (m: string) => void }
             Отключить будильники
           </button>
         )}
+      </div>
       </div>
     </>
   );

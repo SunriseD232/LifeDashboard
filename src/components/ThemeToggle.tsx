@@ -52,7 +52,7 @@ export function ThemePicker() {
     syncThemeColor();
   };
   return (
-    <div role="radiogroup" onKeyDown={rovingKeys} aria-label="Тема" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+    <div className="theme-picker" role="radiogroup" onKeyDown={rovingKeys} aria-label="Тема" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
       {ORDER.map((t) => (
         <button key={t} type="button" className="chip" role="radio" aria-checked={theme === t} tabIndex={theme === t ? 0 : -1} onClick={() => pick(t)}>
           <Icon name={ICON[t]} size={16} />
@@ -98,7 +98,7 @@ export function AppearancePicker() {
     saveCookie(SIZE_COOKIE, s);
   };
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="appearance-picker" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="fld">
         <span className="label">Тема</span>
         <ThemePicker />

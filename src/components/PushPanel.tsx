@@ -14,6 +14,7 @@ export default function PushPanel({ toast }: { toast: (m: string) => void }) {
   const [state, setState] = useState<PushState>('loading');
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     setPhone(/Android|iPhone|iPad|iPod/.test(navigator.userAgent) || isIos());
@@ -44,8 +45,13 @@ export default function PushPanel({ toast }: { toast: (m: string) => void }) {
     return null;
   }
 
+  // Короткий статус для строки на телефоне; подробности — по тапу.
+  const short = { on: ['вкл', `включено ${where}`], off: ['выкл', `не включено ${where}`], denied: ['запрещено', 'разрешите в настройках браузера'], 'ios-install': ['шаги', 'на iPhone — через экран «Домой»'] }[state] ?? ['', ''];
+
   return (
-    <div className="panel" style={{ padding: '14px 16px', display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+    <div className="nrow" data-open={open || undefined}>
+      <NotifyRowHead icon="bell" color="var(--sec-tasks)" title="Push на телефоне" sub={short[1]} chip={short[0]} on={state === 'on'} open={open} onToggle={() => setOpen(!open)} />
+    <div className="panel nrow-body" style={{ padding: '14px 16px', display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
       <span style={{ color: state === 'on' ? 'var(--accent-ink)' : 'var(--muted)', paddingTop: 2 }}>
         <Icon name="bell" />
       </span>
@@ -114,5 +120,24 @@ export default function PushPanel({ toast }: { toast: (m: string) => void }) {
         </div>
       )}
     </div>
+    </div>
+  );
+}
+
+/** Строка-статус на телефоне (макет «Настройки»): иконка, подпись, чип; тап — раскрыть подробности. */
+export function NotifyRowHead({ icon, color, title, sub, chip, on, open, onToggle }: { icon: string; color: string; title: string; sub: string; chip: string; on: boolean; open: boolean; onToggle: () => void }) {
+  return (
+    <button className="nrow-head" type="button" aria-expanded={open} onClick={onToggle}>
+      <span className="nrow-ic" style={{ background: color }} aria-hidden="true">
+        <Icon name={icon} size={18} />
+      </span>
+      <span className="nrow-t">
+        <b>{title}</b>
+        <small>{sub}</small>
+      </span>
+      <span className="nrow-chip" data-on={on || undefined}>
+        {chip}
+      </span>
+    </button>
   );
 }

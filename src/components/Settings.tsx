@@ -10,11 +10,15 @@ import NotifyChannels from './NotifyChannels';
 import { Icon } from './icons';
 import { CityPicker } from './Weather';
 import { AppearancePicker } from './ThemeToggle';
+import { parseHub } from '@/lib/hub';
+import { api } from '@/lib/api';
 import { CalendarCard, HolidaysCard, RhythmCard } from './SettingsExtra';
 
 // Старые ссылки на вкладки (?tab=…): «Главная» и «Меню» переехали на свои
 // страницы, остальное — разделы этой.
 const OLD_TABS: Record<string, string> = { home: '/settings/home', menu: '/settings/menu', family: '/settings#set-family', account: '/settings#set-account' };
+
+const plural = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'человек' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'человека' : 'человек');
 
 /**
  * Настройки — одна страница, без вкладок: то, что нельзя поменять на месте.
@@ -23,7 +27,7 @@ const OLD_TABS: Record<string, string> = { home: '/settings/home', menu: '/setti
  * поставить и прямо в окне задачи.
  */
 export default function Settings() {
-  const { data, toast, logout, replayOnboarding } = useApp();
+  const { data, toast, logout, replayOnboarding, mutate } = useApp();
   const s = data.settings;
   const [changingCity, setChangingCity] = useState(!s.city);
   const params = useSearchParams();
@@ -33,12 +37,29 @@ export default function Settings() {
     if (old && OLD_TABS[old]) router.replace(OLD_TABS[old]);
   }, [old, router]);
 
+  const hub = parseHub(data.settings.hub);
+  const setByTime = (on: boolean) => {
+    const next = { ...hub, byTime: on };
+    mutate(
+      (d) => ({ ...d, settings: { ...d.settings, hub: next } }),
+      () => api('settings', 'PATCH', { hub: next }),
+    );
+  };
+  const hh = data.household;
+  const sub = hh ? `семья «${hh.name}» · ${hh.members.length} ${plural(hh.members.length)}` : '';
+
   const hint = { margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' } as const;
 
   return (
     <>
-      <div className="page-head">
-        <h1 className="h1 display">Настройки</h1>
+      <div className="page-head settings-head">
+        <span className="set-avatar" aria-hidden="true">
+          {(data.login || '?').charAt(0).toUpperCase()}
+        </span>
+        <div className="set-head-t">
+          <h1 className="h1 display">Настройки</h1>
+          {sub && <div className="set-sub">{sub}</div>}
+        </div>
       </div>
 
       <div className="settings-col">
@@ -49,6 +70,37 @@ export default function Settings() {
           </h2>
           <PushPanel toast={toast} />
           <NotifyChannels toast={toast} />
+        </section>
+
+        {/* Макет телефона: «Главная и разделы» — короткие строки; на компьютере то же в «Настраивается на месте» */}
+        <section className="card set-phone-group" aria-labelledby="set-main">
+          <h2 className="card-title display" id="set-main">
+            Главная и разделы
+          </h2>
+          <label className="set-row set-switch">
+            <span className="set-row-t">
+              <b>Подстраивать под время суток</b>
+              <small>утром дела и зал, вечером ужин</small>
+            </span>
+            <input type="checkbox" role="switch" checked={hub.byTime} onChange={(e) => setByTime(e.target.checked)} />
+            <span className="set-sw" aria-hidden="true" />
+          </label>
+          <Link className="set-row" href="/settings/home">
+            <b>Плитки и нижнее меню</b>
+            <span className="set-val">›</span>
+          </Link>
+          <Link className="set-row" href="/settings/menu">
+            <b>Разделы меню</b>
+            <span className="set-val">›</span>
+          </Link>
+          <Link className="set-row" href="/money/settings">
+            <b>Деньги</b>
+            <span className="set-val">настройки ›</span>
+          </Link>
+          <a className="set-row" href="#set-rhythm">
+            <b>Тихие часы</b>
+            <span className="set-val mono">{s.quiet_from && s.quiet_to ? `${s.quiet_from}–${s.quiet_to} ›` : 'выкл ›'}</span>
+          </a>
         </section>
 
         <RhythmCard />
@@ -77,7 +129,7 @@ export default function Settings() {
             <Icon name="moon" />
             Оформление
           </h2>
-          <p style={hint}>Только на этом устройстве: на телефоне и компьютере можно по-разному.</p>
+          <p className="set-hint" style={hint}>Только на этом устройстве: на телефоне и компьютере можно по-разному.</p>
           <AppearancePicker />
         </section>
 
@@ -87,7 +139,7 @@ export default function Settings() {
 
         <CalendarCard />
 
-        <section className="card" aria-labelledby="set-elsewhere">
+        <section className="card hide-phone" aria-labelledby="set-elsewhere">
           <h2 className="card-title display" id="set-elsewhere">
             <Icon name="settings" />
             Настраивается на месте
