@@ -12,7 +12,7 @@ import { AiButton, useAiReady } from './Ai';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 import Empty from './Empty';
-import { FridgeRow, ReceiptInput, ReceiptReview } from './Fridge';
+import { FridgeRow, ReceiptCamera, ReceiptInput, ReceiptReview } from './Fridge';
 import type { FridgeDraft } from '@/lib/fridge';
 import { MenuPlanner, PantryPhoto, StoreMode } from './KitchenAi';
 import { Fab, useIsPhone } from './Phone';
@@ -119,6 +119,7 @@ export function RecipeCard({ r, m, byId }: { r: Recipe; m: Match; byId: Map<stri
 function Home() {
   const { k, byId, setHave, addHave } = useKitchen();
   const { reload, toast } = useApp();
+  const phone = useIsPhone();
   const [name, setName] = useState('');
   const [draft, setDraft] = useState<FridgeDraft[] | null>(null);
   const fridge = k.fridge;
@@ -149,6 +150,74 @@ function Home() {
     }
   };
 
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return;
+    addHave(name.trim());
+    setName('');
+  };
+
+  // Телефон (макет «Дома»): цветная шапка с полем «Добавить» и белая карточка-список.
+  if (phone)
+    return (
+      <>
+        <Fab label="Добавить продукт" onClick={() => document.getElementById('pantry-add')?.focus()} />
+        <div className="page-head kt-head">
+          <div className="kt-top">
+            <h1 className="h1 display">Дома</h1>
+            {count > 0 && <span className="head-pill">{plural(count, 'продукт', 'продукта', 'продуктов')}</span>}
+          </div>
+          <form className="kt-add" onSubmit={submit}>
+            <span className="kt-plus" aria-hidden="true">
+              +
+            </span>
+            <label className="sr-only" htmlFor="pantry-add">
+              Добавить продукт
+            </label>
+            <input id="pantry-add" list="products" placeholder="Добавить: «творог»" value={name} onChange={(e) => setName(e.target.value)} enterKeyHint="done" />
+            <ReceiptCamera onFound={setDraft} />
+          </form>
+        </div>
+        {draft ? (
+          <ReceiptReview items={draft} onDone={() => setDraft(null)} />
+        ) : (
+          <div className="kt-body">
+            {count === 0 ? (
+              <p className="kt-note">Пока пусто. Напишите, что есть, сфотографируйте чек — или запишите чек в «Деньгах» с галочкой «Еду — в Кухню». Купленное в «Купить» попадает сюда само.</p>
+            ) : (
+              <div className="kt-card">
+                {fridge.map((i) => (
+                  <FridgeRow key={i.id} i={i} compact onToShop={i.product_id ? () => toShop(i.product_id!, i.product ?? i.title) : undefined} />
+                ))}
+                {plain.map((p) => (
+                  <div key={p.id} className="kt-row kt-plain">
+                    <span className="kt-name">
+                      <b>{p.name}</b>
+                      <span className="kt-sub">есть</span>
+                    </span>
+                    <button className="kt-buy" type="button" aria-label={`Кончилось — купить: ${p.name}`} onClick={async () => (await toShop(p.id, p.name)) && setHave(p, false)}>
+                      Купить
+                    </button>
+                    <button className="kt-x" type="button" aria-label={`Кончилось: ${p.name}`} onClick={() => setHave(p, false)}>
+                      <Icon name="x" size={16} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {count > 0 && <p className="kt-note">КБЖУ — внутри продукта (нажмите на строку). Чек из «Денег» с галочкой «Еду — в Кухню» попадает сюда сам.</p>}
+            <details className="kt-more">
+              <summary>Другие способы добавить ›</summary>
+              <div className="kt-more-in">
+                <ReceiptInput onFound={setDraft} />
+                <PantryPhoto onAdd={addMany} />
+              </div>
+            </details>
+          </div>
+        )}
+      </>
+    );
+
   if (draft) return <ReceiptReview items={draft} onDone={() => setDraft(null)} />;
   return (
     <section className="card" aria-labelledby="home-title" style={{ maxWidth: 760 }}>
@@ -164,12 +233,7 @@ function Home() {
       </div>
       <form
         style={{ display: 'flex', gap: 8 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!name.trim()) return;
-          addHave(name.trim());
-          setName('');
-        }}
+        onSubmit={submit}
       >
         <label className="sr-only" htmlFor="pantry-add">
           Добавить продукт
@@ -230,6 +294,7 @@ function Recipes() {
   const [cat, setCat] = useState<Category | null>(null);
   const [quick, setQuick] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const phone = useIsPhone();
 
   const needle = normName(q);
   const shown = k.recipes
@@ -255,6 +320,19 @@ function Recipes() {
       setSeeding(false);
     }
   };
+
+  if (phone)
+    return (
+      <CookPhone
+        groups={groups}
+        byId={byId}
+        total={k.recipes.length}
+        seeding={seeding}
+        seed={seed}
+        filters={{ q, setQ, cat, setCat, quick, setQuick }}
+        shownCount={shown.length}
+      />
+    );
 
   if (k.recipes.length === 0) {
     return (
@@ -338,8 +416,8 @@ function Recipes() {
   );
 }
 
-/** Где взять рецепты: каталог, свой из текста или фото, «придумай из того, что есть». */
-function RecipeTools() {
+/** «Придумай из того, что есть»: ИИ предлагает рецепт, он открывается черновиком. */
+function useInvent() {
   const router = useRouter();
   const { toast } = useApp();
   const ai = useAiReady();
@@ -356,6 +434,158 @@ function RecipeTools() {
       setBusy(false);
     }
   };
+  return { ai, busy, invent };
+}
+
+interface CookGroup {
+  id: string;
+  title: string;
+  list: { r: Recipe; m: Match }[];
+}
+
+/** «Готовить» на телефоне (макет): кнопки в шапке, плитки «можно сейчас», «докупить», остальное — по кнопкам внизу. */
+function CookPhone({
+  groups,
+  byId,
+  total,
+  seeding,
+  seed,
+  filters,
+  shownCount,
+}: {
+  groups: CookGroup[];
+  byId: Map<string, Product>;
+  total: number;
+  seeding: boolean;
+  seed: () => void;
+  filters: { q: string; setQ: (v: string) => void; cat: Category | null; setCat: (c: Category | null) => void; quick: boolean; setQuick: (v: boolean) => void };
+  shownCount: number;
+}) {
+  const router = useRouter();
+  const { ai, busy, invent } = useInvent();
+  const { q, setQ, cat, setCat, quick, setQuick } = filters;
+  const [panel, setPanel] = useState<'rest' | 'plan' | 'find' | null>(null);
+  const toggle = (p: 'rest' | 'plan' | 'find') => setPanel(panel === p ? null : p);
+  const now = groups.find((g) => g.id === 'now')!.list;
+  const almost = groups.find((g) => g.id === 'almost')!.list;
+  const rest = groups.find((g) => g.id === 'rest')!.list;
+  const filtered = !!(q.trim() || cat || quick);
+  const open = panel ?? (filtered && shownCount === 0 ? 'find' : null);
+  const names = (m: Match) => m.missing.map((id) => byId.get(id)?.name ?? '…');
+  /** «свёкла» или «свёкла +2» — что докупить, коротко. */
+  const missChip = (m: Match) => {
+    const n = names(m);
+    return `+ ${n.slice(0, 2).join(', ')}${n.length > 2 ? ` +${n.length - 2}` : ''}`;
+  };
+  const meta = (r: Recipe) => [minutesLabel(r.minutes), plural(r.servings, 'порция', 'порции', 'порций')].filter(Boolean).join(' · ');
+  const line = (x: { r: Recipe; m: Match }) => (
+    <Link key={x.r.id} href={`/kitchen/${x.r.id}`} className="kt-row kt-rrow">
+      <span className="kt-name">
+        <b>{x.r.title}</b>
+        <span className="kt-sub">{minutesLabel(x.r.minutes) ?? '—'}</span>
+      </span>
+      <span className="kt-chip kt-chip-warm">{missChip(x.m)}</span>
+    </Link>
+  );
+
+  return (
+    <>
+      <Fab label="Новый рецепт" onClick={() => router.push('/kitchen/new')} />
+      <div className="page-head kt-head">
+        <h1 className="h1 display">Готовить</h1>
+        <div className="kt-btns">
+          <button className="kt-btn kt-btn-w" type="button" onClick={() => router.replace('/kitchen?tab=catalog')}>
+            Каталог рецептов
+          </button>
+          {ai && (
+            <button className="kt-btn kt-btn-d" type="button" disabled={busy} onClick={invent}>
+              {busy ? 'Придумываю…' : 'Придумай из того, что есть'}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="kt-body">
+        {total === 0 && (
+          <Empty
+            icon="pot"
+            title="Рецептов пока нет"
+            action="Выбрать из каталога"
+            onAction={() => router.replace('/kitchen?tab=catalog')}
+            secondary={seeding ? 'Добавляем…' : `Сразу ${SEED_RECIPES.length} домашних: омлет, борщ, плов…`}
+            onSecondary={() => !seeding && seed()}
+          />
+        )}
+        {now.length > 0 && (
+          <>
+            <h2 className="kt-cap">Можно сейчас · {now.length}</h2>
+            <div className="kt-tiles">
+              {now.map(({ r }) => (
+                <Link key={r.id} href={`/kitchen/${r.id}`} className="kt-tile">
+                  <span className="kt-chip kt-chip-ok">всё есть</span>
+                  <b>{r.title}</b>
+                  <span className="kt-meta">{meta(r)}</span>
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
+        {almost.length > 0 && (
+          <>
+            <h2 className="kt-cap">Докупить 1–2 продукта · {almost.length}</h2>
+            <div className="kt-card">{almost.map(line)}</div>
+          </>
+        )}
+        <div className="kt-links" role="group" aria-label="Ещё">
+          {rest.length > 0 && (
+            <button type="button" aria-expanded={open === 'rest'} onClick={() => toggle('rest')}>
+              Остальные · {rest.length} ›
+            </button>
+          )}
+          {total > 0 && (
+            <button type="button" aria-expanded={open === 'plan'} onClick={() => toggle('plan')}>
+              План меню ›
+            </button>
+          )}
+          {total > 0 && (
+            <button type="button" aria-expanded={open === 'find'} onClick={() => toggle('find')}>
+              Поиск{filtered ? ' •' : ''} ›
+            </button>
+          )}
+          <Link href="/kitchen/new">Свой рецепт ›</Link>
+        </div>
+        {open === 'rest' && <div className="kt-card">{rest.map(line)}</div>}
+        {open === 'plan' && <MenuPlanner />}
+        {open === 'find' && (
+          <div className="kt-find">
+            <label className="sr-only" htmlFor="recipes-q">
+              Найти рецепт
+            </label>
+            <input id="recipes-q" className="field" placeholder="Название или ингредиент" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div role="group" aria-label="Фильтр" className="chip-scroll" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button className="chip" type="button" aria-pressed={!cat} onClick={() => setCat(null)}>
+                Любое
+              </button>
+              {(Object.keys(CATEGORY_LABELS) as Category[]).map((c) => (
+                <button key={c} className="chip" type="button" aria-pressed={cat === c} onClick={() => setCat(cat === c ? null : c)}>
+                  {CATEGORY_LABELS[c]}
+                </button>
+              ))}
+              <button className="chip" type="button" aria-pressed={quick} onClick={() => setQuick(!quick)}>
+                до 30 мин
+              </button>
+            </div>
+            {shownCount === 0 && <p className="kt-note">Ничего не нашлось.</p>}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Где взять рецепты: каталог, свой из текста или фото, «придумай из того, что есть». */
+function RecipeTools() {
+  const router = useRouter();
+  const { ai, busy, invent } = useInvent();
   return (
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
       <button className="btn btn-primary" type="button" onClick={() => router.replace('/kitchen?tab=catalog')}>
@@ -515,6 +745,7 @@ export function Shopping() {
   const depts = [...new Set(open.map((i) => i.group_name ?? 'Другое'))].sort((a, b) => deptRank(a) - deptRank(b));
   const [store, setStore] = useState(false);
   const shared = !!data.checklists.find((c) => c.id === listId)?.household_id;
+  const phone = useIsPhone();
 
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -583,6 +814,53 @@ export function Shopping() {
     </Swipe>
   );
 
+  // Телефон (макет «Купить»): шапка с кнопкой магазина и вводом, группы по отделам — белые карточки.
+  if (phone)
+    return (
+      <>
+        <Fab label="Добавить покупку" onClick={() => document.getElementById('shop-add')?.focus()} />
+        <div className="page-head kt-head">
+          <div className="kt-top">
+            <h1 className="h1 display">Купить</h1>
+            {shared && <span className="head-pill">общий с семьёй</span>}
+          </div>
+          {open.length > 0 && (
+            <button className="kt-store" type="button" onClick={() => setStore(true)}>
+              В магазин — крупный список
+            </button>
+          )}
+          <form className="kt-add kt-add-dark" onSubmit={add}>
+            <span className="kt-plus" aria-hidden="true">
+              +
+            </span>
+            <label className="sr-only" htmlFor="shop-add">
+              Что купить
+            </label>
+            <input id="shop-add" list="products" placeholder="Что купить, например «хлеб»" value={name} onChange={(e) => setName(e.target.value)} enterKeyHint="done" />
+          </form>
+        </div>
+        {store && <StoreMode items={items} onToggle={toggle} onClose={() => setStore(false)} />}
+        <div className="kt-body kt-shop">
+          {open.length === 0 && bought.length === 0 && <p className="kt-note">Список пуст. Добавляйте сюда сами или из рецепта — кнопкой «Недостающее — в покупки».</p>}
+          {depts.map((dept) => (
+            <section key={dept}>
+              <h2 className="kt-cap">{dept}</h2>
+              <div className="kt-card">{open.filter((i) => (i.group_name ?? 'Другое') === dept).map(row)}</div>
+            </section>
+          ))}
+          {bought.length > 0 && (
+            <details className="kt-bought">
+              <summary>Куплено · {bought.length} ›</summary>
+              <div className="kt-card">{bought.map(row)}</div>
+              <button className="btn btn-ghost" type="button" style={{ marginTop: 8 }} onClick={clear}>
+                Убрать купленное
+              </button>
+            </details>
+          )}
+        </div>
+      </>
+    );
+
   return (
     <section className="card" aria-labelledby="shop-title" style={{ maxWidth: 760 }}>
       <div className="card-head">
@@ -650,14 +928,17 @@ export default function Kitchen() {
   // Без вкладки в адресе — «Готовить»: туда ведут ссылки «что приготовить» и «к рецептам».
   const tab = fromUrl ?? 'recipes';
   const go = (t: KitchenTab) => router.replace(`/kitchen?tab=${t}`);
+  // Телефон: у «Дома / Купить / Готовить» своя цветная шапка (вкладки — в нижнем меню).
+  const ownHead = phone && tab !== 'catalog';
   const toBuy = data.items.filter((i) => i.checklist_id === data.kitchen.shopping_id && !i.done).length;
 
   return (
     <>
       <ProductsList />
+      {!ownHead && (
       <div className="page-head">
         <h1 className="h1 display" style={{ flex: 1 }}>
-          Кухня
+          {phone ? 'Каталог' : 'Кухня'}
         </h1>
         <div className="tabs-row kitchen-tabs" role="group" aria-label="Раздел кухни">
           <button type="button" aria-pressed={tab === 'home'} onClick={() => go('home')}>
@@ -679,6 +960,7 @@ export default function Kitchen() {
           Рецепт
         </Link>
       </div>
+      )}
       {tab === 'shopping' ? (
         <Shopping />
       ) : tab === 'home' ? (
@@ -686,10 +968,7 @@ export default function Kitchen() {
       ) : tab === 'catalog' ? (
         <Catalog />
       ) : phone ? (
-        <>
-          <Recipes />
-          <Fab label="Новый рецепт" onClick={() => router.push('/kitchen/new')} />
-        </>
+        <Recipes />
       ) : (
         <div className="kitchen-layout">
           <Home />

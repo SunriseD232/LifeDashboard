@@ -195,6 +195,39 @@ export function ReceiptInput({ onFound }: { onFound: (items: FridgeDraft[]) => v
   );
 }
 
+/** Телефон: кнопка-камера в поле «Добавить» — фото чека сразу разбирается. */
+export function ReceiptCamera({ onFound }: { onFound: (items: FridgeDraft[]) => void }) {
+  const { toast } = useApp();
+  const ready = useAiReady();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  if (!ready) return null;
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    try {
+      const r = await api<{ items: FridgeDraft[] }>('kitchen/fridge/receipt', 'POST', { image: await compressImage(f, 2048) });
+      onFound(r.items);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+  return (
+    <>
+      <input ref={input} type="file" accept="image/*" className="sr-only" aria-label="Фото чека" onChange={(e) => onFile(e.target.files?.[0])} />
+      <button className="kt-cam" type="button" aria-label={busy ? 'Читаю чек…' : 'Добавить по фото чека'} disabled={busy} onClick={() => input.current?.click()}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+          <circle cx="12" cy="13" r="3.5" />
+        </svg>
+      </button>
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- продукт
 
 function NutrForm({ init, onSave, onCancel }: { init: Nutrition | null; onSave: (n: Nutrition) => Promise<void>; onCancel: () => void }) {
@@ -241,7 +274,7 @@ function NutrForm({ init, onSave, onCancel }: { init: Nutrition | null; onSave: 
   );
 }
 
-export function FridgeRow({ i, onToShop }: { i: FridgeItem; onToShop?: () => Promise<boolean> }) {
+export function FridgeRow({ i, onToShop, compact }: { i: FridgeItem; onToShop?: () => Promise<boolean>; compact?: boolean }) {
   const { mutate, reload, toast } = useApp();
   const ready = useAiReady();
   const input = useRef<HTMLInputElement>(null);
@@ -292,15 +325,40 @@ export function FridgeRow({ i, onToShop }: { i: FridgeItem; onToShop?: () => Pro
   };
 
   return (
-    <details className="fridge-row" style={{ borderBottom: '1px solid var(--line)', padding: '10px 0' }}>
-      <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-          <span style={{ fontWeight: 600 }}>{i.title}</span>
-          <span className="mono" style={small}>
-            {amountLabel(i)}
+    <details className={compact ? 'fridge-row kt-row' : 'fridge-row'} style={compact ? undefined : { borderBottom: '1px solid var(--line)', padding: '10px 0' }}>
+      {compact ? (
+        // Телефон (макет «Дома»): название и подпись, справа количество и «Купить».
+        <summary className="kt-sum">
+          <span className="kt-name">
+            <b>{i.title}</b>
+            <span className="kt-sub">из чека</span>
           </span>
-        </span>
-      </summary>
+          <span className="mono kt-qty">{amountLabel(i)}</span>
+          {onToShop && (
+            <button
+              className="kt-buy"
+              type="button"
+              aria-label={`Кончилось — купить: ${i.title}`}
+              onClick={async (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (await onToShop()) setQty(0);
+              }}
+            >
+              Купить
+            </button>
+          )}
+        </summary>
+      ) : (
+        <summary style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 3 }}>
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <span style={{ fontWeight: 600 }}>{i.title}</span>
+            <span className="mono" style={small}>
+              {amountLabel(i)}
+            </span>
+          </span>
+        </summary>
+      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 8 }}>
         {/* КБЖУ нужны редко — внутри карточки, а не в списке. */}
         <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>

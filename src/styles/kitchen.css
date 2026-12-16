@@ -1,1 +1,228 @@
-/* Макет «Итог · Б»: kitchen (только телефон, ≤860px). */
+/* Макет «Итог · Б»: kitchen (только телефон, ≤860px). Дома / Купить / Готовить. */
+@media (max-width: 860px) {
+  /* Вкладки теперь в нижнем меню. */
+  .kitchen-tabs { display: none; }
+
+  /* Шапка раздела: колонка — заголовок с плашкой, «герой», поле ввода. */
+  :root[data-section] .page-head.kt-head:not([style]) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .kt-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .kt-head .h1 { flex: 1; min-width: 0; }
+
+  /* Поле «+ Добавить: «творог» [камера]» — белое; «Что купить» — тёмная полупрозрачная. */
+  .kt-add {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 48px;
+    padding: 0 14px;
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--muted);
+  }
+  .kt-add input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-weight: 600;
+    font-size: calc(15px * var(--fs));
+    outline: none;
+  }
+  .kt-add .kt-plus { font-size: 22px; font-weight: 800; color: var(--sec); line-height: 1; }
+  .kt-add-dark { background: rgb(0 0 0 / 0.18); color: #fff; }
+  .kt-add-dark input { color: #fff; }
+  .kt-add-dark input::placeholder { color: rgb(255 255 255 / 0.8); }
+  .kt-add-dark .kt-plus { color: #fff; }
+  .kt-cam {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-right: -6px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--sec);
+    cursor: pointer;
+  }
+  .kt-cam:disabled { opacity: 0.5; }
+
+  /* Кнопки в шапке «Купить» и «Готовить». */
+  .kt-store {
+    min-height: 50px;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    color: color-mix(in srgb, var(--sec) 75%, #000);
+    font-family: inherit;
+    font-weight: 800;
+    font-size: calc(16px * var(--fs));
+    cursor: pointer;
+  }
+  .kt-btns { display: flex; gap: 8px; }
+  .kt-btn {
+    flex: 1;
+    min-height: 46px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 14px;
+    font-family: inherit;
+    font-weight: 800;
+    font-size: calc(14px * var(--fs));
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .kt-btn-w { background: #fff; color: color-mix(in srgb, var(--sec) 75%, #000); }
+  .kt-btn-d { background: rgb(0 0 0 / 0.18); color: #fff; }
+  .kt-btn:disabled { opacity: 0.6; }
+
+  /* Тело вкладки. */
+  .kt-body { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 2px; }
+  .kt-body > p { margin: 0; }
+  .kt-cap {
+    margin: 0 0 6px;
+    padding: 0 6px;
+    font-size: calc(13px * var(--fs));
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+  }
+  .kt-body > .kt-cap { margin: 0; }
+  .kt-shop { gap: 10px; }
+  .kt-note { padding: 0 6px; font-size: calc(13px * var(--fs)); line-height: 1.4; color: var(--muted); }
+  .kt-card {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 16px;
+    border-radius: var(--radius-card, 22px);
+    background: var(--surface);
+    min-width: 0;
+  }
+
+  /* Строки: название + подпись слева, справа количество / «Купить» / чип. */
+  .kt-row,
+  .kt-sum {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 0;
+    min-width: 0;
+  }
+  .kt-row { border-bottom: 1px solid var(--line); }
+  .kt-card > :last-child { border-bottom: 0; }
+  .kt-row.fridge-row { display: block; padding: 0; }
+  .kt-sum { list-style: none; cursor: pointer; }
+  .kt-sum::-webkit-details-marker { display: none; }
+  .kt-row.fridge-row[open] > .kt-sum { padding-bottom: 6px; }
+  .kt-row.fridge-row > div { padding-bottom: 12px; }
+  .kt-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .kt-name b { font-size: calc(16px * var(--fs)); font-weight: 700; overflow-wrap: anywhere; }
+  .kt-sub { font-size: calc(12px * var(--fs)); color: var(--muted); }
+  .kt-qty { font-size: calc(14px * var(--fs)); color: var(--muted); white-space: nowrap; }
+  .kt-buy {
+    flex: none;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    color: color-mix(in srgb, var(--sec) 75%, var(--ink));
+    font-family: inherit;
+    font-weight: 700;
+    font-size: calc(13px * var(--fs));
+    cursor: pointer;
+  }
+  .kt-x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+
+  /* Чипы. */
+  .kt-chip {
+    align-self: flex-start;
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: calc(12px * var(--fs));
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .kt-chip-ok { background: color-mix(in srgb, var(--ok, #0b7a75) 14%, var(--surface)); color: var(--ok, #0b5f5e); }
+  .kt-chip-warm { align-self: center; padding: 4px 10px; background: color-mix(in srgb, var(--sec) 12%, var(--surface)); color: color-mix(in srgb, var(--sec) 75%, var(--ink)); }
+
+  /* «Готовить»: плитки в 2 колонки и строки «докупить». */
+  .kt-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .kt-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 132px;
+    padding: 14px;
+    border-radius: var(--radius-card, 22px);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    min-width: 0;
+  }
+  .kt-tile b { font-size: calc(17px * var(--fs)); line-height: 1.2; overflow-wrap: anywhere; }
+  .kt-meta { margin-top: auto; font-size: calc(13px * var(--fs)); color: var(--muted); }
+  .kt-rrow { color: var(--ink); text-decoration: none; padding: 12px 0; }
+  .kt-links { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 6px; }
+  .kt-links button,
+  .kt-links a {
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-family: inherit;
+    font-weight: 700;
+    font-size: calc(14px * var(--fs));
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .kt-find { display: flex; flex-direction: column; gap: 10px; }
+
+  /* «Дома»: «Другие способы» и «Купить»: купленное. */
+  .kt-more,
+  .kt-bought { padding: 0 6px; }
+  .kt-more > summary,
+  .kt-bought > summary {
+    cursor: pointer;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    font-size: calc(14px * var(--fs));
+    font-weight: 700;
+    color: var(--muted);
+    list-style: none;
+  }
+  .kt-more > summary::-webkit-details-marker,
+  .kt-bought > summary::-webkit-details-marker { display: none; }
+  .kt-more-in { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+  .kt-bought { padding: 4px 0 0; }
+  .kt-bought > summary { padding: 0 6px; }
+  .kt-bought .kt-card { margin-top: 6px; }
+
+  /* «Купить»: строки покупок в белой карточке, квадратная галочка 24px. */
+  .kt-shop .task-row { gap: 6px; border-bottom: 1px solid var(--line); }
+  .kt-shop .task-row:last-child { border-bottom: 0; }
+  .kt-shop .check { padding: 11px 0; gap: 12px; min-height: 0; border-radius: 0; }
+  .kt-shop .check:hover { background: none; }
+  .kt-shop .check input { width: 24px; height: 24px; border-radius: 8px; }
+  .kt-shop .check-text { font-size: calc(16px * var(--fs)); font-weight: 700; flex: 1; justify-content: flex-start; }
+  .kt-shop .chip.chip-blue {
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--sec) 12%, var(--surface));
+    color: color-mix(in srgb, var(--sec) 75%, var(--ink));
+    font-weight: 700;
+  }
+  /* Убрать пункт — свайпом (как раньше), крестик на телефоне не нужен. */
+  .kt-shop .task-row > .icon-btn { display: none; }
+}
