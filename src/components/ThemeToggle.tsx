@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ACCENT_COOKIE, ACCENTS, BG_COOKIE, BGS, isAccent, isBg, isSize, saveCookie, SIZE_COOKIE, SIZES, THEMES as ORDER, THEME_COOKIE, type Accent, type Bg, type Size, type Theme } from '@/lib/theme';
+import { BG_COOKIE, BGS, isBg, isPalette, isSize, PALETTE_COOKIE, PALETTES, saveCookie, SIZE_COOKIE, SIZES, syncThemeColor, THEMES as ORDER, THEME_COOKIE, type Bg, type Palette, type Size, type Theme } from '@/lib/theme';
 import { Icon } from './icons';
 import { rovingKeys } from './roving';
 
@@ -27,6 +27,7 @@ export default function ThemeToggle() {
     setTheme(t);
     document.documentElement.dataset.theme = t;
     saveCookie(THEME_COOKIE, t);
+    syncThemeColor();
   };
 
   const label = `Тема: ${LABEL[theme]}. Сменить`;
@@ -48,6 +49,7 @@ export function ThemePicker() {
     setTheme(t);
     document.documentElement.dataset.theme = t;
     saveCookie(THEME_COOKIE, t);
+    syncThemeColor();
   };
   return (
     <div role="radiogroup" onKeyDown={rovingKeys} aria-label="Тема" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -62,16 +64,16 @@ export function ThemePicker() {
 }
 
 /**
- * Оформление в Настройках: тема, акцентный цвет и размер текста. Всё — на
- * этом устройстве (куки), применяется сразу.
+ * Оформление в Настройках: тема, цветовая гамма разделов, фон и размер
+ * текста. Всё — на этом устройстве (куки), применяется сразу.
  */
 export function AppearancePicker() {
-  const [accent, setAccent] = useState<Accent>('teal');
+  const [palette, setPalette] = useState<Palette>('bright');
   const [size, setSize] = useState<Size>('md');
   const [bg, setBg] = useState<Bg>('cool');
   useEffect(() => {
-    const { accent: a, size: s, bg: b } = document.documentElement.dataset;
-    setAccent(isAccent(a) ? a : 'teal');
+    const { palette: p, size: s, bg: b } = document.documentElement.dataset;
+    setPalette(isPalette(p) ? p : 'bright');
     setSize(isSize(s) ? s : 'md');
     setBg(isBg(b) ? b : 'cool');
   }, []);
@@ -80,12 +82,14 @@ export function AppearancePicker() {
     if (b === 'cool') delete document.documentElement.dataset.bg;
     else document.documentElement.dataset.bg = b;
     saveCookie(BG_COOKIE, b);
+    syncThemeColor();
   };
-  const pickAccent = (a: Accent) => {
-    setAccent(a);
-    if (a === 'teal') delete document.documentElement.dataset.accent;
-    else document.documentElement.dataset.accent = a;
-    saveCookie(ACCENT_COOKIE, a);
+  const pickPalette = (p: Palette) => {
+    setPalette(p);
+    if (p === 'bright') delete document.documentElement.dataset.palette;
+    else document.documentElement.dataset.palette = p;
+    saveCookie(PALETTE_COOKIE, p);
+    syncThemeColor();
   };
   const pickSize = (s: Size) => {
     setSize(s);
@@ -100,16 +104,28 @@ export function AppearancePicker() {
         <ThemePicker />
       </div>
       <div className="fld">
-        <span className="label" id="accent-label">
-          Цвет акцента
+        <span className="label" id="palette-label">
+          Цвета разделов
         </span>
-        <div className="swatches" role="radiogroup" onKeyDown={rovingKeys} aria-labelledby="accent-label">
-          {ACCENTS.map((a) => (
-            <button key={a.id} type="button" className="swatch" role="radio" aria-checked={accent === a.id} tabIndex={accent === a.id ? 0 : -1} aria-label={a.label} title={a.label} style={{ background: a.color }} onClick={() => pickAccent(a.id)}>
-              {accent === a.id && <Icon name="check" size={18} strokeWidth={2.4} />}
+        <div className="palettes" role="radiogroup" onKeyDown={rovingKeys} aria-labelledby="palette-label">
+          {PALETTES.map((p) => (
+            <button key={p.id} type="button" className="palette" role="radio" aria-checked={palette === p.id} tabIndex={palette === p.id ? 0 : -1} onClick={() => pickPalette(p.id)}>
+              <span className="palette-t">
+                <b>{p.label}</b>
+                <small>{p.hint}</small>
+              </span>
+              <span className="palette-dots" aria-hidden="true">
+                {p.colors.map((c) => (
+                  <i key={c} style={{ background: c }} />
+                ))}
+              </span>
+              {palette === p.id && <Icon name="check" size={18} strokeWidth={2.4} />}
             </button>
           ))}
         </div>
+        <small className="muted" style={{ fontSize: 'calc(12px * var(--fs))' }}>
+          У каждого раздела свой цвет: Дела — синий, Деньги — бирюза, Кухня — оранжевый, Тренировки — фиолетовый, Чек-листы — зелёный.
+        </small>
       </div>
       <div className="fld">
         <span className="label" id="bg-label">

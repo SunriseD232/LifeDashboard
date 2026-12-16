@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { agendaFor } from '@/lib/agenda';
 import { api } from '@/lib/api';
 import { handOffReceipt } from '@/lib/audio';
@@ -170,6 +170,7 @@ export default function Hub() {
   const m = useMoneyState();
   const { city, w } = useWeather();
   const photo = useRef<HTMLInputElement>(null);
+  const gridRef = useBricks();
   const [ask, setAsk] = useState('');
   const [composer, setComposer] = useState<ComposerStart | null>(null);
   const today = localDay(now);
@@ -334,13 +335,57 @@ export default function Hub() {
 
       <HubStats hasMoney={hasMoney} m={m} />
 
-      <div className="hub-grid">
+      <div className="hub-grid" ref={gridRef}>
         {tiles.map((t) => (
           <Fragment key={t.id}>{tile(t.id, t.size === 'w')}</Fragment>
         ))}
       </div>
     </div>
   );
+}
+
+/**
+ * Компьютер: плитки «кирпичиками» — каждая занимает по высоте ровно себя, без
+ * дыр под короткими (раньше строка сетки росла по самой высокой плитке).
+ * Сетка из строк по 2px (globals.css), высоту плитки меряем и ставим span.
+ * Порядок и широкие плитки (2 колонки) — как были. Телефон — обычная сетка.
+ */
+const BRICK = 2;
+const BRICK_GAP = 12;
+function useBricks() {
+  const ref = useRef<HTMLDivElement>(null);
+  // До первой отрисовки — иначе плитки на миг налезают друг на друга.
+  useLayoutEffect(() => {
+    const grid = ref.current;
+    if (!grid) return;
+    const desk = window.matchMedia('(min-width: 861px)');
+    const lay = () => {
+      for (const el of Array.from(grid.children) as HTMLElement[]) {
+        if (!desk.matches) {
+          el.style.gridRowEnd = '';
+          continue;
+        }
+        const h = el.getBoundingClientRect().height;
+        el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + BRICK_GAP) / BRICK))}`;
+      }
+    };
+    const ro = new ResizeObserver(lay);
+    const watch = () => {
+      ro.disconnect();
+      for (const el of Array.from(grid.children)) ro.observe(el);
+      lay();
+    };
+    const mo = new MutationObserver(watch);
+    mo.observe(grid, { childList: true });
+    desk.addEventListener('change', lay);
+    watch();
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+      desk.removeEventListener('change', lay);
+    };
+  }, []);
+  return ref;
 }
 
 /** Сводка одной строкой: потрачено сегодня, дел осталось, серия тренировок. */

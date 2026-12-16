@@ -116,7 +116,9 @@ export default function Checklists({ data, mutate, reload, openId, setOpenId, to
   if (lists.length === 0) {
     return (
       <section style={{ maxWidth: 560, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <h1 className="h1 display">Чек-листы</h1>
+        <div className="page-head lists-empty-head">
+          <h1 className="h1 display">Чек-листы</h1>
+        </div>
         {creating ? (
           newListForm
         ) : (
@@ -128,9 +130,17 @@ export default function Checklists({ data, mutate, reload, openId, setOpenId, to
   }
 
   return (
+    <>
+    {/* Телефон: цветная шапка раздела (как у остальных); на компьютере — заголовок в колонке. */}
+    <div className="page-head lists-phone-head">
+      <h1 className="h1 display" style={{ flex: 1 }}>
+        Чек-листы
+      </h1>
+      <span className="badge">{plural(lists.length, 'список', 'списка', 'списков')}</span>
+    </div>
     <div className="lists-layout" data-detail={openId && selected ? 'true' : 'false'}>
       <aside className="lists-aside" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <div className="lists-aside-head" style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
           <h1 className="display" style={{ margin: 0, fontSize: 'calc(22px * var(--fs))' }}>
             Мои чек-листы
           </h1>
@@ -259,6 +269,7 @@ export default function Checklists({ data, mutate, reload, openId, setOpenId, to
         )}
       </section>
     </div>
+    </>
   );
 }
 

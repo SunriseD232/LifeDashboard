@@ -8,18 +8,19 @@ export type Theme = 'system' | 'light' | 'dark';
 export const THEMES: Theme[] = ['system', 'light', 'dark'];
 export const THEME_COOKIE = 'ld_theme';
 
-/** Акцентный цвет: кнопки, отметки, выбранное. Цвета — в globals.css. */
-export const ACCENTS = [
-  { id: 'teal', label: 'Бирюза', color: '#0e7c7b' },
-  { id: 'blue', label: 'Синий', color: '#2557c7' },
-  { id: 'violet', label: 'Фиолетовый', color: '#6d43c9' },
-  { id: 'rose', label: 'Малиновый', color: '#c0306a' },
-  { id: 'orange', label: 'Оранжевый', color: '#b4530a' },
-  { id: 'green', label: 'Зелёный', color: '#2f7d32' },
-  { id: 'graphite', label: 'Графит', color: '#3f4a56' },
+/**
+ * Цветовая гамма: у каждого раздела свой цвет (шапка, «+», кнопки), гамма
+ * меняет их характер разом. Цвета — в globals.css (data-palette); здесь —
+ * образцы для Настроек: Дела, Деньги, Кухня, Тренировки, Чек-листы.
+ */
+export const PALETTES = [
+  { id: 'bright', label: 'Яркая', hint: 'насыщенные цвета разделов', colors: ['#2f6bd8', '#0e7c7b', '#b4530a', '#6d4ad8', '#2f7d32'] },
+  { id: 'soft', label: 'Мягкая', hint: 'приглушённые, спокойные', colors: ['#4f6fae', '#3d7f7b', '#a5623a', '#72649f', '#4f7d55'] },
+  { id: 'grey', label: 'Серая', hint: 'почти без цвета', colors: ['#44516a', '#3f5a57', '#5f4c40', '#514a66', '#475a4b'] },
 ] as const;
-export type Accent = (typeof ACCENTS)[number]['id'];
-export const ACCENT_COOKIE = 'ld_accent';
+export type Palette = (typeof PALETTES)[number]['id'];
+export const PALETTE_COOKIE = 'ld_palette';
+export const isPalette = (v: unknown): v is Palette => PALETTES.some((p) => p.id === v);
 
 /** Размер текста: множитель --fs у всех font-size. */
 export const SIZES = [
@@ -44,10 +45,64 @@ export type Bg = (typeof BGS)[number]['id'];
 export const BG_COOKIE = 'ld_bg';
 export const isBg = (v: unknown): v is Bg => BGS.some((b) => b.id === v);
 
-export const isAccent = (v: unknown): v is Accent => ACCENTS.some((a) => a.id === v);
 export const isSize = (v: unknown): v is Size => SIZES.some((s) => s.id === v);
 
 /** Запомнить выбор на этом устройстве на год. */
 export function saveCookie(name: string, value: string): void {
   document.cookie = `${name}=${value}; path=/task; max-age=31536000; samesite=lax`;
+}
+
+/**
+ * Цвет полосы статуса iPhone и панели браузера (meta theme-color): на
+ * телефоне в разделе с цветной шапкой — её цвет, иначе — цвет фона. Система
+ * сама красит эту полосу, страница туда не дотягивается.
+ */
+export function syncThemeColor(): void {
+  const root = document.documentElement;
+  const css = getComputedStyle(root);
+  const phone = window.matchMedia('(max-width: 860px)').matches;
+  const band = phone && root.dataset.section && !BANDLESS.includes(root.dataset.section);
+  const color = (band ? css.getPropertyValue('--sec') : css.getPropertyValue('--ground')).trim();
+  if (!color) return;
+  const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!metas.length) {
+    const m = document.createElement('meta');
+    m.name = 'theme-color';
+    document.head.appendChild(m);
+    m.content = color;
+    return;
+  }
+  // Next ставит две (светлая и тёмная тема через media) — обе одним цветом.
+  metas.forEach((m) => {
+    m.content = color;
+    m.removeAttribute('media');
+  });
+}
+
+/** Разделы без цветной полосы сверху: в «Делах» вместо неё часы (макет «Итог»). */
+export const BANDLESS = ['tasks'];
+
+/**
+ * Раздел по адресу — его цвет у шапки, «+» и кнопок (globals.css, data-section).
+ * У каждого раздела свой; главная — без раздела (цвет фона сверху).
+ */
+const SECTIONS: [string, string][] = [
+  ['/tasks', 'tasks'],
+  ['/money', 'money'],
+  ['/kitchen', 'kitchen'],
+  ['/workouts', 'gym'],
+  ['/lists', 'lists'],
+  ['/notes', 'notes'],
+  ['/vacations', 'vacations'],
+  // Итоги недели и разбор — про дела: синие, но с цветной шапкой.
+  ['/week', 'week'],
+  ['/review', 'week'],
+  ['/settings', 'more'],
+  ['/more', 'more'],
+  ['/guide', 'more'],
+  ['/support', 'more'],
+];
+export function sectionOf(path: string): string | null {
+  for (const [p, sec] of SECTIONS) if (path === p || path.startsWith(`${p}/`)) return sec;
+  return null;
 }

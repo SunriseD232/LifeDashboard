@@ -22,11 +22,13 @@
   --box: #738581;
   --field-line: #7d8f8c;
   --box-done: #9fb0ad;
-  --accent: #0e7c7b;
-  --accent-hover: #0b6564;
-  --accent-ink: #0b6564;
-  --sel: #e3f0ef;
-  --sel-ink: #0b4f4e;
+  /* Акцент — цвет текущего раздела (--sec, ниже): кнопки, отметки и выбранное
+     в «Кухне» оранжевые, в «Делах» синие. Оттенки — смесью от него. */
+  --accent: var(--sec);
+  --accent-hover: color-mix(in srgb, var(--sec) 84%, #000);
+  --accent-ink: color-mix(in srgb, var(--sec) 84%, #000);
+  --sel: color-mix(in srgb, var(--sec) 11%, var(--surface));
+  --sel-ink: color-mix(in srgb, var(--sec) 72%, #000);
   --warm: #9a5a09;
   --warm-bg: #fdf1de;
   --warm-line: #efc98d;
@@ -43,12 +45,19 @@
   --scrim: rgb(19 32 31 / 0.35);
   --radius: 20px;
   /* Цвет раздела (новый дизайн «Итог · Б»): шапка раздела на телефоне, «+» в меню,
-     плитки главной. <html data-section> ставит AppShell/MoneyShell по адресу. */
+     плитки главной. <html data-section> ставит AppShell по адресу (sectionOf).
+     Гамма «Яркая» — по умолчанию; «Мягкая» и «Серая» — ниже (data-palette).
+     Белый текст на каждом цвете — не меньше 4.5:1. */
+  --sec-home: #0e7c7b;
   --sec-tasks: #2f6bd8;
   --sec-money: #0e7c7b;
   --sec-kitchen: #b4530a;
   --sec-gym: #6d4ad8;
-  --sec: var(--accent);
+  --sec-lists: #2f7d32;
+  --sec-notes: #9a5b13;
+  --sec-vacations: #c0306a;
+  --sec-more: #3f4a56;
+  --sec: var(--sec-home);
   --capsule: #14161b;
 }
 
@@ -68,10 +77,10 @@
   --box: #6f8582;
   --field-line: #5d716e;
   --box-done: #5d716e;
-  --accent-hover: #12908f;
-  --accent-ink: #5cc8c4;
-  --sel: #173634;
-  --sel-ink: #9fe3df;
+  --accent-hover: color-mix(in srgb, var(--sec) 82%, #fff);
+  --accent-ink: color-mix(in srgb, var(--sec) 50%, #fff);
+  --sel: color-mix(in srgb, var(--sec) 24%, var(--surface));
+  --sel-ink: color-mix(in srgb, var(--sec) 38%, #fff);
   --warm: #f0b45c;
   --warm-bg: #33260f;
   --warm-line: #6b4a1a;
@@ -102,10 +111,10 @@
     --box: #6f8582;
     --field-line: #5d716e;
     --box-done: #5d716e;
-    --accent-hover: #12908f;
-    --accent-ink: #5cc8c4;
-    --sel: #173634;
-    --sel-ink: #9fe3df;
+    --accent-hover: color-mix(in srgb, var(--sec) 82%, #fff);
+    --accent-ink: color-mix(in srgb, var(--sec) 50%, #fff);
+    --sel: color-mix(in srgb, var(--sec) 24%, var(--surface));
+    --sel-ink: color-mix(in srgb, var(--sec) 38%, #fff);
     --warm: #f0b45c;
     --warm-bg: #33260f;
     --warm-line: #6b4a1a;
@@ -3138,7 +3147,7 @@ button.task-open:hover > span:first-child {
   color: var(--muted);
 }
 
-/* Оформление на устройстве (src/lib/theme.ts): акцентный цвет — <html data-accent>,
+/* Оформление на устройстве (src/lib/theme.ts): цветовая гамма — <html data-palette>,
    размер текста — <html data-size>, множитель --fs у всех font-size. */
 :root {
   --fs: 1;
@@ -3152,134 +3161,52 @@ button.task-open:hover > span:first-child {
 :root[data-size='xl'] {
   --fs: 1.25;
 }
-:root[data-accent='blue'] {
-  --accent: #2557c7;
-  --accent-hover: #1d47a6;
-  --accent-ink: #1d47a6;
-  --sel: #e6edfb;
-  --sel-ink: #163a85;
-}
-:root[data-theme='dark'][data-accent='blue'] {
-  --accent-hover: #3b6fe0;
-  --accent-ink: #8fb0ff;
-  --sel: #18233d;
-  --sel-ink: #b9ccff;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='system'][data-accent='blue'] {
-    --accent-hover: #3b6fe0;
-    --accent-ink: #8fb0ff;
-    --sel: #18233d;
-    --sel-ink: #b9ccff;
-  }
-}
-:root[data-accent='violet'] {
-  --accent: #6d43c9;
-  --accent-hover: #5a35ab;
-  --accent-ink: #5a35ab;
-  --sel: #efe9fb;
-  --sel-ink: #45288a;
-}
-:root[data-theme='dark'][data-accent='violet'] {
-  --accent-hover: #8259de;
-  --accent-ink: #bca4ff;
-  --sel: #261d3d;
-  --sel-ink: #d7c9ff;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='system'][data-accent='violet'] {
-    --accent-hover: #8259de;
-    --accent-ink: #bca4ff;
-    --sel: #261d3d;
-    --sel-ink: #d7c9ff;
-  }
-}
-:root[data-accent='rose'] {
-  --accent: #c0306a;
-  --accent-hover: #a32659;
-  --accent-ink: #a32659;
-  --sel: #fbe8ef;
-  --sel-ink: #82204a;
-}
-:root[data-theme='dark'][data-accent='rose'] {
-  --accent-hover: #d64a82;
-  --accent-ink: #ff9fc4;
-  --sel: #3a1826;
-  --sel-ink: #ffc6dc;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='system'][data-accent='rose'] {
-    --accent-hover: #d64a82;
-    --accent-ink: #ff9fc4;
-    --sel: #3a1826;
-    --sel-ink: #ffc6dc;
-  }
-}
-:root[data-accent='orange'] {
-  --accent: #b4530a;
-  --accent-hover: #964406;
-  --accent-ink: #964406;
-  --sel: #fcecdf;
-  --sel-ink: #7a3805;
-}
-:root[data-theme='dark'][data-accent='orange'] {
-  --accent-hover: #cc6516;
-  --accent-ink: #ffb37a;
-  --sel: #36220f;
-  --sel-ink: #ffd2ad;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='system'][data-accent='orange'] {
-    --accent-hover: #cc6516;
-    --accent-ink: #ffb37a;
-    --sel: #36220f;
-    --sel-ink: #ffd2ad;
-  }
-}
-:root[data-accent='green'] {
-  --accent: #2f7d32;
-  --accent-hover: #256628;
-  --accent-ink: #256628;
-  --sel: #e6f3e7;
-  --sel-ink: #1d5220;
-}
-:root[data-theme='dark'][data-accent='green'] {
-  --accent-hover: #3c9a40;
-  --accent-ink: #8fd893;
-  --sel: #172d18;
-  --sel-ink: #bdeabf;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='system'][data-accent='green'] {
-    --accent-hover: #3c9a40;
-    --accent-ink: #8fd893;
-    --sel: #172d18;
-    --sel-ink: #bdeabf;
-  }
-}
-:root[data-accent='graphite'] {
-  --accent: #3f4a56;
-  --accent-hover: #2f3842;
-  --accent-ink: #2f3842;
-  --sel: #e9edf1;
-  --sel-ink: #252c34;
-}
-:root[data-theme='dark'][data-accent='graphite'] {
-  --accent-hover: #5b6a79;
-  --accent-ink: #c3ccd6;
-  --sel: #1f262d;
-  --sel-ink: #dde3ea;
-}
-@media (prefers-color-scheme: dark) {
-  :root[data-theme='system'][data-accent='graphite'] {
-    --accent-hover: #5b6a79;
-    --accent-ink: #c3ccd6;
-    --sel: #1f262d;
-    --sel-ink: #dde3ea;
-  }
-}
-
 /* оформление в настройках */
+.palettes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.palette {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.palette[aria-checked='true'] {
+  border-color: var(--ink);
+}
+.palette:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.palette-t {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.palette-t small {
+  font-size: calc(12px * var(--fs));
+  color: var(--muted);
+}
+.palette-dots {
+  display: flex;
+  gap: 4px;
+}
+.palette-dots i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
 .swatches {
   display: flex;
   flex-wrap: wrap;
@@ -4410,16 +4337,18 @@ a.hub-tile:hover {
   .hub {
     max-width: 1280px;
   }
+  /* «Кирпичики»: строки по 2px, высоту каждой плитке ставит Hub.tsx (useBricks),
+     промежуток снизу — внутри её span (12px). Без JS — плитки просто подряд. */
   .hub-grid {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     grid-auto-flow: row dense;
+    grid-auto-rows: 2px;
+    row-gap: 0;
+    column-gap: 12px;
     align-items: start;
   }
   .hub-tile {
     min-height: 0;
-  }
-  .hub-tile.today {
-    grid-row: span 3;
   }
   .hub-phone {
     display: none;
@@ -4518,6 +4447,34 @@ a.hub-tile:hover {
   color: var(--warm);
   font-weight: 600;
   text-decoration: none;
+}
+.guide-head {
+  margin-bottom: 0;
+}
+.lists-phone-head {
+  display: none;
+}
+@media (max-width: 860px) {
+  .lists-phone-head {
+    display: flex;
+  }
+  /* На телефоне заголовок — в цветной шапке, повтор в колонке не нужен. */
+  .lists-aside-head {
+    display: none !important;
+  }
+}
+.vac-year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vac-year .card-title {
+  margin: 0;
+}
+.vac-year-nav {
+  display: flex;
+  gap: 4px;
 }
 .vac-stats {
   display: flex;
@@ -5176,6 +5133,35 @@ a.hub-tile:hover {
 :root[data-section='money'] { --sec: var(--sec-money); }
 :root[data-section='kitchen'] { --sec: var(--sec-kitchen); }
 :root[data-section='gym'] { --sec: var(--sec-gym); }
+:root[data-section='lists'] { --sec: var(--sec-lists); }
+:root[data-section='notes'] { --sec: var(--sec-notes); }
+:root[data-section='vacations'] { --sec: var(--sec-vacations); }
+:root[data-section='more'] { --sec: var(--sec-more); }
+:root[data-section='week'] { --sec: var(--sec-tasks); }
+
+/* Цветовая гамма (Настройки → Оформление): те же разделы, другой характер. */
+:root[data-palette='soft'] {
+  --sec-home: #3d7f7b;
+  --sec-tasks: #4f6fae;
+  --sec-money: #3d7f7b;
+  --sec-kitchen: #a5623a;
+  --sec-gym: #72649f;
+  --sec-lists: #4f7d55;
+  --sec-notes: #86683a;
+  --sec-vacations: #a8566f;
+  --sec-more: #59626e;
+}
+:root[data-palette='grey'] {
+  --sec-home: #4a4f57;
+  --sec-tasks: #44516a;
+  --sec-money: #3f5a57;
+  --sec-kitchen: #5f4c40;
+  --sec-gym: #514a66;
+  --sec-lists: #475a4b;
+  --sec-notes: #5a5446;
+  --sec-vacations: #5e4952;
+  --sec-more: #4a4f57;
+}
 .card { border-radius: 22px; }
 .h1, .display, h1, h2 { letter-spacing: -0.01em; }
 .mono { font-family: var(--font-mono), ui-monospace, monospace; }
@@ -5347,7 +5333,7 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
   font-weight: 800;
   cursor: pointer;
 }
-.next-done { flex: 1; border: 0; background: #fff; color: #1f4fa8; }
+.next-done { flex: 1; border: 0; background: #fff; color: color-mix(in srgb, var(--sec-tasks) 80%, #000); }
 .next-later { padding: 0 18px; border: 2px solid rgb(255 255 255 / 0.6); background: transparent; color: #fff; }
 .tasks-clock { display: none; }
 @media (max-width: 860px) {

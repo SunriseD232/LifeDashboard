@@ -33,6 +33,12 @@ describe('vacations', () => {
     expect(yearCount(list, 2026, '2026-11-03', null).left).toBeNull();
   });
 
+  it('next-year vacation planned in December counts in its own year', () => {
+    const list = [v('a', '2026-10-01', '2026-10-05'), v('b', '2027-01-10', '2027-01-20')];
+    expect(yearCount(list, 2026, '2026-12-16', 28)).toEqual({ taken: 5, planned: 0, left: 23 });
+    expect(yearCount(list, 2027, '2026-12-16', 28)).toEqual({ taken: 0, planned: 11, left: 17 });
+  });
+
   it('detects overlaps, except itself', () => {
     const list = [v('a', '2026-07-01', '2026-07-14')];
     expect(overlaps(list, '2026-07-14', '2026-07-20')?.id).toBe('a');

@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import AppShell from '@/components/AppShell';
-import { ACCENT_COOKIE, ACCENTS, BG_COOKIE, BGS, SIZE_COOKIE, SIZES, THEME_COOKIE, THEMES } from '@/lib/theme';
+import { BG_COOKIE, BGS, PALETTE_COOKIE, PALETTES, SIZE_COOKIE, SIZES, THEME_COOKIE, THEMES } from '@/lib/theme';
 // Шрифты — те же, что на макете в Claude Design, из пакетов @fontsource:
 // файлы лежат в сборке и отдаются с нашего сервера, без внешних запросов.
 // Каждый пакет подключает и латиницу, и кириллицу (unicode-range — браузер
@@ -40,7 +40,7 @@ export const viewport: Viewport = {
   // после поворота зум на iPhone лечат text-size-adjust и overflow-x: clip.
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#eef3f2' },
+    { media: '(prefers-color-scheme: light)', color: '#eceef2' },
     { media: '(prefers-color-scheme: dark)', color: '#0e1615' },
   ],
 };
@@ -54,7 +54,8 @@ export const viewport: Viewport = {
  */
 const ATTRS: [string, string, readonly string[], string][] = [
   ['theme', THEME_COOKIE, THEMES, ''],
-  ['accent', ACCENT_COOKIE, ACCENTS.map((a) => a.id), 'teal'],
+  // Старая кука ld_accent больше не читается: цвет теперь у каждого раздела свой.
+  ['palette', PALETTE_COOKIE, PALETTES.map((p) => p.id), 'bright'],
   ['size', SIZE_COOKIE, SIZES.map((x) => x.id), 'md'],
   ['bg', BG_COOKIE, BGS.map((b) => b.id), 'cool'],
 ];

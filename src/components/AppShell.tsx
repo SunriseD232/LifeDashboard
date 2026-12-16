@@ -30,6 +30,7 @@ import PhoneBar from './PhoneBar';
 import Composer, { type ComposerStart } from './Composer';
 import SkipLink from './SkipLink';
 import { useKeyboardOffset } from '@/lib/keyboard';
+import { sectionOf, syncThemeColor } from '@/lib/theme';
 
 export interface AppData {
   checklists: Checklist[];
@@ -158,14 +159,7 @@ function shortDay(d: Date): string {
  * (src/components/money/MoneyShell.tsx): каркас LifeDashboard и его данные им
  * не нужны.
  */
-/** Раздел по адресу — его цвет у шапки и «+» на телефоне (globals.css, data-section). */
-export function sectionOf(path: string): string | null {
-  if (path === '/tasks' || path.startsWith('/tasks/')) return 'tasks';
-  if (path === '/money' || path.startsWith('/money/')) return 'money';
-  if (path === '/kitchen' || path.startsWith('/kitchen/')) return 'kitchen';
-  if (path === '/workouts' || path.startsWith('/workouts/')) return 'gym';
-  return null;
-}
+export { sectionOf };
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -173,7 +167,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     const sec = sectionOf(pathname);
     if (sec) document.documentElement.dataset.section = sec;
     else delete document.documentElement.dataset.section;
+    syncThemeColor();
   }, [pathname]);
+  // Поворот телефона, смена темы в системе — полоса статуса следом.
+  useEffect(() => {
+    const qs = [window.matchMedia('(max-width: 860px)'), window.matchMedia('(prefers-color-scheme: dark)')];
+    qs.forEach((q) => q.addEventListener('change', syncThemeColor));
+    return () => qs.forEach((q) => q.removeEventListener('change', syncThemeColor));
+  }, []);
   if (pathname === '/money' || pathname.startsWith('/money/')) return <>{children}</>;
   return <LdShell>{children}</LdShell>;
 }

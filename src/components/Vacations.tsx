@@ -39,14 +39,23 @@ export default function Vacations() {
   const { data, now, reload, toast } = useApp();
   const phone = useIsPhone();
   const today = localDay(now);
-  const year = Number(today.slice(0, 4));
+  const thisYear = Number(today.slice(0, 4));
   const { list, allowance } = data.vacations;
+  // Счёт — за выбранный год: отпуск на следующий год (в декабре планируют
+  // январь) считается в своём году, а не пропадает из счётчика.
+  const lastYear = Math.max(thisYear, ...list.map((v) => Number(v.end.slice(0, 4))));
+  const firstYear = Math.min(thisYear, ...list.map((v) => Number(v.start.slice(0, 4))));
+  // В этом году впереди отпусков нет, а в следующем есть — сразу его счёт.
+  const [year, setYear] = useState(() => {
+    const next = list.find((v) => v.end >= today);
+    return next ? Math.max(thisYear, Number(next.start.slice(0, 4))) : thisYear;
+  });
   const [sel, setSel] = useState(today);
   const [edit, setEdit] = useState<Edit | null>(null);
   const count = yearCount(list, year, today, allowance);
   const current = vacationOn(list, today);
   const ahead = list.filter((v) => v.end >= today);
-  const past = list.filter((v) => v.end < today && v.end.slice(0, 4) === String(year)).reverse();
+  const past = list.filter((v) => v.end < today && v.end.slice(0, 4) === String(thisYear)).reverse();
   // Семья: кто когда в отпуске (только показанные семье и ещё не прошедшие).
   const family = (data.vacations.family ?? []).filter((v) => v.end >= today);
 
@@ -122,10 +131,22 @@ export default function Vacations() {
       <div className="tasks-layout vac-layout">
         <div className="tasks-main" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <section className="card" aria-labelledby="vac-count">
-            <h2 className="card-title display" id="vac-count">
-              <Icon name="calendar" />
-              {year} год
-            </h2>
+            <div className="vac-year">
+              <h2 className="card-title display" id="vac-count">
+                <Icon name="calendar" />
+                {year} год
+              </h2>
+              {lastYear > firstYear && (
+                <div className="vac-year-nav">
+                  <button type="button" className="icon-btn" aria-label="Предыдущий год" disabled={year <= firstYear} onClick={() => setYear(year - 1)}>
+                    <Icon name="back" size={18} />
+                  </button>
+                  <button type="button" className="icon-btn" aria-label="Следующий год" disabled={year >= lastYear} onClick={() => setYear(year + 1)} style={{ transform: 'scaleX(-1)' }}>
+                    <Icon name="back" size={18} />
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="vac-stats">
               <div>
                 <b className="mono">{count.taken}</b>
@@ -232,12 +253,20 @@ export default function Vacations() {
       </div>
 
       {phone && <Fab label="Добавить отпуск" onClick={() => setEdit({})} />}
-      {edit && <VacationSheet key={edit.vacation?.id ?? edit.start ?? 'new'} edit={edit} today={today} onClose={() => setEdit(null)} />}
+      {edit && (
+        <VacationSheet
+          key={edit.vacation?.id ?? edit.start ?? 'new'}
+          edit={edit}
+          today={today}
+          onClose={() => setEdit(null)}
+          onSaved={(start) => setYear(Number(start.slice(0, 4)))}
+        />
+      )}
     </>
   );
 }
 
-function VacationSheet({ edit, today, onClose }: { edit: Edit; today: string; onClose: () => void }) {
+function VacationSheet({ edit, today, onClose, onSaved }: { edit: Edit; today: string; onClose: () => void; onSaved: (start: string) => void }) {
   const { data, reload, toast } = useApp();
   const v = edit.vacation;
   const [title, setTitle] = useState(v?.title ?? '');
@@ -252,11 +281,13 @@ function VacationSheet({ edit, today, onClose }: { edit: Edit; today: string; on
   const [removing, setRemoving] = useState(false);
   const n = start && end ? spanDays(start, end) : 0;
 
-  const run = async (fn: () => Promise<unknown>, ok: string) => {
+  const run = async (fn: () => Promise<unknown>, ok: string, savedStart?: string) => {
     setBusy(true);
     try {
       await fn();
       await reload();
+      // Счётчик — на год этого отпуска: видно, что дни вычлись.
+      if (savedStart) onSaved(savedStart);
       toast(ok);
       onClose();
     } catch (e) {
@@ -269,7 +300,7 @@ function VacationSheet({ edit, today, onClose }: { edit: Edit; today: string; on
     e.preventDefault();
     if (!start || !end) return setPicking(start ? 'end' : 'start');
     const body: Partial<VacationData['list'][number]> = { title: title.trim() || 'Отпуск', start, end, pause, shared: !!data.household && shared };
-    run(() => (v ? api(`vacations/${v.id}`, 'PATCH', body) : api('vacations', 'POST', body)), v ? 'Отпуск изменён' : `Отпуск добавлен: ${days(n)}`);
+    run(() => (v ? api(`vacations/${v.id}`, 'PATCH', body) : api('vacations', 'POST', body)), v ? 'Отпуск изменён' : `Отпуск добавлен: ${days(n)}`, start);
   };
 
   return (

@@ -305,7 +305,7 @@ export default function Guide() {
   };
   return (
     <div className="guide">
-      <div className="page-head" style={{ marginBottom: 0 }}>
+      <div className="page-head guide-head">
         <h1 className="h1 display" style={{ flex: 1 }}>
           Как пользоваться
         </h1>
