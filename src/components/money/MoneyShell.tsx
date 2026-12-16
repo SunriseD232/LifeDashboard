@@ -302,7 +302,7 @@ export default function MoneyShell({ children }: { children: React.ReactNode }) 
           {children}
         </div>
         <Suspense fallback={null}>
-          <PhoneBar ctx="money" items={MONEY_BAR} />
+          <PhoneBar ctx="money" items={MONEY_BAR} onPlus={() => setSheet({ type: 'op', op: null })} />
         </Suspense>
       </div>
       </div>

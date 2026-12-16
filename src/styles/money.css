@@ -1,1 +1,282 @@
-/* Макет «Итог · Б»: money (только телефон, ≤860px). */
+/* Макет «Итог · Б»: money (только телефон, ≤860px).
+   Подключён после app/money/money.css — правила здесь перекрывают его. */
+
+/* Цвета категорий: приложение своих не хранит, берём по имени (см. catColor). */
+:root {
+  --mc-0: var(--sec-money, #0e7c7b);
+  --mc-1: #b4530a;
+  --mc-2: #2f6bd8;
+  --mc-3: #6d4ad8;
+  --mc-4: #b0345a;
+  --mc-5: #3d7a2a;
+}
+
+/* Верхняя строка шапки: на компьютере — как раньше (заголовок и кнопки в ряд). */
+.m-head-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+/* Значок операции: на компьютере — иконка вида, на телефоне — буква на цвете категории. */
+.m-ic-i { display: contents; }
+.m-ic-l { display: none; }
+/* Блоки только для телефона. */
+@media (min-width: 861px) {
+  .m-ph { display: none !important; }
+}
+
+@media (max-width: 860px) {
+  /* Блоки только для компьютера. */
+  .m-dt, .m-dt-card { display: none !important; }
+
+  .m-app { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  .m-main { padding: 14px 16px 24px; }
+  .m-main-q { padding-bottom: 24px; }
+
+  /* Шапка — цветная полоса раздела. */
+  .m-head {
+    flex-wrap: wrap;
+    row-gap: 10px;
+    margin-bottom: 0;
+    padding: max(16px, env(safe-area-inset-top)) 20px 20px;
+    border-radius: 0 0 30px 30px;
+    background: var(--sec, var(--sec-money));
+    color: #fff;
+  }
+  .m-head .m-h1 { font-size: calc(28px * var(--fs)); font-weight: 800; color: #fff; }
+  .m-head-top, .m-hero, .m-hsearch, .m-hchips, .m-hseg { flex: 1 1 100%; min-width: 0; }
+  .m-head .btn-primary { color: var(--sec, var(--sec-money)); }
+
+  /* Круглая «⋯» и плашка справа в шапке. */
+  .m-round {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+    font-size: 20px;
+    text-decoration: none;
+  }
+  .m-pill,
+  .m-head .m-pick-btn {
+    flex: none;
+    min-height: 0;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+    font-size: calc(14px * var(--fs));
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .m-head .m-pick-btn[aria-pressed='true'] { background: #fff; color: var(--sec, var(--sec-money)); }
+
+  /* Герой шапки: подпись, крупная сумма, полоска бюджета. */
+  .m-hero { display: flex; flex-direction: column; gap: 10px; }
+  .m-hero-cap { font-size: calc(14px * var(--fs)); font-weight: 600; opacity: 0.9; }
+  .m-hero-sum { font-size: calc(42px * var(--fs)); font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  .m-hero-sum.m-hero-sum-s { font-size: calc(36px * var(--fs)); }
+  .m-hero-bud { display: flex; align-items: center; gap: 10px; }
+  .m-hero-bud span { font-size: calc(13px * var(--fs)); font-weight: 700; white-space: nowrap; }
+  .m-hero-track { flex: 1; height: 10px; border-radius: 5px; background: rgb(255 255 255 / 0.25); overflow: hidden; }
+  .m-hero-track i { display: block; height: 10px; background: #fff; }
+  .m-hero-row { display: flex; align-items: baseline; gap: 10px; }
+  .m-hero-chip {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--sec, var(--sec-money));
+    font-size: calc(14px * var(--fs));
+    font-weight: 800;
+  }
+  .m-hero-chip.up { color: var(--danger); }
+  .m-hero-note { font-size: calc(14px * var(--fs)); font-weight: 600; }
+
+  /* Обзор: строка ввода в ленте — белая, «+» и камера цвета раздела. */
+  .m-qbar.m-qin {
+    position: static;
+    transform: none;
+    width: auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    height: auto;
+    min-height: 50px;
+    padding: 0 12px 0 16px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: none;
+  }
+  .m-qin .field { flex: 1; min-width: 0; order: 1; padding-left: 0; font-weight: 600; }
+  .m-qin .m-qbar-go { order: 0; width: auto; min-width: 0; min-height: 0; padding: 0; background: transparent; border: 0; color: var(--sec, var(--sec-money)); }
+  .m-qin .m-qbar-go:hover:not(:disabled) { background: transparent; color: var(--sec, var(--sec-money)); }
+  .m-qin .icon-btn.bare { order: 2; color: var(--sec, var(--sec-money)); }
+  .m-qin .m-qchips { position: static; order: 3; flex: 1 1 100%; padding: 0 0 8px; }
+  .m-qin .m-qchips .chip { box-shadow: none; }
+
+  /* Две карточки: «Сегодня» и «На счетах». */
+  .m-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .m-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 14px;
+    border-radius: 22px;
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .m-tile-cap { font-size: calc(13px * var(--fs)); font-weight: 700; color: var(--muted); }
+  .m-tile-sum { font-size: calc(20px * var(--fs)); font-weight: 700; white-space: nowrap; }
+  .m-tile-sub { font-size: calc(12px * var(--fs)); color: var(--muted); }
+
+  /* Порядок ленты Обзора: ввод, карточки, списания, последние, остальное. */
+  .m-soon { order: 2; }
+  .m-recent { order: 3; }
+  .m-late { order: 5; }
+
+  /* Карточки — белые, радиус 22, без рамки. */
+  .m-card { border: 0; border-radius: var(--radius-card, 22px); padding: 14px 16px; }
+  .m-card-title { font-size: calc(15px * var(--fs)); font-weight: 800; }
+  .m-card-link { color: var(--sec, var(--accent-ink)); }
+
+  /* Строки операций: квадратная буква на цвете категории, сумма моно. */
+  .m-op-ic {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--ic, var(--sec));
+    color: #fff;
+    font-weight: 800;
+    font-size: calc(14px * var(--fs));
+  }
+  .m-ic-i { display: none; }
+  .m-ic-l { display: block; }
+  .m-op-on .m-op-ic .m-ic-i { display: contents; }
+  .m-op-on .m-op-ic .m-ic-l { display: none; }
+  .m-op { min-height: 56px; padding: 10px 0; }
+  .m-op-t b { font-size: calc(15px * var(--fs)); }
+  .m-op-t small { font-size: calc(12px * var(--fs)); }
+  .m-op-r .mono { font-size: calc(15px * var(--fs)); font-weight: 700; }
+
+  /* Скоро списания: строка «название — сумма». */
+  .m-soon .m-kv { font-size: calc(15px * var(--fs)); min-height: 34px; border: 0; }
+  .m-soon .m-kv .mono { font-weight: 700; }
+
+  /* Операции: поиск и чипы внутри полосы, дни — заголовок и белая карточка. */
+  .m-hsearch {
+    display: flex;
+    align-items: center;
+    height: 46px;
+    padding: 0 14px;
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .m-hsearch input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-weight: 600;
+    font-size: max(16px, calc(15px * var(--fs)));
+    outline: none;
+  }
+  .m-hchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .m-hchips::-webkit-scrollbar { display: none; }
+  .m-head .m-hchips .chip {
+    flex: none;
+    min-height: 34px;
+    padding: 6px 12px;
+    border: 0;
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+    font-size: calc(13px * var(--fs));
+    font-weight: 700;
+  }
+  .m-head .m-hchips .chip[aria-pressed='true'] { background: #fff; color: var(--sec, var(--sec-money)); font-weight: 800; }
+  .m-day-head { padding: 0 6px; font-size: calc(13px * var(--fs)); font-weight: 800; color: var(--muted); text-transform: none; letter-spacing: 0; }
+  .m-day-sum { font-size: calc(13px * var(--fs)); }
+  .m-card.m-oplist { padding: 4px 14px !important; }
+  .m-oplist .m-op { border-top: 0; border-bottom: 1px solid var(--line); }
+  .m-oplist .m-op:last-child { border-bottom: 0; }
+
+  /* Отчёты: «‹ Декабрь ›» справа в шапке, сегмент периода на полупрозрачной подложке. */
+  .m-hnav { flex: none; justify-content: flex-end; gap: 0; font-size: calc(14px * var(--fs)); font-weight: 700; color: #fff; }
+  .m-hnav .icon-btn { min-width: 32px; min-height: 36px; }
+  .m-hnav .m-month-pick { min-height: 36px; padding: 0 2px; }
+  .m-hnav .m-month-pick svg { display: none; }
+  .m-hnav .m-month-pick:hover, .m-hnav .m-month-pick:focus-within { background: transparent; }
+  .m-head .m-hseg {
+    padding: 3px;
+    gap: 0;
+    border: 0;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.16);
+  }
+  .m-head .m-hseg button {
+    min-height: 0;
+    padding: 7px 0;
+    border-radius: 11px;
+    color: #fff;
+    font-size: calc(14px * var(--fs));
+    font-weight: 700;
+  }
+  .m-head .m-hseg button[aria-pressed='true'] { background: #fff; color: var(--sec, var(--sec-money)); box-shadow: none; }
+  /* Куда ушли / Где сэкономить — белая подложка, тёмный активный. */
+  .seg.m-tabs { padding: 4px; gap: 0; border: 0; border-radius: 16px; background: var(--surface); }
+  .seg.m-tabs button { min-height: 40px; border-radius: 13px; color: var(--muted); font-size: calc(14px * var(--fs)); font-weight: 700; }
+  .seg.m-tabs button[aria-pressed='true'] { background: var(--capsule); color: #fff; box-shadow: none; font-weight: 800; }
+  /* Календарь-тепловая карта: цвет раздела, ячейки без рамок. */
+  .m-cal { --m-heat: var(--sec, var(--accent)); gap: 4px; }
+  .m-cal-d { min-height: 36px; aspect-ratio: auto; height: 36px; border: 0; border-radius: 10px; background: var(--soft); font-family: var(--font-mono), monospace; font-size: calc(12px * var(--fs)); font-weight: 700; }
+  .m-cal-d.on { outline-color: var(--warm); }
+  .m-cal-wd { font-size: calc(11px * var(--fs)); font-weight: 700; }
+  /* Категории: буква на цвете, полоска того же цвета. */
+  .m-catbar-btn { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 12px; row-gap: 5px; align-items: center; }
+  .m-catbar-btn .m-cdot { grid-row: 1 / 3; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--ic); color: #fff; font-weight: 800; font-size: calc(13px * var(--fs)); }
+  .m-catbar-btn .m-row-between { font-size: calc(15px * var(--fs)); font-weight: 700; }
+  .m-catbar-btn .bar { grid-column: 2; height: 6px; border-radius: 3px; background: var(--track); }
+  .m-catbar-btn .bar > i { background: var(--ic, var(--accent)); border-radius: 3px; }
+
+  /* Счета: плитки по два в ряд. */
+  .m-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .m-acct {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 112px;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 14px;
+    border: 0;
+    border-radius: 22px;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .m-acct b { font-size: calc(16px * var(--fs)); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-acct-kind { font-size: calc(13px * var(--fs)); font-weight: 700; opacity: 0.85; }
+  .m-acct-sum { margin-top: auto; font-size: calc(19px * var(--fs)); font-weight: 700; white-space: nowrap; }
+  .m-acct-dark { background: var(--capsule); color: #fff; }
+  .m-acct-sec { background: var(--sec, var(--sec-money)); color: #fff; }
+  .m-acct-blue { background: var(--blue); color: #fff; }
+  .m-acct-light { background: var(--surface); color: var(--ink); }
+  .m-acct-add { align-items: center; justify-content: center; background: transparent; color: var(--muted); border: 2px dashed var(--line); }
+  .m-plans .bar { height: 8px; }
+  .m-plans .bar > i { background: var(--ic, var(--accent)); }
+  .m-debtrow { flex-direction: row; align-items: center; justify-content: space-between; color: var(--ink); text-decoration: none; }
+  .m-debtrow > span:first-child { display: flex; flex-direction: column; gap: 2px; }
+  .m-debtrow b { font-size: calc(15px * var(--fs)); }
+  .m-debtrow small { font-size: calc(13px * var(--fs)); color: var(--muted); }
+}

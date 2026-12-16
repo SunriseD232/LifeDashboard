@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { api } from '@/lib/api';
 import { formatMinor, money, parseAmount } from '@/lib/currencies';
 import { localDay, plural } from '@/lib/dates';
 import { periodRange, type Period, type PriceStat } from '@/lib/moneyReport';
 import { Icon } from '../icons';
 import { useMoney } from './MoneyShell';
-import { ScopeSwitch, type Scope } from './MoneyParts';
+import { catColor, catLetter, ScopeSwitch, type Scope } from './MoneyParts';
 
 interface Report {
   title: string;
@@ -114,24 +114,70 @@ export default function MoneyReport() {
   const maxBar = rep ? Math.max(1, ...rep.bars.map((b) => b.spend)) : 1;
   const maxCat = rep?.categories[0]?.spend || 1;
 
+  // Период и месяц: на телефоне — в цветной шапке, на компьютере — в ленте (две копии, одно состояние).
+  const periodSeg = (cls: string) => (
+    <div className={`seg ${cls}`} role="group" aria-label="Период" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+      {(['day', 'week', 'month', 'year'] as Period[]).map((p) => (
+        <button key={p} type="button" aria-pressed={period === p} onClick={() => (setPeriod(p), setDay(today))}>
+          {p === 'day' ? 'Дни' : PERIOD_LABEL[p]}
+        </button>
+      ))}
+    </div>
+  );
+  const monthNav = (cls: string) => (
+    <div className={`m-month ${cls}`}>
+      <button className="icon-btn bare" type="button" aria-label="Раньше" onClick={() => shift(-1)}>
+        <Icon name="back" />
+      </button>
+      {/* Нажать на название — календарь: любой день, неделя или месяц, в который он попадает. */}
+      <label className="m-month-pick">
+        <b>{rep?.title ?? periodRange(period, day).title}</b>
+        <Icon name="calendar" size={16} />
+        <input type="date" aria-label="Выбрать дату" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value > today ? today : e.target.value)} />
+      </label>
+      <button className="icon-btn bare m-flip" type="button" aria-label="Позже" disabled={isNow} onClick={() => shift(1)}>
+        <Icon name="back" />
+      </button>
+    </div>
+  );
+  const reason = ins?.reason && ins.change !== null && ins.change > 0 ? ins.reason : null;
+  const budgetPct = ins?.budget && ins.budget.limit > 0 ? Math.round((ins.budget.spent / ins.budget.limit) * 100) : null;
+
   return (
     <>
       <header className="m-head">
-        <h1 className="display m-h1" style={{ flex: 1 }}>
-          Отчёты
-        </h1>
+        <div className="m-head-top">
+          <h1 className="display m-h1" style={{ flex: 1 }}>
+            Отчёты
+          </h1>
+          {monthNav('m-hnav m-ph')}
+        </div>
+        {periodSeg('m-hseg m-ph')}
+        {rep && (
+          <div className="m-hero m-ph">
+            <div className="m-hero-row">
+              <span className="m-hero-sum m-hero-sum-s mono">{money(rep.spend, base, { whole: true })}</span>
+              {change !== null && change !== 0 && <span className={`m-hero-chip${change > 0 ? ' up' : ''}`}>{signed(change)}</span>}
+            </div>
+            {(reason || budgetPct !== null) && (
+              <div className="m-hero-note">
+                {reason && (
+                  <>
+                    Главная причина — {reason.name}: +{money(reason.delta_minor, base, { whole: true })}
+                  </>
+                )}
+                {reason && budgetPct !== null && ' · '}
+                {budgetPct !== null && `бюджет ${budgetPct}%`}
+              </div>
+            )}
+          </div>
+        )}
       </header>
       <main className="m-main">
-        <div className="seg" role="group" aria-label="Период" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-          {(['day', 'week', 'month', 'year'] as Period[]).map((p) => (
-            <button key={p} type="button" aria-pressed={period === p} onClick={() => (setPeriod(p), setDay(today))}>
-              {p === 'day' ? 'Дни' : PERIOD_LABEL[p]}
-            </button>
-          ))}
-        </div>
+        {periodSeg('m-dt')}
         <ScopeSwitch scope={scope} onChange={setScope} />
         {period !== 'day' && (
-          <div className="seg" role="group" aria-label="Что смотреть" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="seg m-tabs" role="group" aria-label="Что смотреть" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <button type="button" aria-pressed={tab === 'where'} onClick={() => setTab('where')}>
               Куда ушли
             </button>
@@ -140,26 +186,7 @@ export default function MoneyReport() {
             </button>
           </div>
         )}
-        <div className="m-month">
-          <button className="icon-btn bare" type="button" aria-label="Раньше" onClick={() => shift(-1)}>
-            <Icon name="back" />
-          </button>
-          {/* Нажать на название — календарь: любой день, неделя или месяц, в который он попадает. */}
-          <label className="m-month-pick">
-            <b>{rep?.title ?? periodRange(period, day).title}</b>
-            <Icon name="calendar" size={16} />
-            <input
-              type="date"
-              aria-label="Выбрать дату"
-              value={day}
-              max={today}
-              onChange={(e) => e.target.value && setDay(e.target.value > today ? today : e.target.value)}
-            />
-          </label>
-          <button className="icon-btn bare m-flip" type="button" aria-label="Позже" disabled={isNow} onClick={() => shift(1)}>
-            <Icon name="back" />
-          </button>
-        </div>
+        {monthNav('m-dt')}
         {error && (
           <p className="m-error" role="alert">
             {error}
@@ -176,8 +203,8 @@ export default function MoneyReport() {
         {rep && (
           <>
             <section className="m-card" style={{ gap: 4 }}>
-              <div className="muted m-small">Потрачено</div>
-              <div className="display m-total">{money(rep.spend, base, { whole: true })}</div>
+              <div className="muted m-small m-dt">Потрачено</div>
+              <div className="display m-total m-dt">{money(rep.spend, base, { whole: true })}</div>
               <div className="muted m-small">
                 {change !== null && change !== 0 && (
                   <>
@@ -193,7 +220,7 @@ export default function MoneyReport() {
                 )}
               </div>
               {ins?.reason && ins.change !== null && ins.change > 0 && (
-                <p style={{ margin: '4px 0 0' }}>
+                <p className="m-dt" style={{ margin: '4px 0 0' }}>
                   Главная причина — {ins.reason.name}: <span className="mono m-up">+{money(ins.reason.delta_minor, base, { whole: true })}</span>.
                 </p>
               )}
@@ -315,7 +342,10 @@ export default function MoneyReport() {
                   const isOpen = openCat === key;
                   return (
                     <div key={key} className="m-catbar">
-                      <button type="button" className="m-catbar-btn" aria-expanded={isOpen} onClick={() => setOpenCat(isOpen ? null : key)}>
+                      <button type="button" className="m-catbar-btn" aria-expanded={isOpen} onClick={() => setOpenCat(isOpen ? null : key)} style={{ '--ic': catColor(c.id ?? c.name) } as CSSProperties}>
+                        <span className="m-cdot m-ph" aria-hidden="true">
+                          {catLetter(c.name)}
+                        </span>
                         <span className="m-row-between">
                           <span>
                             {c.name}
@@ -394,7 +424,7 @@ function MonthCalendar({ cal, sel, today, base, onPick }: { cal: Calendar; sel: 
               disabled={future}
               aria-pressed={day === sel}
               aria-label={`${i + 1}: ${v ? money(v, base, { trim: true }) : 'трат нет'}`}
-              style={v ? { background: `color-mix(in srgb, var(--accent) ${Math.round(k * 100)}%, transparent)`, color: k > 0.55 ? '#fff' : undefined } : undefined}
+              style={v ? { background: `color-mix(in srgb, var(--m-heat, var(--accent)) ${Math.round(k * 100)}%, transparent)`, color: k > 0.55 ? '#fff' : undefined } : undefined}
               onClick={() => onPick(day)}
             >
               {i + 1}

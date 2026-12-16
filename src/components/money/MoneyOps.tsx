@@ -8,9 +8,9 @@ import { useMoney } from './MoneyShell';
 import { Fixed, inScope, monthTitle, OpRow, QuickBar, ScopeSwitch, shiftMonth, type Scope } from './MoneyParts';
 import MergeSheet, { mergeBlock } from './MergeSheet';
 
-const FILTERS: { id: 'all' | OpKind; label: string }[] = [
+const FILTERS: { id: 'all' | OpKind; label: string; short?: string }[] = [
   { id: 'all', label: 'Все' },
-  { id: 'expense', label: 'Расходы' },
+  { id: 'expense', label: 'Расходы', short: 'Траты' },
   { id: 'income', label: 'Доходы' },
   { id: 'transfer', label: 'Переводы' },
   { id: 'exchange', label: 'Обмены' },
@@ -110,18 +110,40 @@ export default function MoneyOps() {
   const chosen = picked ? data.ops.filter((o) => picked.includes(o.id)) : [];
   const filters = FILTERS.filter((f) => (f.id === 'transfer' ? shown('accounts') : f.id === 'exchange' ? shown('currencies') : true));
 
+  // «Моё / Семья» на телефоне — чипы в шапке (на компьютере — переключатель в ленте).
+  const famOn = !!data.family && shown('family') && data.accounts.some((a) => a.shared);
+  const scopeChip = (s: 'mine' | 'family', label: string) => (
+    <button key={s} type="button" className="chip" aria-pressed={scope === s} onClick={() => setScope(scope === s ? 'all' : s)}>
+      {label}
+    </button>
+  );
+
   return (
     <>
       <header className="m-head">
-        <h1 className="display m-h1" style={{ flex: 1 }}>
-          Операции
-        </h1>
-        <button className="btn btn-ghost m-pick-btn" type="button" aria-pressed={!!picked} onClick={() => setPicked(picked ? null : [])}>
-          {picked ? 'Готово' : 'Выбрать'}
-        </button>
-        <button className="icon-btn bare m-search" type="button" onClick={openSearch} aria-label="Поиск">
-          <Icon name="search" />
-        </button>
+        <div className="m-head-top">
+          <h1 className="display m-h1" style={{ flex: 1 }}>
+            Операции
+          </h1>
+          <button className="btn btn-ghost m-pick-btn" type="button" aria-pressed={!!picked} onClick={() => setPicked(picked ? null : [])}>
+            {picked ? 'Готово' : 'Выбрать'}
+          </button>
+          <button className="icon-btn bare m-search m-dt" type="button" onClick={openSearch} aria-label="Поиск">
+            <Icon name="search" />
+          </button>
+        </div>
+        <label className="m-hsearch m-ph">
+          <input type="search" aria-label="Поиск по операциям" placeholder="Место, категория или товар из чека" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <div className="m-hchips m-ph" role="group" aria-label="Что показывать">
+          {filters.map((f) => (
+            <button key={f.id} type="button" className="chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+              {f.short ?? f.label}
+            </button>
+          ))}
+          {famOn && scopeChip('mine', 'Моё')}
+          {famOn && scopeChip('family', 'Семья')}
+        </div>
       </header>
       <main className="m-main m-main-q">
         <div className="m-month">
@@ -133,9 +155,9 @@ export default function MoneyOps() {
             <Icon name="back" />
           </button>
         </div>
-        <ScopeSwitch scope={scope} onChange={setScope} />
-        <input className="field" type="search" aria-label="Поиск по операциям" placeholder="Магазин, товар из чека, категория" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="m-chips m-scroll">
+        <ScopeSwitch scope={scope} onChange={setScope} className="m-dt" />
+        <input className="field m-dt" type="search" aria-label="Поиск по операциям" placeholder="Магазин, товар из чека, категория" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="m-chips m-scroll m-dt">
           {filters.map((f) => (
             <button key={f.id} type="button" className="chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
               {f.label}
@@ -164,7 +186,7 @@ export default function MoneyOps() {
               <span>{dayLabel(g.day)}</span>
               <DayTotal list={g.list} />
             </h2>
-            <div className="m-card" style={{ gap: 0, padding: '2px 14px' }}>
+            <div className="m-card m-oplist" style={{ gap: 0, padding: '2px 14px' }}>
               {g.list.map((o) => (
                 <OpRow
                   key={o.id}

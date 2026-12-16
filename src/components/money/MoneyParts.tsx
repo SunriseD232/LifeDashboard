@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '@/lib/api';
 import { money } from '@/lib/currencies';
@@ -39,12 +39,37 @@ export function Layer({ children }: { children: React.ReactNode }) {
   return typeof document === 'undefined' ? null : createPortal(children, document.body);
 }
 
-export function QuickBar() {
+
+/** Телефон ли (≤860px): на нём строка ввода живёт в ленте Обзора, а не внизу окна. */
+export function usePhone(): boolean {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width: 860px)');
+    const on = () => setPhone(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return phone;
+}
+
+/** Цвет категории (--mc-0…5 из styles/money.css): у приложения своих цветов нет, берём по имени. */
+export function catColor(key: string | null | undefined): string {
+  let h = 0;
+  for (const ch of key ?? '') h = (h * 31 + ch.charCodeAt(0)) % 6;
+  return `var(--mc-${h})`;
+}
+export const catLetter = (name: string | null | undefined) => (name ?? '').trim().charAt(0).toUpperCase() || '•';
+
+export function QuickBar({ inline }: { inline?: boolean } = {}) {
   const { data, openOp, open, aiOn, toast, reload } = useMoney();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
   const photo = useRef<HTMLInputElement>(null);
+  const phone = usePhone();
+  // На телефоне строка живёт в ленте Обзора (inline); на других экранах её нет — «+» в меню.
+  const inl = phone && !!inline;
 
   function local(t: string) {
     const p = quickParse(t, data.settings!.base_currency);
@@ -137,9 +162,8 @@ export function QuickBar() {
 
   const typed = !!text.trim();
   const frequent = (data.frequent ?? []).filter((f) => data.accounts.some((a) => a.id === f.account_id && !a.archived));
-  return (
-    <Fixed>
-    <form className="m-qbar" onSubmit={submit} aria-label="Быстрый ввод" aria-busy={busy} onFocus={() => setFocused(true)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFocused(false)}>
+  const form = (
+    <form className={`m-qbar${inl ? ' m-qin' : ''}`} onSubmit={submit} aria-label="Быстрый ввод" aria-busy={busy} onFocus={() => setFocused(true)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFocused(false)}>
       {focused && !typed && frequent.length > 0 && (
         <div className="m-qchips" role="group" aria-label="Частые траты — записать одним нажатием">
           {frequent.map((f) => (
@@ -152,7 +176,7 @@ export function QuickBar() {
       <label htmlFor="m-quick" className="sr-only">
         {aiOn() ? 'Записать трату или спросить о тратах' : 'Что потратили'}
       </label>
-      <input id="m-quick" className="field" type="text" enterKeyHint="done" autoComplete="off" placeholder={aiOn() ? 'Кофе 350 или вопрос о тратах' : 'Кофе 350, такси 12 € вчера…'} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
+      <input id="m-quick" className="field" type="text" enterKeyHint="done" autoComplete="off" placeholder={inl && aiOn('receipts') ? 'Кофе 350 · или фото чека' : aiOn() ? 'Кофе 350 или вопрос о тратах' : 'Кофе 350, такси 12 € вчера…'} value={text} disabled={busy} onChange={(e) => setText(e.target.value)} />
       {!typed && aiOn('receipts') && (
         <>
           <input
@@ -180,8 +204,10 @@ export function QuickBar() {
         {busy ? <span className="m-spinner m-spinner-light" aria-hidden="true" /> : <Icon name={typed ? 'arrow' : 'plus'} size={22} />}
       </button>
     </form>
-    </Fixed>
   );
+  // inline — строка в ленте (только телефон); иначе — закреплена внизу (только компьютер).
+  if (inline) return phone ? form : null;
+  return phone ? null : <Fixed>{form}</Fixed>;
 }
 
 const KIND_ICON: Record<MoneyOp['kind'], string> = { expense: 'cart', income: 'plus', transfer: 'arrow', exchange: 'exchange' };
@@ -205,8 +231,14 @@ export function OpRow({ op, accounts, found, pick }: { op: MoneyOp; accounts: Mo
   ].filter(Boolean);
   return (
     <button type="button" className={`m-op${pick?.on ? ' m-op-on' : ''}`} aria-pressed={pick ? pick.on : undefined} onClick={() => (pick ? pick.toggle() : openOp(op))}>
-      <span className="m-op-ic">
-        <Icon name={pick?.on ? 'check' : op.debt_id ? 'users' : op.items_count ? 'receipt' : KIND_ICON[op.kind]} />
+      <span className="m-op-ic" style={{ '--ic': catColor(op.category_id ?? op.category_name ?? op.kind) } as CSSProperties}>
+        {/* Компьютер — значок вида операции, телефон — буква на цвете категории. */}
+        <span className="m-ic-i">
+          <Icon name={pick?.on ? 'check' : op.debt_id ? 'users' : op.items_count ? 'receipt' : KIND_ICON[op.kind]} />
+        </span>
+        <span className="m-ic-l" aria-hidden="true">
+          {catLetter(title)}
+        </span>
       </span>
       <span className="m-op-t">
         <b>{title}</b>
@@ -258,11 +290,11 @@ export function inScope(a: MoneyAccount | undefined, scope: Scope): boolean {
   return scope === 'all' || (scope === 'family' ? a.shared : !a.shared);
 }
 
-export function ScopeSwitch({ scope, onChange }: { scope: Scope; onChange: (s: Scope) => void }) {
+export function ScopeSwitch({ scope, onChange, className }: { scope: Scope; onChange: (s: Scope) => void; className?: string }) {
   const { data, shown } = useMoney();
   if (!data.family || !shown('family') || !data.accounts.some((a) => a.shared)) return null;
   return (
-    <div className="seg" role="group" aria-label="Чьи деньги">
+    <div className={`seg${className ? ` ${className}` : ''}`} role="group" aria-label="Чьи деньги">
       {(
         [
           ['mine', 'Моё'],

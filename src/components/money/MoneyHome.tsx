@@ -68,20 +68,65 @@ export default function MoneyHome() {
   for (const p of data.month_parts) allSpent.set(p.category_id, (allSpent.get(p.category_id) ?? 0) + p.base_minor);
   const budgets = shown('budgets') ? data.budgets.map((b) => ({ ...b, name: catName(b.category_id), spent: allSpent.get(b.category_id) ?? 0 })).sort((a, b) => b.spent / b.limit_minor - a.spent / a.limit_minor) : [];
 
+  // Шапка телефона: доля общего бюджета (сумма лимитов по категориям), если он задан.
+  const budgetLimit = budgets.reduce((n, b) => n + b.limit_minor, 0);
+  const budgetSpent = budgets.reduce((n, b) => n + b.spent, 0);
+  const budgetPct = budgetLimit > 0 ? Math.round((budgetSpent / budgetLimit) * 100) : null;
+  const monthName = monthTitle(nowMonth).split(' ')[0];
+
   return (
     <>
       <header className="m-head">
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="muted m-small">{monthTitle(nowMonth)}</div>
-          <h1 className="display m-h1">Деньги</h1>
+        <div className="m-head-top">
+          <div className="m-dt" style={{ flex: 1, minWidth: 0 }}>
+            <div className="muted m-small">{monthTitle(nowMonth)}</div>
+            <h1 className="display m-h1">Деньги</h1>
+          </div>
+          <h1 className="display m-h1 m-ph" style={{ flex: 1 }}>
+            Обзор
+          </h1>
+          <button className="icon-btn bare m-search m-dt" type="button" onClick={openSearch} aria-label="Поиск">
+            <Icon name="search" />
+          </button>
+          {/* Цели, долги, подписки, импорт и настройки — на странице «Ещё». */}
+          <Link className="m-round m-ph" href="/money/settings" aria-label="Ещё: цели, долги, подписки, импорт, настройки">
+            ⋯
+          </Link>
         </div>
-        <button className="icon-btn bare m-search" type="button" onClick={openSearch} aria-label="Поиск">
-          <Icon name="search" />
-        </button>
+        <div className="m-hero m-ph">
+          <div className="m-hero-cap">{monthName} · потрачено</div>
+          <div className="m-hero-sum mono">{money(spentTotal, base, { whole: true })}</div>
+          {budgetPct !== null && (
+            <div className="m-hero-bud">
+              <div className="m-hero-track">
+                <i style={{ width: `${Math.min(100, Math.max(2, budgetPct))}%` }} />
+              </div>
+              <span>бюджет {budgetPct}%</span>
+            </div>
+          )}
+        </div>
       </header>
       <main className="m-main m-main-q">
+        <QuickBar inline />
         <ScopeSwitch scope={scope} onChange={setScope} />
-        <section className="m-card" style={{ gap: 2 }}>
+        <div className="m-two m-ph">
+          <div className="m-tile">
+            <span className="m-tile-cap">Сегодня</span>
+            <span className="m-tile-sum mono">{money(todaySum, base, { whole: true })}</span>
+            <span className="m-tile-sub">{todayOps.size ? plural(todayOps.size, 'трата', 'траты', 'трат') : 'трат пока нет'}</span>
+          </div>
+          <Link className="m-tile" href="/money/accounts">
+            <span className="m-tile-cap">На счетах</span>
+            <span className="m-tile-sum mono">{money(total, base, { whole: true })}</span>
+            <span className="m-tile-sub">{plural(accounts.length, 'счёт', 'счёта', 'счетов')} ›</span>
+          </Link>
+        </div>
+        {noRate.size > 0 && (
+          <div className="m-small m-ph" style={{ color: 'var(--warm)' }}>
+            Без {[...noRate].join(', ')}: нет курса. <Link href="/money/settings">Указать</Link>
+          </div>
+        )}
+        <section className="m-card m-dt-card" style={{ gap: 2 }}>
           <div className="muted m-small">Всего на счетах</div>
           <div className="display m-total">{money(total, base, { whole: true })}</div>
           {shown('currencies') && byCur.size > 0 && (
@@ -105,7 +150,7 @@ export default function MoneyHome() {
         </section>
 
         {shown('accounts') && accounts.length > 0 && (
-          <div className="m-accs">
+          <div className="m-accs m-dt-card">
             {accounts.map((a) => (
               <Link key={a.id} className="m-acc" href="/money/accounts">
                 <small>
@@ -118,14 +163,14 @@ export default function MoneyHome() {
           </div>
         )}
 
-        <section className="m-card">
+        <section className="m-card m-late">
           <div className="m-card-head">
             <h2 className="m-card-title">Траты за месяц</h2>
             <Link className="m-card-link" href="/money/report">
               Отчёт
             </Link>
           </div>
-          <div className="display m-sum">{money(spentTotal, base, { whole: true })}</div>
+          <div className="display m-sum m-dt">{money(spentTotal, base, { whole: true })}</div>
           {delta !== null && delta !== 0 && (
             <div className="muted m-small" style={{ marginTop: -6 }}>
               на {Math.abs(delta)}% {delta < 0 ? 'меньше' : 'больше'}, чем в прошлом месяце
@@ -146,7 +191,7 @@ export default function MoneyHome() {
         </section>
 
         {budgets.length > 0 && (
-          <section className="m-card">
+          <section className="m-card m-late">
             <div className="m-card-head">
               <h2 className="m-card-title">Бюджеты</h2>
               <Link className="m-card-link" href="/money/report#budgets">
@@ -183,14 +228,14 @@ export default function MoneyHome() {
         {shown('debts') && <DebtsCard />}
 
         {ops.length > 0 && (
-          <section className="m-card" style={{ gap: 0 }}>
+          <section className="m-card m-recent" style={{ gap: 0 }}>
             <div className="m-card-head" style={{ marginBottom: 4 }}>
               <h2 className="m-card-title">Последние</h2>
               <Link className="m-card-link" href="/money/ops">
                 Все<span className="sr-only"> операции</span>
               </Link>
             </div>
-            <div className="m-today m-small">
+            <div className="m-today m-small m-dt">
               {todayOps.size ? (
                 <>
                   Сегодня: <span className="mono">{money(todaySum, base, { whole: true })}</span> · {plural(todayOps.size, 'трата', 'траты', 'трат')}
@@ -218,7 +263,7 @@ function Upcoming() {
   const list = data.recurring.filter((r) => r.active && r.next_day <= soon && !(r.mode === 'ask' && r.next_day <= today)).slice(0, 5);
   if (!list.length) return null;
   return (
-    <section className="m-card" style={{ gap: 0 }}>
+    <section className="m-card m-soon" style={{ gap: 0 }}>
       <div className="m-card-head" style={{ marginBottom: 4 }}>
         <h2 className="m-card-title">Скоро списания</h2>
         <Link className="m-card-link" href="/money/recurring">
@@ -242,7 +287,7 @@ function GoalsCard() {
   const progress = useGoalProgress();
   if (!data.goals.length) return null;
   return (
-    <section className="m-card">
+    <section className="m-card m-late">
       <div className="m-card-head">
         <h2 className="m-card-title">Цели</h2>
         <Link className="m-card-link" href="/money/goals">
@@ -278,7 +323,7 @@ function DebtsCard() {
   const sum = (dir: 'lent' | 'borrowed') => open.filter((x) => x.direction === dir).reduce((s, x) => s + (toBase(x.amount_minor - x.paid_minor, x.currency) ?? 0), 0);
   const late = open.filter((x) => x.due_day && x.due_day < localDay()).length;
   return (
-    <Link className="m-card m-debts" href="/money/debts">
+    <Link className="m-card m-debts m-late" href="/money/debts">
       <h2 className="m-card-title">Долги</h2>
       <div className="m-row-between">
         <span className="muted">Мне должны</span>
@@ -327,7 +372,7 @@ function FamilyBudget() {
   if (!fb && !editing) {
     if (!sharedAcc.size) return null;
     return (
-      <section className="m-card">
+      <section className="m-card m-late">
         <div className="m-card-head">
           <h2 className="m-card-title">Бюджет семьи</h2>
           <button className="m-card-link m-link-btn" type="button" onClick={() => setEditing(true)}>
@@ -341,7 +386,7 @@ function FamilyBudget() {
 
   const share = limit ? spent / limit : 0;
   return (
-    <section className="m-card">
+    <section className="m-card m-late">
       <div className="m-card-head">
         <h2 className="m-card-title">
           Бюджет семьи
