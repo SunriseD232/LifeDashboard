@@ -5630,3 +5630,16 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
   font-size: calc(13px * var(--fs));
   text-align: center;
 }
+@media (min-width: 861px) {
+  /* «Сегодня» на компьютере — всегда на две колонки (плитка теперь в слоте). */
+  .hub-slot:has(> .hub-tile.today) { grid-column: span 2; }
+}
+@media (max-width: 860px) {
+  /* «Деньги»: шапка отступает max(16px, вырез) — и «☰» вровень с ней. */
+  .m-shell .menu-btn { top: max(16px, env(safe-area-inset-top)); }
+  .hub-slot a, .hub-slot img { -webkit-user-drag: none; }
+}
+.hub-slot a, .hub-slot img { -webkit-user-drag: none; }
+@media (max-width: 860px) {
+  .hub-hint { display: block; }
+}

@@ -71,7 +71,7 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       slot.style.translate = `${x - grab.x - left}px ${y - grab.y - top}px`;
     };
     const down = (e: PointerEvent) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || !e.isPrimary || start) return;
       const slot = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]');
       if (!slot || !el.contains(slot)) return;
       start = { x: e.clientX, y: e.clientY, id: slot.dataset.tid!, slot, pid: e.pointerId };
@@ -135,7 +135,8 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       live.current = null;
       if (final && moved && final.join() !== idsRef.current.join()) drop.current(final);
     };
-    const cancel = () => {
+    const cancel = (e: PointerEvent) => {
+      if (start && e.pointerId !== start.pid) return;
       const was = dragging;
       reset();
       if (was) {
@@ -158,7 +159,11 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
     window.addEventListener('pointercancel', cancel);
     el.addEventListener('touchmove', touchMove, { passive: false });
     el.addEventListener('contextmenu', menu);
+    // Ссылки-плитки браузер сам тащит мышью (и отменяет наш жест) — не даём.
+    const noNative = (e: Event) => e.preventDefault();
+    el.addEventListener('dragstart', noNative);
     return () => {
+      el.removeEventListener('dragstart', noNative);
       reset();
       el.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);

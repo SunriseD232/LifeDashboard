@@ -86,7 +86,7 @@ export default function Settings() {
             <span className="set-sw" aria-hidden="true" />
           </label>
           <Link className="set-row" href="/settings/home">
-            <b>Плитки и нижнее меню</b>
+            <b>Плитки и быстрые действия</b>
             <span className="set-val">›</span>
           </Link>
           <Link className="set-row" href="/settings/menu">

@@ -37,7 +37,7 @@ export default function NavMenu({
   // Перешли (в том числе на другую вкладку того же экрана) — меню закрываем.
   useEffect(() => setOpen(false), [path, search]);
   // Главная и настройки — без цветной шапки: кнопка светлая.
-  const plain = path === '/' || path === '/settings' || path.startsWith('/settings/');
+  const plain = path === '/' || path === '/settings' || path.startsWith('/settings/') || path.startsWith('/kitchen/');
   return (
     <>
       <button className={`menu-btn${plain ? ' plain' : ''}`} type="button" aria-label="Все разделы" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)}>
@@ -68,7 +68,7 @@ function Drawer({
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus(ref, onClose);
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('[aria-current="page"], a, button')?.focus();
+    (ref.current?.querySelector<HTMLElement>('.drawer-list [aria-current="page"]') ?? ref.current?.querySelector<HTMLElement>('.drawer-list a'))?.focus();
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
@@ -103,7 +103,7 @@ function Drawer({
             Поиск
           </button>
         )}
-        <nav aria-label="Все разделы" className="drawer-list">
+        <nav aria-label="Разделы приложения" className="drawer-list" onClick={(e) => (e.target as HTMLElement).closest('a') && onClose()}>
           {sections.map((s) => {
             const tabs = SUBTABS[s.href];
             const act = tabs ? activeIndex(tabs, path, search) : -1;

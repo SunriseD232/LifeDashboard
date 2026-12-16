@@ -945,6 +945,7 @@ export default function Kitchen() {
         <h1 className="h1 display" style={{ flex: 1 }}>
           {phone ? 'Каталог' : 'Кухня'}
         </h1>
+        {phone && <SectionTabs items={KITCHEN_TABS} label="Кухня" />}
         <div className="tabs-row kitchen-tabs" role="group" aria-label="Раздел кухни">
           <button type="button" aria-pressed={tab === 'home'} onClick={() => go('home')}>
             Дома

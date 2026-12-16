@@ -45,13 +45,11 @@ export function NavEditor() {
       <p style={{ margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' }}>Переставьте и скройте ненужное. Тот же порядок — в меню «☰» на телефоне.</p>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {items.map((s, i) => {
-          const onPhone = nav.phone.some((x) => x.href === s.href);
           return (
             <li key={s.href} className="nav-edit" data-hidden={s.hidden || undefined}>
               <Icon name={s.icon} size={18} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 {s.label}
-                {onPhone && <span className="tag" style={{ marginLeft: 8 }}>внизу</span>}
                 {s.hidden && <span style={{ marginLeft: 8, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>скрыт</span>}
               </span>
               <button className="icon-btn bare" type="button" aria-label={`${s.label} выше`} disabled={i === 0} onClick={() => move(i, -1)}>
