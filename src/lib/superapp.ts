@@ -8,12 +8,14 @@ import { PHONE_SLOTS, type Section } from './nav';
  * вправо по меню — справа налево, назад к главной и влево — слева направо.
  */
 
-export type Context = 'hub' | 'dash' | 'money';
+export type Context = 'hub' | 'dash' | 'money' | 'kitchen' | 'gym';
 
 export interface BarItem {
   href: string;
   label: string;
   icon: string;
+  /** Вкладка ?tab=… по умолчанию: активна, когда вкладки в адресе нет. */
+  dflt?: boolean;
 }
 
 /** Главная (хаб) — первая кнопка везде. */
@@ -26,14 +28,30 @@ export function hubBar(p: HubPrefs = DEFAULT_HUB, hasMoney = true): BarItem[] {
 }
 export const HUB_BAR = hubBar();
 
-/** Меню «Денег»: главная, обзор и разделы. */
+/** Меню «Денег» (макет «Итог · Б»): главная, обзор и разделы; «+» — посередине.
+ *  Настройки «Денег» — кнопкой «⋯» в шапке «Обзора». */
 export const MONEY_BAR: BarItem[] = [
   HUB_ITEM,
   { href: '/money', label: 'Обзор', icon: 'wallet' },
   { href: '/money/ops', label: 'Операции', icon: 'list' },
   { href: '/money/report', label: 'Отчёты', icon: 'chart' },
   { href: '/money/accounts', label: 'Счета', icon: 'receipt' },
-  { href: '/money/settings', label: 'Ещё', icon: 'dots' },
+];
+
+/** Меню «Кухни»: главная, «Дома», «Купить», «Готовить» (вкладки ?tab=). */
+export const KITCHEN_BAR: BarItem[] = [
+  HUB_ITEM,
+  { href: '/kitchen?tab=home', label: 'Дома', icon: 'home' },
+  { href: '/kitchen?tab=shopping', label: 'Купить', icon: 'cart' },
+  { href: '/kitchen?tab=recipes', label: 'Готовить', icon: 'pot', dflt: true },
+];
+
+/** Меню «Тренировок»: главная, «Сегодня», «История», «Прогресс» (вкладки ?tab=). */
+export const GYM_BAR: BarItem[] = [
+  HUB_ITEM,
+  { href: '/workouts?tab=today', label: 'Сегодня', icon: 'dumbbell', dflt: true },
+  { href: '/workouts?tab=history', label: 'История', icon: 'clock' },
+  { href: '/workouts?tab=progress', label: 'Прогресс', icon: 'chart' },
 ];
 
 export const MORE_ITEM: BarItem = { href: '/more', label: 'Ещё', icon: 'dots' };
@@ -43,19 +61,29 @@ export function dashBar(phone: Section[]): BarItem[] {
   return [HUB_ITEM, ...phone.slice(0, PHONE_SLOTS).map((s) => ({ href: s.href, label: s.short ?? s.label, icon: s.icon })), MORE_ITEM];
 }
 
-/** Где мы: главная и её настройки — хаб, /money — «Деньги», остальное — «Дашборд». */
+/** Где мы: главная и её настройки — хаб, «Деньги», «Кухня», «Тренировки»; остальное — «Дашборд». */
 export function contextOf(path: string): Context {
   if (path === '/' || path === '/settings' || path.startsWith('/settings/')) return 'hub';
   if (path === '/money' || path.startsWith('/money/')) return 'money';
+  if (path === '/kitchen' || path.startsWith('/kitchen/')) return 'kitchen';
+  if (path === '/workouts' || path.startsWith('/workouts/')) return 'gym';
   return 'dash';
 }
 
-/** Какая кнопка меню — этот адрес: самое длинное совпадение («/money/ops» важнее «/money»). */
-export function activeIndex(items: BarItem[], path: string): number {
+/**
+ * Какая кнопка меню — этот адрес: самое длинное совпадение («/money/ops» важнее
+ * «/money»). Кнопка с ?tab=x — когда в адресе та же вкладка, а без вкладки —
+ * та, что по умолчанию (dflt). search — строка адреса после «?» (с ним или без).
+ */
+export function activeIndex(items: BarItem[], path: string, search = ''): number {
+  const tab = new URLSearchParams(search.replace(/^\?/, '')).get('tab');
   let best = -1;
   let len = -1;
   items.forEach((it, i) => {
-    const hit = it.href === '/' ? path === '/' : path === it.href || path.startsWith(`${it.href}/`);
+    const [base, query] = it.href.split('?');
+    const want = query ? new URLSearchParams(query).get('tab') : null;
+    const onPath = base === '/' ? path === '/' : path === base || path.startsWith(`${base}/`);
+    const hit = onPath && (!want || (tab ? tab === want : path === base && !!it.dflt));
     if (hit && it.href.length > len) {
       best = i;
       len = it.href.length;
@@ -64,7 +92,8 @@ export function activeIndex(items: BarItem[], path: string): number {
   return best;
 }
 
-const RANK: Record<Context, number> = { hub: 0, dash: 1, money: 2 };
+/** Глубина раздела: дальше от главной — правее (так едут экраны и меню). */
+export const RANK: Record<Context, number> = { hub: 0, dash: 1, kitchen: 2, gym: 3, money: 4 };
 
 /**
  * Откуда приедет новый экран. Между главной и разделом — по глубине (раздел

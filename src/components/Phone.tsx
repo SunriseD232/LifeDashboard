@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { usePlusAction } from '@/lib/plus';
 import { Icon } from './icons';
 import { focusInto, useModalFocus } from './useModalFocus';
 
@@ -24,20 +24,11 @@ export function useIsPhone(): boolean {
   return phone;
 }
 
-/**
- * Круглая «+» над нижней панелью. Рисуем прямо в body: экран при переходе
- * едет через transform, и fixed внутри него сначала стоял бы не на месте.
- */
+/** Действие раздела для «+» в нижнем меню телефона (раньше — круглая кнопка над ним). */
 export function Fab({ label, onClick }: { label: string; onClick: () => void }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
-  if (!ready) return null;
-  return createPortal(
-    <button className="fab" type="button" aria-label={label} title={label} onClick={onClick}>
-      <Icon name="plus" size={26} strokeWidth={2.2} />
-    </button>,
-    document.body,
-  );
+  // Макет «Итог · Б»: «+» — посередине нижнего меню; раздел ставит туда своё действие.
+  usePlusAction({ label, run: onClick });
+  return null;
 }
 
 /** Окно снизу: заголовок, крестик, содержимое; Esc и тап мимо — закрыть. */

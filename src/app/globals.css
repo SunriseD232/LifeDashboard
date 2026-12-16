@@ -951,7 +951,6 @@ input[type='time'].field::-webkit-date-and-time-value {
 .search-input:focus-within {
   box-shadow: inset 0 -2px 0 var(--accent-ink);
 }
-.sbar-say:focus-within,
 .cmp-compose:focus-within {
   border-color: var(--accent-ink);
   box-shadow: 0 0 0 1px var(--accent-ink);
@@ -3455,10 +3454,10 @@ button.task-open:hover > span:first-child {
   display: grid;
   padding: 4px max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left));
 }
-.sbar-row.five {
+.sbar-row.cols-5 {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
-.sbar-row.six {
+.sbar-row.cols-6 {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .sbar-btn {
@@ -3478,10 +3477,6 @@ button.task-open:hover > span:first-child {
   transition:
     transform 0.38s cubic-bezier(0.3, 0.7, 0.2, 1),
     opacity 0.3s ease;
-}
-/* Шесть кнопок: подписи 11px — «Операции» ещё влезает на 360px, а мельче уже не читается. */
-.six .sbar-btn {
-  font-size: calc(11px * min(var(--fs), 1.1));
 }
 .sbar-label {
   max-width: 100%;
@@ -3511,106 +3506,19 @@ button.task-open:hover > span:first-child {
   padding: 0 6px;
   font-size: calc(11px * var(--fs));
 }
-.sbar-plus {
-  position: absolute;
-  top: 3px;
-  left: calc(50% - 29px);
-  z-index: 2;
+.sbar-gap {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
-  border: 1px solid transparent;
-  border-radius: 20px;
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 6px 18px var(--shadow);
-  cursor: pointer;
-  transition:
-    left 0.38s cubic-bezier(0.3, 0.7, 0.2, 1),
-    background 0.3s,
-    color 0.3s;
-}
-.sbar-plus svg {
-  transition: transform 0.38s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-/* «+» нажат: иконки разъезжаются за края, плюс становится «×» слева, освобождая место строке. */
-.typing .sbar-plus {
-  left: max(12px, env(safe-area-inset-left));
-  border-color: var(--line-strong);
-  background: var(--soft);
-  color: var(--ink);
-  box-shadow: none;
-}
-.typing .sbar-plus svg {
-  transform: rotate(45deg);
-}
-.typing .h1 {
-  transform: translateX(-220px);
-  opacity: 0;
-  pointer-events: none;
-}
-.typing .h2 {
-  transform: translateX(-180px);
-  opacity: 0;
-  pointer-events: none;
-}
-.typing .h4 {
-  transform: translateX(180px);
-  opacity: 0;
-  pointer-events: none;
-}
-.typing .h5 {
-  transform: translateX(220px);
-  opacity: 0;
-  pointer-events: none;
-}
-.sbar-say {
-  position: absolute;
-  top: 3px;
-  left: calc(max(12px, env(safe-area-inset-left)) + 68px);
-  right: max(12px, env(safe-area-inset-right));
-  height: 58px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 6px 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 20px;
-  background: var(--surface);
-  opacity: 0;
-  transform: scaleX(0.2);
-  transform-origin: left center;
-  pointer-events: none;
-  transition:
-    transform 0.38s cubic-bezier(0.3, 0.7, 0.2, 1) 0.05s,
-    opacity 0.25s ease 0.05s;
-}
-.typing .sbar-say {
-  opacity: 1;
-  transform: none;
-  pointer-events: auto;
-}
-.sbar-input {
-  flex: 1;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
 }
-.sbar-mic {
-  flex: none;
+.sbar-plus {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
   border: 0;
-  border-radius: 14px;
-  background: var(--accent);
+  border-radius: 26px;
+  background: var(--sec);
   color: #fff;
   cursor: pointer;
 }
@@ -3721,11 +3629,10 @@ button.task-open:hover > span:first-child {
 
 /* Экранная клавиатура открыта (см. src/lib/keyboard.ts):
    нижнее меню прячется, а строка ввода встаёт над клавиатурой. */
-html.kb-open .sbar:not(.typing),
+html.kb-open .sbar,
 html.kb-open .m-tabbar {
   display: none;
 }
-html.kb-open .sbar.typing,
 html.kb-open .m-qbar,
 html.kb-open .m-import-go {
   bottom: calc(var(--kb, 0px) + 8px);
@@ -5199,28 +5106,10 @@ a.hub-tile:hover {
   .sbar-btn { min-height: 54px; border-radius: 24px; color: #b9bdc8; }
   .sbar-btn[aria-current='page'] { background: #fff; color: #14161b; }
   .sbar-btn.sbar-home::after { background: rgb(255 255 255 / 0.18); }
-  /* Шесть кнопок в капсуле: подпись 10px и без полей — «Операции» влезает на 360px. */
-  .six .sbar-btn { font-size: calc(10px * min(var(--fs), 1.1)); }
-  .six .sbar-label { padding: 0; }
-  .sbar-plus {
-    top: 7px;
-    left: calc(50% - 27px);
-    width: 54px;
-    height: 54px;
-    border-radius: 27px;
-    background: var(--sec);
-    box-shadow: none;
-  }
-  .typing .sbar-plus { left: 7px; background: #2a2d34; color: #fff; border-color: transparent; }
-  .sbar-say { top: 7px; left: 69px; right: 7px; height: 54px; border: 0; border-radius: 27px; background: #fff; }
-  .sbar-mic { border-radius: 22px; background: var(--sec); }
   .fab { bottom: calc(96px + env(safe-area-inset-bottom)); background: var(--sec); }
   .toast { bottom: calc(164px + max(8px, env(safe-area-inset-bottom))); }
   /* Под последней строкой — место для капсулы и круглой «+» над ней. */
   .page { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
-  /* Поле ввода «+» — белое и в тёмной теме: текст тёмный. */
-  .sbar-say .sbar-input { color: #14161b; }
-  .sbar-say .sbar-input::placeholder { color: #5a5f6b; }
 
   /* Цветная шапка раздела: верхняя строка и заголовок страницы — одним блоком. */
   :root[data-section] .mtop { background: var(--sec); color: #fff; border-bottom: 0; }
@@ -5462,4 +5351,73 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
   .tasks-side { top: calc(16px + env(safe-area-inset-top)); }
   /* «Деньги»: отступ уже дал .shell — шапке второй не нужен. */
   .m-shell .m-head { padding-top: 16px; }
+}
+
+/* ---------------------------------------------------------------- макет «Итог · Б»: общее
+   Шапка раздела — без строки с датой: заголовок, плашка справа и главное
+   раздела — прямо на цветном фоне. Нижнее меню — тёмная капсула, «+» цвета
+   раздела посередине; у главной — одни иконки, у разделов — с подписями.
+   Стили разделов — в src/styles/*.css. */
+@media (max-width: 860px) {
+  .mtop { display: none; }
+  .page { padding-top: calc(16px + env(safe-area-inset-top)); }
+  :root[data-section] .page .page-head:not([style]) {
+    margin-top: calc(-16px - env(safe-area-inset-top));
+    padding: calc(16px + env(safe-area-inset-top)) 20px 20px;
+    gap: 10px;
+  }
+  :root[data-section] .page-head:not([style]) .h1 {
+    font-size: calc(28px * var(--fs));
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  /* Плашка справа в шапке: «23 продукта», «серия 6 дн», «Импорт выписки». */
+  .head-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 18px;
+    background: rgb(255 255 255 / 0.2);
+    color: #fff;
+    font: inherit;
+    font-size: calc(14px * var(--fs));
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .head-round {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .sbar { left: 16px; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .sbar-row { padding: 0 4px; }
+  .sbar-btn {
+    min-height: 54px;
+    gap: 2px;
+    border-radius: 22px;
+    font-size: calc(10px * min(var(--fs), 1.1));
+    font-weight: 700;
+    color: #b9bdc8;
+  }
+  .sbar-btn[aria-current='page'] { font-weight: 800; }
+  .sbar-btn.sbar-home::after { display: none; }
+  .sbar-label { padding: 0; }
+  /* У главной — круглые иконки 48px, активная — белый круг. */
+  .sbar-icons .sbar-btn { justify-self: center; width: 48px; min-height: 48px; height: 48px; border-radius: 24px; }
+  .sbar-icons .sbar-btn .badge { top: -2px; left: calc(50% + 8px); }
+  .sbar-plus { width: 52px; height: 52px; border-radius: 26px; font-size: 26px; }
+  .cols-6 .sbar-plus { width: 48px; height: 48px; border-radius: 24px; }
+  /* «+» в меню заменяет круглую кнопку над ним. */
+  .fab { display: none; }
 }

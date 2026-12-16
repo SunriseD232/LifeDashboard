@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, Fragment, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, apiDirect, OfflineError } from '@/lib/api';
 import { guessDept } from '@/lib/kitchenSeed';
 import { registerOffline } from '@/lib/pushClient';
@@ -12,7 +12,7 @@ import type { Product, Recipe } from '@/lib/kitchen';
 import type { FridgeItem } from '@/lib/fridge';
 import { arrange, HELP, HOME, type NavPref, type Section } from '@/lib/nav';
 import { parseHub, type HubPrefs, type HubUsage } from '@/lib/hub';
-import { contextOf, dashBar, hubBar, MONEY_BAR, slideClass, takeSlide, MONEY_HOME } from '@/lib/superapp';
+import { contextOf, GYM_BAR, hubBar, KITCHEN_BAR, MONEY_BAR, slideClass, takeSlide, MONEY_HOME } from '@/lib/superapp';
 import type { Task } from '@/lib/tasks';
 import type { Vacations } from '@/lib/vacations';
 import { leftToday, timeline } from '@/lib/timeline';
@@ -83,6 +83,10 @@ interface AppContext {
   logout: () => Promise<void>;
   /** Пройти знакомство заново (настройки, справка); подсказки по разделам — тоже. */
   replayOnboarding: () => void;
+  /** Окно поиска (на телефоне кнопка поиска — в шапке главной). */
+  openSearch: () => void;
+  /** «Записать или спросить»: фраза, голос или пусто. */
+  openComposer: (start?: ComposerStart) => void;
 }
 
 const Ctx = createContext<AppContext | null>(null);
@@ -196,10 +200,8 @@ function LdShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   // Клавиатура на телефоне: окна снизу встают над ней (src/lib/keyboard.ts).
   useKeyboardOffset();
-  // «+» на главной и окно «Записать».
-  const [plusOpen, setPlusOpen] = useState(false);
+  // «+» в нижнем меню и окно «Записать или спросить».
   const [composer, setComposer] = useState<ComposerStart | null>(null);
-  useEffect(() => setPlusOpen(false), [pathname]);
   // /lists?list=<id> — открыть чек-лист: так ведёт поиск из «Денег», где выбора чек-листа нет.
   useEffect(() => {
     const list = pathname === '/lists' ? new URLSearchParams(window.location.search).get('list') : null;
@@ -513,7 +515,10 @@ function LdShell({ children }: { children: React.ReactNode }) {
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
   const ctx = contextOf(pathname);
   const hubPrefs = parseHub(data.settings.hub);
-  const barOf = (c: typeof ctx) => (c === 'hub' ? hubBar(hubPrefs, !hubPrefs.noMoney) : c === 'money' ? MONEY_BAR : dashBar(nav.phone));
+  // Макет «Итог · Б»: у «Кухни» и «Тренировок» — свои вкладки, остальные
+  // разделы (дела, заметки, чек-листы…) живут под меню главной.
+  const barOf = (c: typeof ctx) =>
+    c === 'money' ? MONEY_BAR : c === 'kitchen' ? KITCHEN_BAR : c === 'gym' ? GYM_BAR : hubBar(hubPrefs, !hubPrefs.noMoney);
   if (slide.current?.path !== pathname) slide.current = { path: pathname, cls: slideClass(takeSlide(pathname, barOf)) };
   const counts: Record<string, [number, string]> = {
     '/tasks': [left, 'на сегодня'],
@@ -530,7 +535,7 @@ function LdShell({ children }: { children: React.ReactNode }) {
   const time = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 
   return (
-    <Ctx.Provider value={{ data, mutate, reload, toast, now, openList, setOpenList, logout, replayOnboarding }}>
+    <Ctx.Provider value={{ data, mutate, reload, toast, now, openList, setOpenList, logout, replayOnboarding, openSearch: () => setSearching(true), openComposer: (start: ComposerStart = {}) => setComposer(start) }}>
       <div className="shell">
         <SkipLink />
         <aside className="side">
@@ -603,29 +608,14 @@ function LdShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        <PhoneBar
-          ctx={ctx}
-          items={barOf(ctx)}
-          badges={{ '/tasks': left }}
-          plus={
-            ctx === 'hub'
-              ? {
-                  open: plusOpen,
-                  setOpen: setPlusOpen,
-                  onSubmit: (text) => setComposer({ text }),
-                  onVoice: () => setComposer({ voice: true }),
-                }
-              : undefined
-          }
-        />
+        <Suspense fallback={null}>
+          <PhoneBar ctx={ctx === 'dash' ? 'hub' : ctx} items={barOf(ctx)} badges={{ '/tasks': left }} onPlus={() => setComposer({})} />
+        </Suspense>
       </div>
       {composer && (
         <Composer
           start={composer}
-          onClose={(saved) => {
-            setComposer(null);
-            if (saved) setPlusOpen(false);
-          }}
+          onClose={() => setComposer(null)}
           onOpenMoney={() => router.push('/money')}
         />
       )}

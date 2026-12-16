@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, apiDirect } from '@/lib/api';
 import { localDay } from '@/lib/dates';
 import { convert, opEffect, type MoneyOp, type MoneyState } from '@/lib/money';
@@ -301,7 +301,9 @@ export default function MoneyShell({ children }: { children: React.ReactNode }) 
         <div key={pathname} className={slide.current.cls}>
           {children}
         </div>
-        <PhoneBar ctx="money" items={MONEY_BAR} />
+        <Suspense fallback={null}>
+          <PhoneBar ctx="money" items={MONEY_BAR} />
+        </Suspense>
       </div>
       </div>
       {sheet?.type === 'op' && <OpSheet op={sheet.op} onClose={close} />}

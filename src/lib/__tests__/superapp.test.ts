@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseHub } from '../hub';
-import { activeIndex, contextOf, dashBar, HUB_BAR, hubBar, MONEY_BAR, slideClass, slideFrom, takeSlide, resetSlide, simulatePop, wasPop, type Context } from '../superapp';
+import { activeIndex, contextOf, dashBar, GYM_BAR, HUB_BAR, hubBar, KITCHEN_BAR, MONEY_BAR, slideClass, slideFrom, takeSlide, resetSlide, simulatePop, wasPop, type Context } from '../superapp';
 
 const dash = dashBar([
   { href: '/tasks', label: 'Задачи', icon: 'tasks' },
@@ -17,12 +17,15 @@ describe('супер-апп: меню и переходы', () => {
     expect(contextOf('/money')).toBe('money');
     expect(contextOf('/money/ops')).toBe('money');
     expect(contextOf('/tasks')).toBe('dash');
-    expect(contextOf('/kitchen/new')).toBe('dash');
+    expect(contextOf('/kitchen/new')).toBe('kitchen');
+    expect(contextOf('/workouts')).toBe('gym');
   });
 
   it('меню дашборда: главная, четыре раздела, ещё; у главной — свои четыре', () => {
     expect(dash.map((b) => b.label)).toEqual(['Главная', 'Задачи', 'Заметки', 'Кухня', 'Тренировки', 'Ещё']);
-    expect(MONEY_BAR.map((b) => b.label)).toEqual(['Главная', 'Обзор', 'Операции', 'Отчёты', 'Счета', 'Ещё']);
+    expect(MONEY_BAR.map((b) => b.label)).toEqual(['Главная', 'Обзор', 'Операции', 'Отчёты', 'Счета']);
+    expect(KITCHEN_BAR.map((b) => b.label)).toEqual(['Главная', 'Дома', 'Купить', 'Готовить']);
+    expect(GYM_BAR.map((b) => b.label)).toEqual(['Главная', 'Сегодня', 'История', 'Прогресс']);
     expect(HUB_BAR.map((b) => b.label)).toEqual(['Главная', 'Дела', 'Деньги', 'Настройки']);
     expect(hubBar(parseHub({ bar: ['money', 'home', 'notes', 'tasks'] })).map((b) => b.href)).toEqual(['/money', '/', '/notes', '/tasks']);
     // Без «Денег» денежные кнопки меняются на свободные.
@@ -36,6 +39,15 @@ describe('супер-апп: меню и переходы', () => {
     expect(activeIndex(dash, '/kitchen/new')).toBe(3);
     expect(activeIndex(dash, '/lists')).toBe(-1);
     expect(activeIndex(HUB_BAR, '/')).toBe(0);
+  });
+
+  it('вкладки ?tab=: по адресу, без вкладки — по умолчанию', () => {
+    expect(activeIndex(KITCHEN_BAR, '/kitchen', '?tab=shopping')).toBe(2);
+    expect(activeIndex(KITCHEN_BAR, '/kitchen', 'tab=home')).toBe(1);
+    expect(activeIndex(KITCHEN_BAR, '/kitchen')).toBe(3);
+    expect(activeIndex(KITCHEN_BAR, '/kitchen/new')).toBe(-1);
+    expect(activeIndex(GYM_BAR, '/workouts', 'open=w1')).toBe(1);
+    expect(activeIndex(GYM_BAR, '/workouts', 'tab=progress')).toBe(3);
   });
 
   it('вглубь и вправо — справа, назад и влево — слева', () => {

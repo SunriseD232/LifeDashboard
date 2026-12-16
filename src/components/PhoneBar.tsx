@@ -1,16 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { activeIndex, wasPop, type BarItem, type Context } from '@/lib/superapp';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { usePlusOverride } from '@/lib/plus';
+import { activeIndex, RANK, wasPop, type BarItem, type Context } from '@/lib/superapp';
 import { Icon } from './icons';
 
 /**
- * Нижнее меню супер-аппа на телефоне. У главной — четыре кнопки и «+»
- * посередине, у разделов — шесть. Сменился раздел — старое меню уезжает, новое
- * приезжает с другой стороны. Прошлое меню помним на уровне модуля: при
- * переходе в «Деньги» меняется вся оболочка, а уехать старому меню надо.
+ * Нижнее меню супер-аппа на телефоне (макет «Итог · Б»): тёмная капсула,
+ * круглая «+» цвета раздела посередине. У главной — четыре иконки без
+ * подписей, у разделов — «‹ Главная» и вкладки раздела с подписями.
+ * Сменился раздел — старое меню уезжает, новое приезжает с другой стороны.
+ * Прошлое меню помним на уровне модуля: при переходе в «Деньги» меняется вся
+ * оболочка, а уехать старому меню надо.
  */
 
 interface Shown {
@@ -19,21 +22,26 @@ interface Shown {
 }
 let lastShown: Shown | null = null;
 
-const RANK: Record<Context, number> = { hub: 0, dash: 1, money: 2 };
-
-export interface HubPlus {
-  /** «+» нажат: иконки уехали, на их месте строка ввода. */
-  open: boolean;
-  setOpen: (v: boolean) => void;
-  /** Ввод: текст или голос. */
-  onSubmit: (text: string) => void;
-  onVoice: () => void;
-}
-
-export default function PhoneBar({ ctx, items, plus, badges, className }: { ctx: Context; items: BarItem[]; plus?: HubPlus; badges?: Record<string, number>; className?: string }) {
+export default function PhoneBar({
+  ctx,
+  items,
+  onPlus,
+  badges,
+  className,
+}: {
+  ctx: Context;
+  items: BarItem[];
+  /** Что делает «+», если раздел не поставил своё (usePlusAction). Нет — без «+». */
+  onPlus?: () => void;
+  badges?: Record<string, number>;
+  className?: string;
+}) {
   const path = usePathname();
+  const search = useSearchParams()?.toString() ?? '';
   const [leaving, setLeaving] = useState<(Shown & { to: 'left' | 'right' }) | null>(null);
   const [enterFrom, setEnterFrom] = useState<'left' | 'right' | null>(null);
+  const own = usePlusOverride();
+  const plus = own ? { label: own.label, run: own.run } : onPlus ? { label: 'Записать', run: onPlus } : null;
 
   useEffect(() => {
     const prev = lastShown;
@@ -57,94 +65,71 @@ export default function PhoneBar({ ctx, items, plus, badges, className }: { ctx:
     return () => clearTimeout(t);
   }, [leaving]);
 
+  const cols = (n: number) => `cols-${n + 1}`;
   return (
-    <nav className={`sbar${className ? ` ${className}` : ''}`} aria-label="Разделы">
+    <nav className={`sbar${ctx === 'hub' ? ' sbar-icons' : ''}${className ? ` ${className}` : ''}`} aria-label="Разделы">
       {leaving && (
-        <div className={`sbar-row ${leaving.ctx === 'hub' ? 'five' : 'six'} sbar-out-${leaving.to}`} aria-hidden="true">
-          <Row ctx={leaving.ctx} items={leaving.items} path="" />
+        <div className={`sbar-row ${cols(leaving.items.length)} sbar-out-${leaving.to}`} aria-hidden="true">
+          <Row ctx={leaving.ctx} items={leaving.items} path="" search="" />
         </div>
       )}
-      <div className={`sbar-row ${ctx === 'hub' ? 'five' : 'six'}${enterFrom ? ` sbar-in-${enterFrom}` : ''}${plus?.open ? ' typing' : ''}`}>
-        <Row ctx={ctx} items={items} path={path} plus={plus} badges={badges} />
+      <div className={`sbar-row ${cols(items.length)}${enterFrom ? ` sbar-in-${enterFrom}` : ''}`}>
+        <Row ctx={ctx} items={items} path={path} search={search} badges={badges} plus={plus} />
       </div>
     </nav>
   );
 }
 
-function Row({ ctx, items, path, plus, badges }: { ctx: Context; items: BarItem[]; path: string; plus?: HubPlus; badges?: Record<string, number> }) {
-  const active = path ? activeIndex(items, path) : -1;
-  const link = (it: BarItem, i: number, cls = '') => (
-    <Link key={it.href + i} className={`sbar-btn${cls}`} href={it.href} aria-current={i === active ? 'page' : undefined} tabIndex={plus?.open ? -1 : undefined}>
-      <Icon name={it.icon} size={22} />
-      <span className="sbar-label">{it.label}</span>
-      {!!badges?.[it.href] && (
-        <span className="badge" aria-label={`${badges[it.href]} на сегодня`}>
-          {badges[it.href]}
-        </span>
-      )}
-    </Link>
-  );
-  // В разделах первая — «Главная»: она ведёт из раздела, остальные — внутри него.
-  if (ctx !== 'hub') return <>{items.map((it, i) => link(it, i, i === 0 ? ' sbar-home' : ''))}</>;
-  return (
-    <>
-      {link(items[0], 0, ' h1')}
-      {link(items[1], 1, ' h2')}
-      <span className="sbar-gap" aria-hidden="true" />
-      {link(items[2], 2, ' h4')}
-      {link(items[3], 3, ' h5')}
-      {plus && <PlusInput plus={plus} />}
-    </>
-  );
-}
-
-/** «+» и строка «Записать или спросить…» — появляется, когда иконки уехали. */
-function PlusInput({ plus }: { plus: HubPlus }) {
-  const [text, setText] = useState('');
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (plus.open) setTimeout(() => input.current?.focus(), 120);
-    else setText('');
-  }, [plus.open]);
-  return (
-    <>
-      <form
-        className="sbar-say"
-        aria-hidden={!plus.open}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const t = text.trim();
-          if (t) plus.onSubmit(t);
-        }}
+function Row({
+  ctx,
+  items,
+  path,
+  search,
+  plus,
+  badges,
+}: {
+  ctx: Context;
+  items: BarItem[];
+  path: string;
+  search: string;
+  plus?: { label: string; run: () => void } | null;
+  badges?: Record<string, number>;
+}) {
+  const active = path ? activeIndex(items, path, search) : -1;
+  // «+» — посередине: после первой половины кнопок (у «Денег» — после трёх).
+  const mid = Math.ceil(items.length / 2);
+  const link = (it: BarItem, i: number) => {
+    // В разделах первая — «‹ Главная»: она ведёт из раздела, остальные — внутри него.
+    const home = ctx !== 'hub' && i === 0;
+    return (
+      <Link
+        key={it.href + i}
+        className={`sbar-btn${home ? ' sbar-home' : ''}`}
+        href={it.href}
+        aria-label={ctx === 'hub' ? it.label : undefined}
+        aria-current={i === active ? 'page' : undefined}
       >
-        <label htmlFor="sbar-input" className="sr-only">
-          Записать или спросить
-        </label>
-        <input
-          id="sbar-input"
-          ref={input}
-          className="sbar-input"
-          type="text"
-          enterKeyHint="send"
-          autoComplete="off"
-          placeholder="Записать или спросить…"
-          value={text}
-          tabIndex={plus.open ? 0 : -1}
-          onChange={(e) => setText(e.target.value)}
-        />
-        {text.trim() ? (
-          <button className="sbar-mic" type="submit" aria-label="Разобрать" tabIndex={plus.open ? 0 : -1}>
-            <Icon name="arrow" size={22} />
-          </button>
-        ) : (
-          <button className="sbar-mic" type="button" aria-label="Сказать голосом" tabIndex={plus.open ? 0 : -1} onClick={plus.onVoice}>
-            <Icon name="mic" size={22} />
+        <Icon name={home ? 'back' : it.icon} size={ctx === 'hub' ? 22 : 20} strokeWidth={2.2} />
+        {ctx !== 'hub' && <span className="sbar-label">{it.label}</span>}
+        {!!badges?.[it.href] && (
+          <span className="badge" aria-label={`${badges[it.href]} на сегодня`}>
+            {badges[it.href]}
+          </span>
+        )}
+      </Link>
+    );
+  };
+  return (
+    <>
+      {items.slice(0, mid).map((it, i) => link(it, i))}
+      <span className="sbar-gap">
+        {plus && path && (
+          <button className="sbar-plus" type="button" aria-label={plus.label} onClick={plus.run}>
+            <Icon name="plus" size={24} strokeWidth={2.4} />
           </button>
         )}
-      </form>
-      <button className="sbar-plus" type="button" aria-label={plus.open ? 'Закрыть' : 'Записать'} aria-expanded={plus.open} onClick={() => plus.setOpen(!plus.open)}>
-        <Icon name="plus" size={26} strokeWidth={2.2} />
-      </button>
+      </span>
+      {items.slice(mid).map((it, i) => link(it, i + mid))}
     </>
   );
 }

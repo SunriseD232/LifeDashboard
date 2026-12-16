@@ -18,6 +18,12 @@ import '@fontsource/golos-text/500.css';
 import '@fontsource/golos-text/600.css';
 import '@fontsource/jetbrains-mono/500.css';
 import './globals.css';
+import '../styles/hub.css';
+import '../styles/composer.css';
+import '../styles/tasks.css';
+import '../styles/kitchen.css';
+import '../styles/gym.css';
+import '../styles/settings.css';
 
 export const metadata: Metadata = {
   // У каждого раздела своё название вкладки: по нему диктор объявляет переход.

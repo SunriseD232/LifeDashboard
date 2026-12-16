@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import MoneyShell from '@/components/money/MoneyShell';
 import './money.css';
+import '../../styles/money.css';
 
 // Своё приложение для экрана «Домой»: отдельный манифест с областью /task/money,
 // поэтому на iPhone «Деньги» — отдельная иконка, а не вкладка LifeDashboard.
