@@ -56,6 +56,19 @@ export const GYM_BAR: BarItem[] = [
 
 export const MORE_ITEM: BarItem = { href: '/more', label: 'Ещё', icon: 'dots' };
 
+/**
+ * Меню для разделов под главной (дела, заметки, чек-листы, отпуска…): то же,
+ * что у главной, но из раздела всегда есть путь домой (первая кнопка) и в
+ * «Ещё» — ко всем разделам и настройкам (последняя), даже если в меню главной
+ * их убрали.
+ */
+export function dashHubBar(hub: BarItem[]): BarItem[] {
+  const out = [...hub];
+  if (!out.some((b) => b.href === '/')) out[0] = HUB_ITEM;
+  if (!out.some((b) => b.href === '/more')) out[out.length - 1] = MORE_ITEM;
+  return out;
+}
+
 /** Меню «Дашборда»: главная, четыре раздела из своего порядка, «Ещё». */
 export function dashBar(phone: Section[]): BarItem[] {
   return [HUB_ITEM, ...phone.slice(0, PHONE_SLOTS).map((s) => ({ href: s.href, label: s.short ?? s.label, icon: s.icon })), MORE_ITEM];

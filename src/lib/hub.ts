@@ -71,6 +71,7 @@ export const BAR_CHOICES: BarChoice[] = [
   { id: 'tasks', href: '/tasks', label: 'Дела', icon: 'tasks' },
   { id: 'money', href: '/money', label: 'Деньги', icon: 'wallet', money: true },
   { id: 'settings', href: '/settings', label: 'Настройки', icon: 'settings' },
+  { id: 'more', href: '/more', label: 'Ещё', icon: 'dots' },
   { id: 'notes', href: '/notes', label: 'Заметки', icon: 'note' },
   { id: 'lists', href: '/lists', label: 'Чек-листы', icon: 'list' },
   { id: 'kitchen', href: '/kitchen', label: 'Кухня', icon: 'pot' },

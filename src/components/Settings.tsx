@@ -155,7 +155,7 @@ export default function Settings() {
             <Link href="/settings/menu">
               <span>
                 <b>Разделы меню</b>
-                <small>порядок и скрытые; на телефоне ещё из «Ещё»</small>
+                <small>порядок и скрытые; на телефоне все разделы — в «Ещё»</small>
               </span>
               <Icon name="arrow" size={18} />
             </Link>

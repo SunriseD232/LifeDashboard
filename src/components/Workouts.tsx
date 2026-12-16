@@ -902,14 +902,20 @@ export default function Workouts() {
   const router = useRouter();
   const [sel, setSel] = useState<string | null>(null);
 
+  // Открытая тренировка — по адресу: вкладка меню без ?open= закрывает её.
   useEffect(() => {
-    const id = params.get('open');
-    if (id) setSel(id);
+    setSel(params.get('open'));
   }, [params]);
 
   const select = (id: string | null) => {
     setSel(id);
-    router.replace(id ? `/workouts?open=${id}` : '/workouts', { scroll: false });
+    // Вкладку («История», «Прогресс») не теряем: «Назад» вернёт туда же.
+    const t = params.get('tab');
+    const q = new URLSearchParams();
+    if (t) q.set('tab', t);
+    if (id) q.set('open', id);
+    const qs = q.toString();
+    router.replace(qs ? `/workouts?${qs}` : '/workouts', { scroll: false });
   };
   const open = gym.workouts.find((w) => w.id === sel) ?? null;
   const phone = useIsPhone();

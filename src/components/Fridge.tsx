@@ -331,7 +331,6 @@ export function FridgeRow({ i, onToShop, compact }: { i: FridgeItem; onToShop?: 
         <summary className="kt-sum">
           <span className="kt-name">
             <b>{i.title}</b>
-            <span className="kt-sub">из чека</span>
           </span>
           <span className="mono kt-qty">{amountLabel(i)}</span>
           {onToShop && (

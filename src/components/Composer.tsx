@@ -7,6 +7,7 @@ import { blobToDataUrl, handOffReceipt, pickMime } from '@/lib/audio';
 import { money } from '@/lib/currencies';
 import { localDay } from '@/lib/dates';
 import type { HubItem } from '@/server/api/hub';
+import { parseHub } from '@/lib/hub';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 import { Sheet } from './Phone';
@@ -33,7 +34,9 @@ const QUICK = [
  * здесь — посмотреть, убрать лишнее и сохранить разом.
  */
 export default function Composer({ start, onClose, onOpenMoney }: { start: ComposerStart; onClose: (saved: boolean) => void; onOpenMoney: () => void }) {
-  const { reload, toast } = useApp();
+  const { reload, toast, data } = useApp();
+  // «Деньги» выключены — без кнопки «Трата».
+  const noMoney = parseHub(data.settings.hub).noMoney;
   const router = useRouter();
   const today = localDay();
   const [text, setText] = useState(start.text ?? '');
@@ -247,7 +250,7 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
           <div className="cmp-m cmp-quick">
             <div className="cmp-sec">Быстро, без ИИ</div>
             <div className="cmp-qgrid">
-              {QUICK.map((q) => (
+              {QUICK.filter((q) => q.id !== 'op' || !noMoney).map((q) => (
                 <button key={q.id} type="button" className="cmp-q" disabled={phase === 'busy'} onClick={() => quick(q)}>
                   <span className="cmp-qi" style={{ background: q.sec }} aria-hidden="true">
                     <Icon name={q.icon} size={18} />

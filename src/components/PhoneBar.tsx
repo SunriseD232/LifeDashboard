@@ -106,7 +106,7 @@ function Row({
         key={it.href + i}
         className={`sbar-btn${home ? ' sbar-home' : ''}`}
         href={it.href}
-        aria-label={ctx === 'hub' ? it.label : undefined}
+        aria-label={ctx === 'hub' ? (badges?.[it.href] ? `${it.label}, ${badges[it.href]} на сегодня` : it.label) : undefined}
         aria-current={i === active ? 'page' : undefined}
       >
         <Icon name={home ? 'back' : it.icon} size={ctx === 'hub' ? 22 : 20} strokeWidth={2.2} />

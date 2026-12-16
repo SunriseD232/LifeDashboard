@@ -12,7 +12,7 @@ import type { Product, Recipe } from '@/lib/kitchen';
 import type { FridgeItem } from '@/lib/fridge';
 import { arrange, HELP, HOME, type NavPref, type Section } from '@/lib/nav';
 import { parseHub, type HubPrefs, type HubUsage } from '@/lib/hub';
-import { contextOf, GYM_BAR, hubBar, KITCHEN_BAR, MONEY_BAR, slideClass, takeSlide, MONEY_HOME } from '@/lib/superapp';
+import { contextOf, dashHubBar, GYM_BAR, hubBar, KITCHEN_BAR, MONEY_BAR, slideClass, takeSlide, MONEY_HOME } from '@/lib/superapp';
 import type { Task } from '@/lib/tasks';
 import type { Vacations } from '@/lib/vacations';
 import { leftToday, timeline } from '@/lib/timeline';
@@ -518,7 +518,7 @@ function LdShell({ children }: { children: React.ReactNode }) {
   // Макет «Итог · Б»: у «Кухни» и «Тренировок» — свои вкладки, остальные
   // разделы (дела, заметки, чек-листы…) живут под меню главной.
   const barOf = (c: typeof ctx) =>
-    c === 'money' ? MONEY_BAR : c === 'kitchen' ? KITCHEN_BAR : c === 'gym' ? GYM_BAR : hubBar(hubPrefs, !hubPrefs.noMoney);
+    c === 'money' ? MONEY_BAR : c === 'kitchen' ? KITCHEN_BAR : c === 'gym' ? GYM_BAR : c === 'dash' ? dashHubBar(hubBar(hubPrefs, !hubPrefs.noMoney)) : hubBar(hubPrefs, !hubPrefs.noMoney);
   if (slide.current?.path !== pathname) slide.current = { path: pathname, cls: slideClass(takeSlide(pathname, barOf)) };
   const counts: Record<string, [number, string]> = {
     '/tasks': [left, 'на сегодня'],

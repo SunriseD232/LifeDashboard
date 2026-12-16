@@ -5360,6 +5360,8 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
    Стили разделов — в src/styles/*.css. */
 @media (max-width: 860px) {
   .mtop { display: none; }
+  /* Строки с датой нет — плашка «Нет сети» прилипает сразу под полосой статуса. */
+  .offline-bar { top: env(safe-area-inset-top); }
   .page { padding-top: calc(16px + env(safe-area-inset-top)); }
   :root[data-section] .page .page-head:not([style]) {
     margin-top: calc(-16px - env(safe-area-inset-top));

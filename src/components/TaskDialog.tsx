@@ -635,14 +635,14 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
           <button type="button" className="td-back" aria-label="Назад" onClick={onClose}>
             <Icon name="back" size={18} />
           </button>
-          <div className="td-kind" role="group" aria-label="Вид дела">
+          {!repeating && <div className="td-kind" role="group" aria-label="Вид дела">
             <button type="button" aria-pressed={d.kind === 'task'} disabled={foreign} onClick={() => when(null)}>
               Без даты
             </button>
             <button type="button" aria-pressed={d.kind === 'rem'} disabled={foreignTask} onClick={() => d.kind !== 'rem' && when(today)}>
               С напоминанием
             </button>
-          </div>
+          </div>}
         </div>
         {titleFld}
         {whenFld}

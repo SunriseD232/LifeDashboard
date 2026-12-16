@@ -56,7 +56,7 @@ function BarCard({ p, save }: CardProps) {
         <Icon name="home" />
         Нижнее меню главной
       </h2>
-      <p style={hint}>Четыре кнопки на телефоне, «+» всегда посередине. Выберите кнопку, что уже стоит в другом месте, — они поменяются. Разделы меню «Дашборда» — в «Ещё» → «Изменить меню», у «Денег» оно своё.</p>
+      <p style={hint}>Четыре кнопки на телефоне, «+» всегда посередине. Выберите кнопку, что уже стоит в другом месте, — они поменяются. В разделах меню всегда ведёт на главную и в «Ещё» (все разделы и настройки); у «Денег», «Кухни» и «Тренировок» — свои вкладки.</p>
       <div className="hubset-preview" aria-hidden="true">
         {bar.map((id, i) => (
           <span key={id} style={{ order: i < 2 ? i : i + 1 }}>
@@ -85,7 +85,7 @@ function BarCard({ p, save }: CardProps) {
           </li>
         ))}
       </ol>
-      {!bar.includes('settings') && <p style={hint}>Настройки останутся в «Ещё» и по карандашу на главной.</p>}
+      {!bar.includes('settings') && <p style={hint}>Настройки останутся в «Ещё» и по кружку с буквой на главной.</p>}
       {p.bar && (
         <button className="btn btn-ghost" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => save({ ...p, bar: null })}>
           <Icon name="reset" size={16} />

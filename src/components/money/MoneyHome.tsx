@@ -88,6 +88,10 @@ export default function MoneyHome() {
           <button className="icon-btn bare m-search m-dt" type="button" onClick={openSearch} aria-label="Поиск">
             <Icon name="search" />
           </button>
+          {/* Поиск по всему приложению — и в отдельном приложении «Деньги». */}
+          <button className="m-round m-ph" type="button" onClick={openSearch} aria-label="Поиск">
+            <Icon name="search" size={18} />
+          </button>
           {/* Цели, долги, подписки, импорт и настройки — на странице «Ещё». */}
           <Link className="m-round m-ph" href="/money/settings" aria-label="Ещё: цели, долги, подписки, импорт, настройки">
             ⋯
