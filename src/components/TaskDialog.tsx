@@ -344,8 +344,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
   );
 
   const ai = !editing && !!data.ai;
-  const fields = (
-    <>
+  const titleFld = (
       <div className="fld">
         <label className="label" htmlFor="td-title">
           Что сделать
@@ -379,8 +378,9 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
           </p>
         )}
       </div>
-
-      {extras.length > 0 && (
+  );
+  const aiFld = extras.length > 0 &&
+      extras.length > 0 && (
         <div className="ai-fill">
           <span className="label">Заодно добавить</span>
           {extras.map((x, i) => {
@@ -400,9 +400,10 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
             );
           })}
         </div>
-      )}
-
-      {!repeating && (
+      )
+;
+  const whenFld = !repeating &&
+      !repeating && (
         <fieldset className="td-when" disabled={foreignTask}>
           <legend className="label">Когда</legend>
           <div className="td-chips">
@@ -476,8 +477,76 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
             </div>
           )}
         </fieldset>
-      )}
+      )
+;
+  const alertFld = d.kind === 'rem' &&
+      d.kind === 'rem' && (
+        <div className="fld" data-extra="nag">
+          <span className="label" id="td-alert">
+            Как напоминать
+          </span>
+          <div className="alert-cards" role="radiogroup" aria-labelledby="td-alert">
+            {(
+              [
+                ['once', 'Один раз', 'обычный push'],
+                ['repeat', 'Повторять', 'пока не нажму «Сделано»'],
+                ['alarm', 'Будильник', 'звонит даже без звука'],
+              ] as [Alert, string, string][]
+            ).map(([id, t, sub]) => (
+              <button key={id} type="button" role="radio" aria-checked={d.alert === id} className="alert-card" onClick={() => set({ alert: id })}>
+                <b>{t}</b>
+                <small>{sub}</small>
+              </button>
+            ))}
+          </div>
+          {d.alert !== 'once' && (
+            <div className="alert-every" role="group" aria-label="Как часто повторять">
+              {[15, 30, 60].map((n) => (
+                <button key={n} type="button" className="chip" aria-pressed={([15, 30, 60].includes(d.nag) ? d.nag : 15) === n} onClick={() => set({ nag: n })}>
+                  {n === 60 ? 'каждый час' : `каждые ${n} мин`}
+                </button>
+              ))}
+            </div>
+          )}
+          {d.alert === 'alarm' && (
+            <span className="hint" style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
+              {data.alarms_on
+                ? 'Будильник поставит команда iPhone при следующем запуске. Push тоже повторяется, пока не отметите.'
+                : 'Будильник ставит команда iPhone — настройте её один раз в Настройках → Уведомления. Пока не настроена, придёт повторяющийся push.'}
+            </span>
+          )}
+        </div>
+      )
+;
+  const assigneeFld = d.shared && data.household && data.household.members.length > 1 &&
+      d.shared && data.household && data.household.members.length > 1 && (
+        <div className="fld">
+          <label className="label" htmlFor="td-assignee">
+            Кто делает
+          </label>
+          <select id="td-assignee" className="field" value={d.assignee} onChange={(e) => set({ assignee: e.target.value })}>
+            <option value="">{d.kind === 'rem' ? 'Все — напомню каждому' : 'Все'}</option>
+            {data.household.members.map((m) => (
+              <option key={m.login} value={m.login}>
+                {m.me ? `${m.login} (вы)` : m.login}
+              </option>
+            ))}
+          </select>
+        </div>
+      )
+;
+  // «+ Повтор», «+ Метка»… — одно действие для кнопок-чипов и строк телефона.
+  const addExtra = (x: Extra) => {
+    if (x === 'repeat') {
+      // Повтор — это напоминание: с выбранного дня или с сегодня, время прежнее.
+      set({ kind: 'rem', rule: { kind: 'repeat', unit: 'day', every: 1, start: onceDate ?? today }, times: d.kind === 'rem' ? d.times : [at] });
+      setRuleKey((k) => k + 1);
+    }
+    open(x);
+  };
 
+  const extraBlocks = (
+    <>
       {repeating && (
         <ExtraBlock id="repeat" label="Повтор" onDrop={() => drop('repeat', { rule: { kind: 'once', date: d.rule.kind === 'once' ? d.rule.date : d.rule.start >= today ? d.rule.start : today } })}>
           <RuleEditor key={ruleKey} repeatOnly rule={d.rule} times={d.times} today={today} onChange={(rule, times) => set({ rule, times })} />
@@ -514,88 +583,32 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
           <textarea id="td-note" className="field" rows={3} maxLength={2000} value={d.note} onChange={(e) => set({ note: e.target.value })} />
         </ExtraBlock>
       )}
+    </>
+  );
 
-      {d.kind === 'rem' && (
-        <div className="fld" data-extra="nag">
-          <span className="label" id="td-alert">
-            Как напоминать
-          </span>
-          <div className="alert-cards" role="radiogroup" aria-labelledby="td-alert">
-            {(
-              [
-                ['once', 'Один раз', 'обычный push'],
-                ['repeat', 'Повторять', 'пока не нажму «Сделано»'],
-                ['alarm', 'Будильник', 'звонит даже без звука'],
-              ] as [Alert, string, string][]
-            ).map(([id, t, sub]) => (
-              <button key={id} type="button" role="radio" aria-checked={d.alert === id} className="alert-card" onClick={() => set({ alert: id })}>
-                <b>{t}</b>
-                <small>{sub}</small>
-              </button>
-            ))}
-          </div>
-          {d.alert !== 'once' && (
-            <div className="alert-every" role="group" aria-label="Как часто повторять">
-              {[15, 30, 60].map((n) => (
-                <button key={n} type="button" className="chip" aria-pressed={([15, 30, 60].includes(d.nag) ? d.nag : 15) === n} onClick={() => set({ nag: n })}>
-                  {n === 60 ? 'каждый час' : `каждые ${n} мин`}
-                </button>
-              ))}
-            </div>
-          )}
-          {d.alert === 'alarm' && (
-            <span className="hint" style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
-              {data.alarms_on
-                ? 'Будильник поставит команда iPhone при следующем запуске. Push тоже повторяется, пока не отметите.'
-                : 'Будильник ставит команда iPhone — настройте её один раз в Настройках → Уведомления. Пока не настроена, придёт повторяющийся push.'}
-            </span>
-          )}
-        </div>
+  const addChips = (
+    <AddChips
+      items={[
+        !phone && !repeating && !foreign && { id: 'repeat', label: 'Повтор' },
+        !shown('tags') && { id: 'tags', label: 'Метка' },
+        !phone && !shown('priority') && { id: 'priority', label: 'Важность' },
+        !shown('checklist') && data.checklists.length > 0 && { id: 'checklist', label: 'Чек-лист' },
+        !shown('note') && { id: 'note', label: 'Заметка' },
+      ]}
+      onAdd={addExtra}
+    >
+      {!phone && data.household && (
+        <button type="button" className="chip" aria-pressed={d.shared} disabled={foreign} onClick={() => set({ shared: !d.shared })}>
+          <Icon name="users" size={14} />
+          Общая для семьи
+        </button>
       )}
+    </AddChips>
+  );
 
-      <AddChips
-        items={[
-          !repeating && !foreign && { id: 'repeat', label: 'Повтор' },
-          !shown('tags') && { id: 'tags', label: 'Метка' },
-          !shown('priority') && { id: 'priority', label: 'Важность' },
-          !shown('checklist') && data.checklists.length > 0 && { id: 'checklist', label: 'Чек-лист' },
-          !shown('note') && { id: 'note', label: 'Заметка' },
-        ]}
-        onAdd={(x) => {
-          if (x === 'repeat') {
-            // Повтор — это напоминание: с выбранного дня или с сегодня, время прежнее.
-            set({ kind: 'rem', rule: { kind: 'repeat', unit: 'day', every: 1, start: onceDate ?? today }, times: d.kind === 'rem' ? d.times : [at] });
-            setRuleKey((k) => k + 1);
-          }
-          open(x);
-        }}
-      >
-        {data.household && (
-          <button type="button" className="chip" aria-pressed={d.shared} disabled={foreign} onClick={() => set({ shared: !d.shared })}>
-            <Icon name="users" size={14} />
-            Общая для семьи
-          </button>
-        )}
-      </AddChips>
+  const foreignNote = foreign && <p style={{ margin: 0, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>Общая, завёл(а) {editing!.author}. Удалить может только автор.</p>;
 
-      {d.shared && data.household && data.household.members.length > 1 && (
-        <div className="fld">
-          <label className="label" htmlFor="td-assignee">
-            Кто делает
-          </label>
-          <select id="td-assignee" className="field" value={d.assignee} onChange={(e) => set({ assignee: e.target.value })}>
-            <option value="">{d.kind === 'rem' ? 'Все — напомню каждому' : 'Все'}</option>
-            {data.household.members.map((m) => (
-              <option key={m.login} value={m.login}>
-                {m.me ? `${m.login} (вы)` : m.login}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {foreign && <p style={{ margin: 0, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>Общая, завёл(а) {editing!.author}. Удалить может только автор.</p>}
-
+  const actionsRow = (
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {editing && !foreign && (
           <button className="btn btn-danger-ghost" type="button" onClick={() => setConfirm(true)}>
@@ -612,6 +625,65 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
           {busy ? 'Сохраняем…' : editing ? 'Сохранить' : 'Добавить'}
         </button>
       </div>
+  );
+
+  // Телефон (макет 14): цветная шапка с видом дела, названием и «Когда», ниже — белые карточки.
+  const fields = phone ? (
+    <>
+      <div className="td-head">
+        <div className="td-top">
+          <button type="button" className="td-back" aria-label="Назад" onClick={onClose}>
+            <Icon name="back" size={18} />
+          </button>
+          <div className="td-kind" role="group" aria-label="Вид дела">
+            <button type="button" aria-pressed={d.kind === 'task'} disabled={foreign} onClick={() => when(null)}>
+              Без даты
+            </button>
+            <button type="button" aria-pressed={d.kind === 'rem'} disabled={foreignTask} onClick={() => d.kind !== 'rem' && when(today)}>
+              С напоминанием
+            </button>
+          </div>
+        </div>
+        {titleFld}
+        {whenFld}
+      </div>
+      <div className="td-body">
+        {aiFld}
+        {alertFld}
+        <div className="td-rows">
+          <button type="button" className="td-rowbtn" disabled={foreign} onClick={() => !repeating && addExtra('repeat')}>
+            <span>Повтор</span>
+            <span className="td-val">{repeating ? describe(d.rule) : 'не повторять'} ›</span>
+          </button>
+          <button type="button" className="td-rowbtn" onClick={() => !shown('priority') && addExtra('priority')}>
+            <span>Важность</span>
+            <span className="td-val">{d.priority ? PRIORITIES[d.priority].label.toLowerCase() : 'обычная'} ›</span>
+          </button>
+          {data.household && (
+            <button type="button" className="td-rowbtn" disabled={foreign} aria-pressed={d.shared} onClick={() => set({ shared: !d.shared })}>
+              <span>Общее с семьёй</span>
+              <span className="td-val">{d.shared ? 'да' : 'нет'}</span>
+            </button>
+          )}
+          {assigneeFld}
+        </div>
+        {extraBlocks}
+        {addChips}
+        {foreignNote}
+        {actionsRow}
+      </div>
+    </>
+  ) : (
+    <>
+      {titleFld}
+      {aiFld}
+      {whenFld}
+      {extraBlocks}
+      {alertFld}
+      {addChips}
+      {assigneeFld}
+      {foreignNote}
+      {actionsRow}
     </>
   );
 
@@ -620,7 +692,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
     return (
       <>
         <Sheet title={title} onClose={onClose}>
-          <form ref={formRef} onSubmit={save} className="task-dialog">
+          <form ref={formRef} onSubmit={save} className="task-dialog td-phone">
             {fields}
           </form>
         </Sheet>

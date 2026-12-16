@@ -211,7 +211,7 @@ function Meta({ tags, checklistId, shared, author, assignee, doneBy }: { tags: s
   );
 }
 
-export function TaskRow({ task, onOpen }: { task: Task; onOpen?: (t: Task) => void }) {
+export function TaskRow({ task, onOpen, dash }: { task: Task; onOpen?: (t: Task) => void; dash?: boolean }) {
   const { complete, undo, remove } = useTaskActions();
   const moves = useDateMoves();
   const done = !!task.done_at;
@@ -240,6 +240,12 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen?: (t: Task) => vo
       }
     >
       <div className="task-row">
+        {/* Телефон: колонка времени у дел без времени — прочерк, как в макете. */}
+        {dash && (
+          <span className="row-meta row-dash" aria-hidden="true">
+            —
+          </span>
+        )}
         {/* Кружок — отметить; текст — открыть задачу. Кнопку в label не кладём:
             диктор тогда путает, где галочка, а где «открыть». */}
         {onOpen ? (
@@ -743,7 +749,7 @@ export default function Tasks() {
   const open = (r: Reminder) => setDialog({ reminder: r });
   const row = (r: Row, overdue = false, hideDate = false) =>
     r.kind === 'task' ? (
-      <TaskRow key={r.key} task={r.task} onOpen={(t) => setDialog({ task: t })} />
+      <TaskRow key={r.key} task={r.task} onOpen={(t) => setDialog({ task: t })} dash />
     ) : (
       <ReminderRow key={r.key} occ={r.occ} date={r.date} time={r.time} onOpen={open} overdue={overdue} hideDate={hideDate} />
     );
@@ -816,7 +822,7 @@ export default function Tasks() {
         </button>
       </div>
       <HolidayNote day={day} />
-      {rowsOfDay.length === 0 ? <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>На этот день ничего нет.</p> : rowsOfDay.map((r) => row(r, false, true))}
+      {rowsOfDay.length === 0 ? <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>На этот день ничего нет.</p> : <div className="rows-card">{rowsOfDay.map((r) => row(r, false, true))}</div>}
     </section>
   ) : (
     <div className="day-groups">
@@ -841,7 +847,16 @@ export default function Tasks() {
               {g.title}
               <span className="day-count">{g.rows.length}</span>
             </summary>
-            {g.rows.map((r) => row(r))}
+            <div className="rows-card">{g.rows.map((r) => row(r))}</div>
+          </details>
+        ) : phone && g.id === 'later' ? (
+          // «Скоро» на телефоне — таблеткой, как «Когда-нибудь»: раскрыли и видно.
+          <details key={g.id} className="someday">
+            <summary className="group-title day-title">
+              {g.title}
+              <span className="day-count">{g.rows.length}</span>
+            </summary>
+            <div className="rows-card">{g.rows.map((r) => row(r))}</div>
           </details>
         ) : (
         <section key={g.id} aria-labelledby={`g-${g.id}`}>
@@ -857,7 +872,7 @@ export default function Tasks() {
               </button>
             )}
           </div>
-          {g.rows.map((r) => row(r, g.id === 'overdue'))}
+          <div className={`rows-card${g.id === 'overdue' ? ' overdue' : ''}`}>{g.rows.map((r) => row(r, g.id === 'overdue'))}</div>
         </section>
         ),
       )}
@@ -867,10 +882,12 @@ export default function Tasks() {
             <Icon name="check" size={16} />
             Сделано сегодня · {doneCount}
           </summary>
-          {doneRems.map((r) => row(r))}
-          {sortTasks(doneToday).map((t) => (
-            <TaskRow key={t.id} task={t} />
-          ))}
+          <div className="rows-card">
+            {doneRems.map((r) => row(r))}
+            {sortTasks(doneToday).map((t) => (
+              <TaskRow key={t.id} task={t} dash />
+            ))}
+          </div>
         </details>
       )}
     </div>
@@ -907,10 +924,19 @@ export default function Tasks() {
             </Link>
           )}
           {!day && <NextCard groups={groups} />}
-          {phone && <WeekStrip key="week" sel={day ?? today} today={today} onPick={pickDay} dots={dots} vacation={vac} />}
           {!day && <QuickLine />}
           {filters}
           {list}
+          {/* Телефон: неделя свёрнута в «Календарь»; выбрали день — раскрыта. */}
+          {phone && (
+            <details className="tasks-week" open={!!day || undefined}>
+              <summary>
+                <Icon name="calendar" size={16} />
+                Календарь
+              </summary>
+              <WeekStrip key="week" sel={day ?? today} today={today} onPick={pickDay} dots={dots} vacation={vac} />
+            </details>
+          )}
         </div>
         {!phone && (
           <aside className="tasks-side">
