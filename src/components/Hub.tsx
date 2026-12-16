@@ -24,6 +24,7 @@ import { Icon } from './icons';
 import { useKitchen } from './Kitchen';
 import { dayHead, WeekStrip } from './MiniCalendar';
 import { noteTitle } from './Notes';
+import { useIsPhone } from './Phone';
 import { useReminderActions } from './reminderActions';
 import { useTaskActions } from './Tasks';
 import { useWeather } from './Weather';
@@ -111,7 +112,7 @@ function PushNudge({ toast }: { toast: (m: string) => void }) {
     }
   };
   return (
-    <div className="hub-nudge" role="status">
+    <div className="hub-nudge hub-push" role="status">
       <Icon name="bell" size={18} />
       <span className="hub-nudge-t">{state === 'denied' ? 'Уведомления запрещены' : 'Уведомления выключены'}</span>
       {state === 'off' ? (
@@ -140,9 +141,15 @@ function LateBanner() {
   const names = late.slice(0, 2).join(', ') + (late.length > 2 ? ` и ещё ${late.length - 2}` : '');
   return (
     <Link className="hub-nudge hub-late" href="/tasks" role="status">
-      <Icon name="bell" size={18} />
+      <span className="hub-dk" aria-hidden="true">
+        <Icon name="bell" size={18} />
+      </span>
+      {/* Телефон: красная точка и одна строка, как в макете. */}
+      <span className="hub-dot hub-m" aria-hidden="true" />
       <span className="hub-nudge-t">
-        <b>Просрочено: {late.length}</b> · {names}
+        <b className="hub-dk">Просрочено: {late.length}</b>
+        <span className="hub-dk"> · {names}</span>
+        <span className="hub-m">Просрочено: {names}</span>
       </span>
       <Icon name="arrow" size={16} />
     </Link>
@@ -165,7 +172,7 @@ function useMoneyState(): MoneyState | null {
 }
 
 export default function Hub() {
-  const { data, now, toast } = useApp();
+  const { data, now, toast, openSearch } = useApp();
   const router = useRouter();
   const m = useMoneyState();
   const { city, w } = useWeather();
@@ -262,19 +269,30 @@ export default function Hub() {
       />
       <header className="hub-head">
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="hub-date">{dayText.charAt(0).toUpperCase() + dayText.slice(1)}</div>
-          {/* Время до секунды — крупно, как в новом дизайне; приветствие — для читалки экрана. */}
+          <div className="hub-date">
+            {dayText.charAt(0).toUpperCase() + dayText.slice(1)}
+            {city && w && <span className="hub-m"> · {temp(w.now.temp)}</span>}
+          </div>
+          {/* Компьютер: время до секунды — крупно, приветствие — для читалки экрана. Телефон: приветствие крупно, без часов. */}
           <HubClock />
-          <h1 className="sr-only">{greeting(now.getHours())}</h1>
+          <h1 className="sr-only hide-phone">{greeting(now.getHours())}</h1>
+          <h1 className="hub-hello hub-m">{greeting(now.getHours())}</h1>
         </div>
         {city && w && (
-          <span className="hub-weather" title={w.now.label}>
+          <span className="hub-weather hub-dk" title={w.now.label}>
             <Icon name={w.now.icon} size={22} />
             <b className="display">{temp(w.now.temp)}</b>
           </span>
         )}
-        <Link className="icon-btn bare" href="/settings/home" aria-label="Настроить главную" title="Настроить главную">
+        <Link className="icon-btn bare hub-dk" href="/settings/home" aria-label="Настроить главную" title="Настроить главную">
           <Icon name="edit" />
+        </Link>
+        {/* Телефон: поиск (единственный вход в него) и круглая кнопка профиля → настройки. */}
+        <button className="hub-round hub-m" type="button" aria-label="Поиск" onClick={openSearch}>
+          <Icon name="search" size={20} />
+        </button>
+        <Link className="hub-round hub-avatar hub-m" href="/settings" aria-label="Настройки" title="Настройки">
+          {(data.login ?? '').trim().charAt(0).toUpperCase() || <Icon name="settings" size={20} />}
         </Link>
       </header>
 
@@ -283,7 +301,7 @@ export default function Hub() {
       <LateBanner />
       {/* В воскресенье вечером и в понедельник — ссылка на итоги недели. */}
       {((now.getDay() === 0 && now.getHours() >= 17) || now.getDay() === 1) && (
-        <Link className="hub-nudge" href="/week" style={{ textDecoration: 'none', paddingRight: 12 }}>
+        <Link className="hub-nudge hub-weeklink" href="/week" style={{ textDecoration: 'none', paddingRight: 12 }}>
           <Icon name="chart" size={18} />
           <span className="hub-nudge-t">Итоги недели</span>
           <Icon name="arrow" size={16} />
@@ -340,6 +358,11 @@ export default function Hub() {
           <Fragment key={t.id}>{tile(t.id, t.size === 'w')}</Fragment>
         ))}
       </div>
+
+      {/* Телефон: шестерёнка из шапки переехала вниз. */}
+      <Link className="hub-cfg hub-m" href="/settings/home">
+        Настроить главную
+      </Link>
     </div>
   );
 }
@@ -415,7 +438,7 @@ function HubStats({ hasMoney, m }: { hasMoney: boolean; m: MoneyState | null }) 
         </Link>
       )}
       <Link href="/tasks" className="hub-stat">
-        <span>дела</span>
+        <span>дел осталось</span>
         <b className="mono">
           {left}/{left + doneToday}
         </b>
@@ -444,6 +467,7 @@ function Lbl({ icon, tone, children }: { icon: string; tone?: 'blue' | 'warm'; c
 
 function TodayTile({ wide }: { wide: boolean }) {
   const { data, now, toast } = useApp();
+  const phone = useIsPhone();
   const today = localDay(now);
   const [picked, setPicked] = useState<string | null>(null);
   const [summary, setSummary] = useState<{ day: string; text: string } | null>(null);
@@ -456,9 +480,10 @@ function TodayTile({ wide }: { wide: boolean }) {
   const rows: Row[] = [...(groups.find((g) => g.id === 'overdue')?.rows ?? []), ...(groups.find((g) => g.id === 'today')?.rows ?? [])].filter((r) => (r.kind === 'rem' ? !r.occ.done : !r.task.done_at));
   // Дел на день мало — добавим важные задачи без срока.
   const extra = (groups.find((g) => g.id === 'none')?.rows ?? []).filter((r) => r.kind === 'task' && !r.task.done_at).sort((a, b) => (b.kind === 'task' ? b.task.priority : 0) - (a.kind === 'task' ? a.task.priority : 0));
-  const shown = [...rows, ...extra].slice(0, wide ? 4 : 3);
+  const shown = [...rows, ...extra].slice(0, phone || !wide ? 3 : 4);
   const more = rows.length + extra.length - shown.length;
   const doneToday = data.done.length + data.tasksDoneToday.length;
+  const total = left + doneToday;
   const tasks = useTaskActions();
   const rem = useReminderActions();
   const other = day === today ? [] : dots(day);
@@ -483,9 +508,23 @@ function TodayTile({ wide }: { wide: boolean }) {
     <section className={cls(wide, ' today')} aria-label="Сегодня">
       <Link className="hub-lbl" href="/tasks">
         <Lbl icon="tasks" tone="blue">
-          {day === today ? 'Сегодня' : dayHead(day, today)}
+          {day === today ? (
+            <>
+              <span className="hub-dk">Сегодня</span>
+              <span className="hub-m">Дела на сегодня</span>
+            </>
+          ) : (
+            dayHead(day, today)
+          )}
         </Lbl>
-        <span style={{ marginLeft: 'auto' }}>{day !== today ? '' : left ? `осталось ${left}` : doneToday ? 'всё сделано' : ''}</span>
+        <span className="hub-dk" style={{ marginLeft: 'auto' }}>
+          {day !== today ? '' : left ? `осталось ${left}` : doneToday ? 'всё сделано' : ''}
+        </span>
+        {day === today && total > 0 && (
+          <span className="hub-m hub-cnt">
+            {doneToday} из {total}
+          </span>
+        )}
       </Link>
       <div className="hub-week">
         <WeekStrip key="week" sel={day} today={today} onPick={(d) => setPicked(d === today ? null : d)} dots={dots} />
@@ -544,6 +583,11 @@ function TodayTile({ wide }: { wide: boolean }) {
           </Link>
         ))
       )}
+      {day === today && total > 0 && (
+        <span className="bar hub-m hub-pbar" aria-hidden="true">
+          <i style={{ width: `${Math.round((doneToday / total) * 100)}%` }} />
+        </span>
+      )}
       {data.ai &&
         (text ? (
           <p className="hub-summary">{text}</p>
@@ -591,7 +635,7 @@ function ShoppingTile({ wide }: { wide: boolean }) {
   const items = data.items.filter((i) => i.checklist_id === data.kitchen.shopping_id && !i.done);
   const n = wide ? 6 : 3;
   return (
-    <Link className={cls(wide, ' t-kitchen')} href="/kitchen?tab=shopping">
+    <Link className={cls(wide, ' t-kitchen shop')} href="/kitchen?tab=shopping">
       <span className="hub-lbl">
         <Lbl icon="cart" tone="blue">
           Купить

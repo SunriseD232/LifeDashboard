@@ -1,1 +1,265 @@
 /* Макет «Итог · Б»: hub (только телефон, ≤860px). */
+
+/* Элементы только для телефона: на компьютере их нет. */
+.hub-m {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .hub-m {
+    display: revert;
+  }
+  .hub-dk,
+  .hub .hub-clock,
+  .hub-week {
+    display: none !important;
+  }
+  .hub {
+    gap: 12px;
+  }
+
+  /* Порядок сверху вниз, как в макете: шапка, приглашения, плитки, сводка,
+     «Просрочено»; всё остальное (быстрые кнопки, итоги недели, уведомления) — ниже. */
+  .hub > * {
+    order: 1;
+  }
+  .hub > .hub-weeklink {
+    order: 6;
+  }
+  .hub > .hub-head {
+    order: 0;
+  }
+  .hub > .hub-grid {
+    order: 2;
+  }
+  .hub > .hub-stats {
+    order: 3;
+  }
+  .hub > .hub-late {
+    order: 4;
+  }
+  .hub > .hub-quick {
+    order: 7;
+  }
+  .hub > .hub-push {
+    order: 8;
+  }
+  .hub > .hub-cfg {
+    order: 9;
+  }
+
+  /* Шапка: «Сб, 12 декабря», крупное приветствие, поиск и профиль справа. */
+  .hub-head {
+    gap: 8px;
+    padding: 0 4px;
+  }
+  .hub-date {
+    font-size: calc(14px * var(--fs));
+  }
+  .hub-hello {
+    margin: 2px 0 0;
+    font-size: calc(30px * var(--fs));
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .hub-round {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 800;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .hub-round.hub-avatar {
+    background: var(--capsule);
+    color: #fff;
+  }
+
+  /* Плитки 2×2: радиус 24, высота от 128, крупное значение прижато вниз. */
+  .hub-grid {
+    gap: 12px;
+  }
+  .hub-tile {
+    gap: 6px;
+    min-height: 128px;
+    padding: 16px;
+    border: 0;
+    border-radius: 24px;
+  }
+  .hub-tile .hub-ico {
+    display: none;
+  }
+  .hub-tile .hub-lbl {
+    font-size: calc(14px * var(--fs));
+    font-weight: 700;
+  }
+  .hub-tile .hub-big {
+    margin-top: auto;
+    font-size: calc(26px * var(--fs));
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .hub-tile .hub-big.small {
+    font-size: calc(22px * var(--fs));
+    line-height: 1.15;
+  }
+  .hub-tile .hub-sub {
+    font-size: calc(13px * var(--fs));
+  }
+  /* «Купить» — белая плитка (в разметке у неё класс кухни, перекрашиваем). */
+  .hub-tile.t-kitchen.shop {
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .hub-tile.t-kitchen.shop :is(.hub-lbl, .hub-sub) {
+    color: var(--muted);
+  }
+  .hub-tile.t-kitchen.shop .hub-big {
+    color: var(--ink);
+  }
+
+  /* «Дела на сегодня» — большая синяя карточка; тап по ней — в «Дела». */
+  .hub-tile.today {
+    position: relative;
+    gap: 12px;
+    min-height: 0;
+    padding: 18px;
+    border-radius: 26px;
+    background: var(--sec-tasks);
+    color: #fff;
+  }
+  .hub-tile.today .hub-lbl {
+    justify-content: space-between;
+    color: #fff;
+    opacity: 0.9;
+  }
+  /* Ссылка в заголовке растягивается на всю карточку, а галочки и ссылки дел — выше неё. */
+  .hub-tile.today .hub-lbl::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .hub-tile.today .hub-task,
+  .hub-tile.today .hub-more,
+  .hub-tile.today .hub-summary,
+  .hub-tile.today .btn {
+    position: relative;
+    z-index: 1;
+  }
+  .hub-cnt {
+    margin-left: auto;
+  }
+  .hub-tile.today .hub-task {
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    border: 0;
+    font-size: calc(17px * var(--fs));
+    font-weight: 600;
+  }
+  .hub-tile.today .hub-box {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    border-color: rgb(255 255 255 / 0.7);
+    border-radius: 8px;
+  }
+  .hub-tile.today .hub-box:hover {
+    border-color: #fff;
+  }
+  .hub-tile.today .hub-tt {
+    color: #fff;
+  }
+  .hub-tile.today .hub-tt b {
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .hub-tile.today .hub-tt small {
+    display: none;
+  }
+  .hub-tile.today .hub-when {
+    padding: 0;
+    font-size: calc(14px * var(--fs));
+    font-weight: 500;
+    color: #fff;
+    opacity: 0.85;
+  }
+  .hub-tile.today .hub-sub,
+  .hub-tile.today .hub-more {
+    color: rgb(255 255 255 / 0.85);
+  }
+  .hub-tile.today .hub-summary {
+    background: rgb(255 255 255 / 0.16);
+    color: #fff;
+  }
+  .hub-tile.today .btn-ghost {
+    border-color: rgb(255 255 255 / 0.5);
+    background: transparent;
+    color: #fff;
+  }
+  .hub-pbar {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.25);
+  }
+  .hub-pbar > i {
+    height: 6px;
+    border-radius: 3px;
+    background: #fff;
+  }
+
+  /* Три мини-карточки: подпись и значение моно-шрифтом. */
+  .hub-stat {
+    border-radius: 20px;
+  }
+  .hub-stat b {
+    font-family: var(--font-mono), ui-monospace, monospace;
+  }
+
+  /* «Просрочено» — белая строка с красной точкой, а не красный баннер. */
+  .hub-late {
+    min-height: 0;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: calc(15px * var(--fs));
+    font-weight: 600;
+  }
+  .hub-late .hub-nudge-t {
+    color: var(--ink);
+  }
+  .hub-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--danger);
+  }
+
+  /* Быстрые кнопки, итоги недели, уведомления — внизу, спокойнее. */
+  .hub-quick {
+    padding: 4px 0;
+  }
+  .hub-cfg {
+    align-self: center;
+    padding: 8px 12px;
+    color: var(--muted);
+    font-size: calc(13px * var(--fs));
+    font-weight: 600;
+    text-decoration: none;
+  }
+}

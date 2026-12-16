@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { blobToDataUrl, handOffReceipt, pickMime } from '@/lib/audio';
@@ -18,6 +19,14 @@ export interface ComposerStart {
 
 type Phase = 'edit' | 'busy' | 'rec' | 'review';
 
+/** «Быстро, без ИИ»: те же переходы, что у быстрых кнопок главной (Hub.tsx GO). */
+const QUICK = [
+  { id: 'task', label: 'Дело', icon: 'tasks', sec: 'var(--sec-tasks)', href: '/tasks?new=1' },
+  { id: 'op', label: 'Трата', icon: 'wallet', sec: 'var(--sec-money)', href: '/money?new=op' },
+  { id: 'buy', label: 'Покупка', icon: 'cart', sec: 'var(--sec-kitchen)', href: '/kitchen?tab=shopping' },
+  { id: 'gym', label: 'Подход', icon: 'dumbbell', sec: 'var(--sec-gym)', href: '/workouts' },
+];
+
 /**
  * «Записать» с главной: фраза, длинный текст или голос → дела, напоминания,
  * заметки, покупки и траты. Разбирает и сохраняет сервер (src/server/api/hub.ts);
@@ -25,6 +34,7 @@ type Phase = 'edit' | 'busy' | 'rec' | 'review';
  */
 export default function Composer({ start, onClose, onOpenMoney }: { start: ComposerStart; onClose: (saved: boolean) => void; onOpenMoney: () => void }) {
   const { reload, toast } = useApp();
+  const router = useRouter();
   const today = localDay();
   const [text, setText] = useState(start.text ?? '');
   const [phase, setPhase] = useState<Phase>(start.voice ? 'rec' : start.text ? 'busy' : 'edit');
@@ -138,8 +148,26 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
 
   const on = items.filter((i) => !i.off).length;
 
+  // Быстрое действие без ИИ: закрыть окно и открыть нужный экран (и запомнить для порядка кнопок на главной).
+  const quick = (q: (typeof QUICK)[number]) => {
+    api('hub/use', 'POST', { id: q.id, hour: new Date().getHours() }).catch(() => undefined);
+    onClose(false);
+    router.push(q.href);
+  };
+
   return (
-    <Sheet title={phase === 'review' ? `Нашёл ${items.length} ${items.length === 1 ? 'запись' : items.length < 5 ? 'записи' : 'записей'}` : 'Записать'} onClose={close}>
+    <Sheet
+      title={phase === 'review' ? `Нашёл ${items.length} ${items.length === 1 ? 'запись' : items.length < 5 ? 'записи' : 'записей'}` : 'Записать или спросить'}
+      onClose={close}
+      actions={
+        phase === 'review' ? (
+          <button className="cmp-edit cmp-m" type="button" onClick={() => setPhase('edit')}>
+            Изменить текст
+          </button>
+        ) : undefined
+      }
+    >
+      <div className="cmp-root">
       <input
         ref={photo}
         type="file"
@@ -184,8 +212,11 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
             parse(text);
           }}
         >
-          <label htmlFor="cmp-text" className="sr-only">
+          <label htmlFor="cmp-text" className="sr-only cmp-dk">
             Что записать
+          </label>
+          <label htmlFor="cmp-text" className="cmp-lbl cmp-m">
+            Что угодно одной фразой
           </label>
           <textarea
             id="cmp-text"
@@ -197,10 +228,10 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
             onChange={(e) => setText(e.target.value)}
           />
           <div className="cmp-tools">
-            <button className="icon-btn bare" type="button" aria-label="Фото чека" disabled={phase === 'busy'} onClick={() => photo.current?.click()}>
+            <button className="icon-btn bare cmp-cam" type="button" aria-label="Фото чека" disabled={phase === 'busy'} onClick={() => photo.current?.click()}>
               <Icon name="camera" size={22} />
             </button>
-            <button className="icon-btn bare" type="button" aria-label="Надиктовать" disabled={phase === 'busy'} onClick={record}>
+            <button className="icon-btn bare cmp-mic" type="button" aria-label="Надиктовать" disabled={phase === 'busy'} onClick={record}>
               <Icon name="mic" size={22} />
             </button>
             <button className="btn btn-primary cmp-go" type="submit" disabled={phase === 'busy' || !text.trim()}>
@@ -208,6 +239,26 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
             </button>
           </div>
         </form>
+      )}
+
+      {/* Телефон: быстрые действия без ИИ и подсказка (на компьютере — быстрые кнопки главной). */}
+      {(phase === 'edit' || phase === 'busy') && (
+        <>
+          <div className="cmp-m cmp-quick">
+            <div className="cmp-sec">Быстро, без ИИ</div>
+            <div className="cmp-qgrid">
+              {QUICK.map((q) => (
+                <button key={q.id} type="button" className="cmp-q" disabled={phase === 'busy'} onClick={() => quick(q)}>
+                  <span className="cmp-qi" style={{ background: q.sec }} aria-hidden="true">
+                    <Icon name={q.icon} size={18} />
+                  </span>
+                  {q.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="cmp-m cmp-hint">Пишите как удобно: «Кофе 350, завтра в 9 позвонить врачу, купить молоко». Можно длинным текстом или голосом — всё разложится по разделам.</p>
+        </>
       )}
 
       {error && (
@@ -218,14 +269,15 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
 
       {phase === 'review' && (
         <>
+          <p className="cmp-m cmp-quote">«{text}»</p>
           {said && (
-            <p className="cmp-said">
+            <p className="cmp-said cmp-dk">
               <span className="muted">Вы сказали</span> «{said}»
             </p>
           )}
           <ul className="cmp-list">
             {items.map((it, i) => (
-              <li key={i} className={`cmp-item${it.off ? ' off' : ''}`}>
+              <li key={i} className={`cmp-item k-${it.type === 'reminder' ? 'task' : it.type}${it.off ? ' off' : ''}`}>
                 <ItemView it={it} today={today} />
                 <button
                   className="icon-btn bare"
@@ -239,16 +291,18 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
               </li>
             ))}
           </ul>
-          <div className="cmp-actions">
-            <button className="btn btn-ghost" type="button" onClick={() => setPhase('edit')}>
+          <div className="cmp-actions cmp-review-actions">
+            <button className="btn btn-ghost cmp-dk" type="button" onClick={() => setPhase('edit')}>
               Изменить текст
             </button>
-            <button className="btn btn-primary" type="button" style={{ flex: 1 }} disabled={!on} onClick={save}>
+            <button className="btn btn-primary cmp-save" type="button" style={{ flex: 1 }} disabled={!on} onClick={save}>
               {on > 1 ? `Сохранить все (${on})` : 'Сохранить'}
             </button>
+            <span className="cmp-m cmp-tip">Снимите галочку у того, что не нужно.</span>
           </div>
         </>
       )}
+      </div>
     </Sheet>
   );
 }
@@ -266,7 +320,7 @@ function ItemView({ it, today }: { it: HubItem; today: string }) {
         <div className="cmp-t">
           <small>Деньги · {d.kind === 'income' ? 'доход' : 'расход'}</small>
           <b>{d.payee || 'Без названия'}</b>
-          {d.day && d.day !== today && <span>{new Date(`${d.day}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</span>}
+          {d.day && d.day !== today && <span className="cmp-chip">{new Date(`${d.day}T12:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</span>}
         </div>
         <span className="mono cmp-amt">{money(sign * (d.amount_minor ?? 0), d.currency ?? 'RUB', { sign: true })}</span>
       </div>
@@ -277,13 +331,22 @@ function ItemView({ it, today }: { it: HubItem; today: string }) {
   const extra = (it.type === 'task' || it.type === 'reminder') && (it.note || it.subtasks.length) ? it : null;
   return (
     <div className="cmp-body">
-      <span className={`cmp-dest${it.type === 'shopping' ? ' warm' : ' blue'}`} aria-hidden="true">
+      <span className={`cmp-dest${it.type === 'shopping' ? ' warm' : it.type === 'note' ? ' blue note' : ' blue'}`} aria-hidden="true">
         <Icon name={l.icon} size={18} />
       </span>
       <div className="cmp-t">
         <small>{where}</small>
         <b>{l.text}</b>
-        {l.meta && <span>{l.meta}</span>}
+        {l.meta && <span className="cmp-dk">{l.meta}</span>}
+        {l.meta && (
+          <span className="cmp-m cmp-chips">
+            {l.meta.split(' · ').map((c, k) => (
+              <span key={k} className="cmp-chip">
+                {c}
+              </span>
+            ))}
+          </span>
+        )}
         {extra && extra.subtasks.length > 0 && (
           <ul className="cmp-subs">
             {extra.subtasks.slice(0, 6).map((s, i) => (

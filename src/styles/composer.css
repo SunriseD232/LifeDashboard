@@ -1,1 +1,293 @@
 /* Макет «Итог · Б»: composer (только телефон, ≤860px). */
+
+.cmp-m {
+  display: none;
+}
+/* Обёртка содержимого окна: те же колонка и отступы, что у самого окна. */
+.cmp-root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .cmp-m {
+    display: revert;
+  }
+  .cmp-dk {
+    display: none !important;
+  }
+
+  /* Окно: серый фон раздела, скругление 30, высота почти до верха экрана (над клавиатурой — как было). */
+  .sheet:has(.cmp-root) {
+    padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+    border-radius: 30px 30px 0 0;
+    background: var(--ground);
+  }
+  .sheet:has(.cmp-root)::before {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--line-strong, var(--line));
+  }
+  html:not(.kb-open) .sheet:has(.cmp-root) {
+    min-height: calc(100dvh - 150px);
+    max-height: calc(100dvh - 40px);
+  }
+  html:not(.kb-open) .sheet:has(.cmp-review-actions) {
+    min-height: calc(100dvh - 70px);
+  }
+  .sheet:has(.cmp-root) .sheet-head h2 {
+    font-size: calc(24px * var(--fs)) !important;
+    font-weight: 800;
+  }
+  .sheet:has(.cmp-root) .sheet-head .icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .cmp-edit {
+    padding: 8px 4px;
+    border: 0;
+    background: none;
+    color: var(--sec);
+    font: inherit;
+    font-size: calc(14px * var(--fs));
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* Поле: белая карточка в рамке цвета раздела, внизу — микрофон, камера и «Разобрать». */
+  .cmp-compose {
+    gap: 12px;
+    padding: 16px;
+    border: 2px solid var(--sec);
+    border-radius: 22px;
+    background: var(--surface);
+  }
+  .cmp-lbl {
+    font-size: calc(12px * var(--fs));
+    font-weight: 800;
+    color: var(--sec);
+  }
+  .cmp-text {
+    min-height: 0;
+    padding: 0;
+    font-size: max(16px, calc(18px * var(--fs)));
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .cmp-tools {
+    gap: 8px;
+    padding: 0;
+  }
+  .cmp-tools .icon-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    background: var(--soft);
+    color: var(--ink);
+  }
+  .cmp-mic {
+    order: 1;
+  }
+  .cmp-cam {
+    order: 2;
+  }
+  .cmp-go {
+    order: 3;
+    flex: 1;
+    height: 48px;
+    min-height: 48px;
+    margin-left: 0;
+    border-radius: 16px;
+    background: var(--sec);
+    border-color: var(--sec);
+    font-size: calc(16px * var(--fs));
+    font-weight: 800;
+  }
+
+  /* «Быстро, без ИИ». */
+  .cmp-quick {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .cmp-sec {
+    padding: 0 6px;
+    font-size: calc(13px * var(--fs));
+    font-weight: 800;
+    color: var(--muted);
+  }
+  .cmp-qgrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cmp-q {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 4px;
+    border: 0;
+    border-radius: 18px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: calc(12px * var(--fs));
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .cmp-qi {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    color: #fff;
+  }
+  .cmp-hint {
+    margin: auto 0 0;
+    padding: 12px 14px;
+    border-radius: 18px;
+    background: color-mix(in srgb, var(--sec) 12%, var(--surface));
+    color: var(--sec);
+    font-size: calc(13px * var(--fs));
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  /* «Нашёл N записей». */
+  .cmp-quote {
+    margin: 0;
+    padding: 0 2px;
+    color: var(--muted);
+    font-size: calc(14px * var(--fs));
+    line-height: 1.4;
+  }
+  .cmp-list {
+    gap: 12px;
+  }
+  .cmp-item {
+    --c: var(--sec-tasks);
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--surface);
+  }
+  .cmp-item.k-money {
+    --c: var(--sec-money);
+  }
+  .cmp-item.k-shopping {
+    --c: var(--sec-kitchen);
+  }
+  .cmp-item.k-note {
+    --c: var(--sec-notes);
+  }
+  .cmp-dest,
+  .cmp-dest.blue,
+  .cmp-dest.warm {
+    width: 34px;
+    height: 34px;
+    background: var(--c);
+    color: #fff;
+  }
+  .cmp-t small {
+    font-size: calc(12px * var(--fs));
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--c);
+  }
+  .cmp-t b {
+    font-size: calc(17px * var(--fs));
+    font-weight: 700;
+  }
+  .cmp-amt {
+    padding-top: 12px;
+    font-size: calc(17px * var(--fs));
+    font-weight: 700;
+  }
+  .cmp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .cmp-t .cmp-chip,
+  .cmp-chip {
+    display: inline-block;
+    align-self: flex-start;
+    margin-top: 4px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--muted);
+    font-size: calc(13px * var(--fs));
+    font-weight: 700;
+  }
+  .cmp-chips .cmp-chip {
+    margin-top: 0;
+  }
+  /* Галочка справа: квадрат цвета типа; снята — пустой контур. */
+  .cmp-item > .icon-btn {
+    position: relative;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    min-width: 0;
+    margin-top: 4px;
+    padding: 0;
+    border-radius: 8px;
+    background: var(--c);
+    color: #fff;
+  }
+  .cmp-item > .icon-btn::before {
+    content: '';
+    position: absolute;
+    inset: -9px;
+  }
+  .cmp-item > .icon-btn svg {
+    display: none;
+  }
+  .cmp-item > .icon-btn::after {
+    content: '✓';
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .cmp-item.off > .icon-btn {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--line-strong, var(--line));
+  }
+  .cmp-item.off > .icon-btn::after {
+    content: '';
+  }
+
+  .cmp-review-actions {
+    flex-wrap: wrap;
+    margin-top: auto;
+  }
+  .cmp-save {
+    height: 56px;
+    border-radius: 18px;
+    background: var(--capsule);
+    border-color: var(--capsule);
+    color: #fff;
+    font-size: calc(17px * var(--fs));
+    font-weight: 800;
+  }
+  .cmp-tip {
+    flex: 1 0 100%;
+    text-align: center;
+    color: var(--muted);
+    font-size: calc(13px * var(--fs));
+  }
+}
