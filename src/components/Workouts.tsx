@@ -4,7 +4,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { localDay, plural } from '@/lib/dates';
-import { WEEKDAY_SHORT } from '@/lib/recur';
+import { latestRecords, recordsIn, streakDays, weekCells, weekDone } from '@/lib/gymView';
+import { WEEKDAY_SHORT, weekday } from '@/lib/recur';
 import {
   beatTarget,
   COMMON_EXERCISES,
@@ -117,21 +118,25 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
     );
 
   const lastSet = e.sets[e.sets.length - 1];
+  const submit = () => {
+    if (Number(reps) >= 1) log(weight, reps);
+  };
   return (
-    <section className="ex-card" aria-label={name}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <section className={`ex-card${w.finished_at ? '' : ' ex-live'}`} aria-label={name}>
+      <div className="ex-top" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 'calc(16px * var(--fs))', flex: 1, minWidth: 0 }}>{name}</h3>
         <button className="icon-btn bare" type="button" style={{ width: 32, height: 32 }} aria-label={`Убрать «${name}»`} onClick={() => (e.sets.length ? setConfirm(true) : removeExercise())}>
           <Icon name="x" size={16} />
         </button>
       </div>
       {(plan || last) && (
-        <span style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)', marginTop: -6 }}>
+        <span className="ex-sub" style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)', marginTop: -6 }}>
           {plan && `план ${plan.sets} × ${plan.reps}${plan.weight ? ` по ${fmtW(plan.weight)} кг` : ''}`}
           {plan && last && ' · '}
           {last && `прошлый раз ${setLabel(last.best)}`}
         </span>
       )}
+      <div className="ex-sets">
       {e.sets.length > 0 && (
         <div className="set head" aria-hidden="true">
           <span>Подх.</span>
@@ -147,10 +152,10 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
             <span className="mono" style={{ color: 'var(--muted)' }}>
               {i + 1}
             </span>
-            <span className="mono" style={{ fontWeight: 500 }}>
+            <span className="mono set-w" style={{ fontWeight: 500 }}>
               {s.weight === null ? 'свой вес' : `${fmtW(s.weight)} кг`}
             </span>
-            <span className="mono">× {s.reps}</span>
+            <span className="mono set-r">× {s.reps}</span>
             <span style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 4 }}>
               {rec && (
                 <span className="chip chip-warm" title="Лучше, чем было раньше">
@@ -158,6 +163,7 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
                   рекорд
                 </span>
               )}
+              {!rec && lastSets[i] && lastSets[i].weight === s.weight && lastSets[i].reps === s.reps && <span className="set-same gym-m">как прошлый</span>}
               <button className="icon-btn bare" type="button" style={{ width: 32, height: 32 }} aria-label={`Удалить подход ${i + 1}`} onClick={() => removeSet(s)}>
                 <Icon name="trash" size={14} />
               </button>
@@ -165,12 +171,22 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
           </div>
         );
       })}
+      {!w.finished_at && ref && target && (
+        <div className="set plan gym-m">
+          <span className="mono" style={{ color: 'var(--muted)' }}>
+            {e.sets.length + 1}
+          </span>
+          <span className="mono set-plan">{setLabel(target)}</span>
+          <span className="set-goal">цель · побей {ref.reps}</span>
+        </div>
+      )}
+      </div>
       {!w.finished_at && (
         <form
           className="set new"
           onSubmit={(ev) => {
             ev.preventDefault();
-            if (Number(reps) >= 1) log(weight, reps);
+            submit();
           }}
         >
           <span className="mono" style={{ color: 'var(--muted)' }}>
@@ -195,7 +211,12 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
             <button type="button" aria-label="Вес меньше на 2,5 кг" onClick={() => setWeight(bump(weight, -2.5))}>
               −
             </button>
-            <span className="mono">{weight.trim() ? `${weight} кг` : 'свой вес'}</span>
+            <span className="mono hide-phone">{weight.trim() ? `${weight} кг` : 'свой вес'}</span>
+            <label className="ex-val gym-m">
+              <span className="sr-only">Вес, кг</span>
+              <input className="mono" inputMode="decimal" placeholder="свой" value={weight} onChange={(ev) => setWeight(ev.target.value)} />
+              <small>кг</small>
+            </label>
             <button type="button" aria-label="Вес больше на 2,5 кг" onClick={() => setWeight(bump(weight, 2.5))}>
               +
             </button>
@@ -204,7 +225,12 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
             <button type="button" aria-label="Меньше повторов" onClick={() => setReps(String(Math.max(1, (Number(reps) || 1) - 1)))}>
               −
             </button>
-            <span className="mono">× {reps || '—'}</span>
+            <span className="mono hide-phone">× {reps || '—'}</span>
+            <label className="ex-val gym-m">
+              <span className="sr-only">Повторы</span>
+              <input className="mono" inputMode="numeric" value={reps} onChange={(ev) => setReps(ev.target.value.replace(/\D/g, ''))} />
+              <small>повт.</small>
+            </label>
             <button type="button" aria-label="Больше повторов" onClick={() => setReps(String((Number(reps) || 0) + 1))}>
               +
             </button>
@@ -212,7 +238,7 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
         </div>
       )}
       {!w.finished_at && (ref || lastSet) && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="ex-quick" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           {ref && target && (
             <span className="ex-goal" title="Цель — немного лучше, чем этот же подход в прошлый раз">
               прошлый раз {setLabel(ref)} · цель {setLabel(target)}
@@ -233,6 +259,10 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
               }}
             >
               Побить
+              <span className="gym-m">
+                : {target.weight === null ? '' : `${fmtW(target.weight)} × `}
+                {target.weight === null ? `× ${target.reps}` : target.reps}
+              </span>
             </button>
           )}
           {lastSet && !ref && (
@@ -241,6 +271,11 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
             </button>
           )}
         </div>
+      )}
+      {!w.finished_at && (
+        <button className="ex-log gym-m" type="button" onClick={submit}>
+          Записать подход
+        </button>
       )}
       {confirm && (
         <Confirm
@@ -267,13 +302,16 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
   const [tick, setTick] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const [saving, setSaving] = useState<number[] | null>(null);
+  const phone = useIsPhone();
+  // Идёт ли тренировка «в зале» (телефон): в шапке бежит время тренировки.
+  const live = phone && !w.finished_at;
 
   // Таймер отдыха: секунды с последнего записанного подхода.
   useEffect(() => {
-    if (lastAt === null) return;
+    if (lastAt === null && !live) return;
     const t = setInterval(() => setTick((x) => x + 1), 1000);
     return () => clearInterval(t);
-  }, [lastAt]);
+  }, [lastAt, live]);
   const rest = lastAt === null ? null : Math.floor((Date.now() - lastAt) / 1000);
   void tick;
 
@@ -310,16 +348,85 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
   const suggestions = [...new Set([...gym.exercises.map((e) => e.name), ...COMMON_EXERCISES])];
   const sets = w.exercises.reduce((n, e) => n + e.sets.length, 0);
   // В зале на телефоне — по одному упражнению на экран, листаем кнопками.
-  const phone = useIsPhone();
-  const focus = phone && !w.finished_at && w.exercises.length > 1;
+  const focus = phone && !w.finished_at && w.exercises.length > 0;
   const [idx, setIdx] = useState(0);
   const cur = Math.min(idx, w.exercises.length - 1);
   const shownEx = focus ? w.exercises.slice(cur, cur + 1) : w.exercises;
   const exName_ = (i: number) => names.get(w.exercises[i]?.exercise_id) ?? 'Упражнение';
 
+  // Шапка «В зале»: название упражнения и «прошлый раз, пн: 80×6 · 80×6».
+  const curEx = live && w.exercises.length ? w.exercises[cur] : null;
+  const curLast = curEx ? lastTime(gym.workouts, curEx.exercise_id, w) : null;
+  const short = (x: { weight: number | null; reps: number }) => (x.weight === null ? `×${x.reps}` : `${fmtW(x.weight)}×${x.reps}`);
+  // Время тренировки «м:сс» (с часами — «ч:мм:сс»); тик раз в секунду.
+  void tick;
+  const elapsedSec = Math.max(0, Math.floor((Date.now() - Date.parse(w.started_at.replace(' ', 'T') + 'Z')) / 1000));
+  const elapsed = `${elapsedSec >= 3600 ? `${Math.floor(elapsedSec / 3600)}:` : ''}${String(Math.floor((elapsedSec % 3600) / 60)).padStart(elapsedSec >= 3600 ? 2 : 1, '0')}:${String(elapsedSec % 60).padStart(2, '0')}`;
+
+  const menu = (
+    <details className="menu">
+      <summary className="icon-btn" aria-label="Ещё действия с тренировкой">
+        <Icon name="dots" />
+      </summary>
+      <div className="menu-list">
+        <button
+          type="button"
+          disabled={!w.exercises.length}
+          onClick={(e) => {
+            (e.currentTarget.closest('details') as HTMLDetailsElement).open = false;
+            setSaving([]);
+          }}
+        >
+          Сохранить как шаблон
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            (e.currentTarget.closest('details') as HTMLDetailsElement).open = false;
+            setConfirm(true);
+          }}
+        >
+          Удалить тренировку
+        </button>
+      </div>
+    </details>
+  );
+  const Wrap = phone ? 'div' : 'article';
+
   return (
-    <article className="card" style={{ gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
+    <Wrap className={phone ? 'gym-live' : 'card'} style={phone ? undefined : { gap: 16 }}>
+      {phone && (
+        <div className="page-head gym-live-head">
+          <div className="gym-live-bar">
+            <button className="head-round" type="button" aria-label="Назад к журналу" onClick={onBack}>
+              <Icon name="back" size={18} />
+            </button>
+            <span className="mono gym-live-count">
+              {live && w.exercises.length ? `${cur + 1} из ${w.exercises.length} · ` : ''}
+              {w.finished_at ? duration(w.started_at, w.finished_at) : elapsed}
+            </span>
+            {w.finished_at ? (
+              <button className="gym-live-end" type="button" onClick={() => finish(false)}>
+                Продолжить
+              </button>
+            ) : (
+              <button className="gym-live-end" type="button" onClick={() => finish(true)}>
+                Завершить
+              </button>
+            )}
+          </div>
+          <div className="gym-live-title">
+            <h1 className="h1 display">{curEx ? exName_(cur) : w.title}</h1>
+            {menu}
+          </div>
+          <div className="gym-live-sub">
+            {curEx
+              ? curLast && `прошлый раз, ${WEEKDAY_SHORT[weekday(curLast.day)]}: ${curLast.sets.map(short).join(' · ')}`
+              : `${dayShort(w.day)}${tonnage(w) > 0 ? ` · тоннаж ${tonnage(w).toLocaleString('ru-RU')} кг` : ''}${sets > 0 ? ` · ${plural(sets, 'подход', 'подхода', 'подходов')}` : ''}`}
+          </div>
+        </div>
+      )}
+      <div className="hide-phone" style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
         <button className="icon-btn bare only-mobile" type="button" aria-label="Назад к журналу" onClick={onBack}>
           <Icon name="back" />
         </button>
@@ -343,32 +450,7 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
             Завершить
           </button>
         )}
-        <details className="menu">
-          <summary className="icon-btn" aria-label="Ещё действия с тренировкой">
-            <Icon name="dots" />
-          </summary>
-          <div className="menu-list">
-            <button
-              type="button"
-              disabled={!w.exercises.length}
-              onClick={(e) => {
-                (e.currentTarget.closest('details') as HTMLDetailsElement).open = false;
-                setSaving([]);
-              }}
-            >
-              Сохранить как шаблон
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                (e.currentTarget.closest('details') as HTMLDetailsElement).open = false;
-                setConfirm(true);
-              }}
-            >
-              Удалить тренировку
-            </button>
-          </div>
-        </details>
+        {menu}
       </div>
 
       {saving && (
@@ -399,14 +481,14 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
       )}
 
       {rest !== null && !w.finished_at && (
-        <div className="rest" role="timer" aria-live="off">
+        <div className="rest hide-phone" role="timer" aria-live="off">
           <Icon name="timer" size={18} />
           Отдых {Math.floor(rest / 60)}:{String(rest % 60).padStart(2, '0')}
         </div>
       )}
 
       {w.exercises.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>Добавьте первое упражнение.</p>}
-      {focus && (
+      {focus && w.exercises.length > 1 && (
         <div className="ex-nav" role="group" aria-label="Упражнения">
           <button className="btn btn-ghost" type="button" disabled={cur === 0} onClick={() => setIdx(cur - 1)} aria-label={cur > 0 ? `Назад: ${exName_(cur - 1)}` : 'Назад'}>
             <Icon name="back" size={16} />
@@ -423,6 +505,22 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
       {shownEx.map((e) => (
         <ExerciseCard key={e.id} w={w} e={e} onLogged={() => setLastAt(Date.now())} />
       ))}
+      {/* Отдых и следующее упражнение — тёмной плашкой внизу. */}
+      {live && rest !== null && (
+        <div className="rest-bar" role="timer" aria-live="off">
+          <span>
+            <small>отдых</small>
+            <b className="mono">
+              {Math.floor(rest / 60)}:{String(rest % 60).padStart(2, '0')}
+            </b>
+          </span>
+          {cur < w.exercises.length - 1 && (
+            <button type="button" onClick={() => setIdx(cur + 1)}>
+              {exName_(cur + 1)} ›
+            </button>
+          )}
+        </div>
+      )}
 
       <form onSubmit={addExercise} style={{ display: 'flex', gap: 8 }}>
         <label className="sr-only" htmlFor="ex-add">
@@ -458,7 +556,7 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
           }}
         />
       )}
-    </article>
+    </Wrap>
   );
 }
 
@@ -627,8 +725,8 @@ function Templates({ onStarted }: { onStarted: (id: string) => void }) {
 
 // ---------------------------------------------------------------- начать
 
-/** Чаще всего тренировку повторяют — она и первая; шаблон на сегодня и пустая — рядом. */
-function StartCard({ onStarted }: { onStarted: (id: string) => void }) {
+/** Запуск тренировки: повторить прошлую или начать по плану. Общий для шапки, списка и карточки на компьютере. */
+function useStart(onStarted: (id: string) => void) {
   const { gym, start, today, reload, toast } = useGym();
   const recent = recentDistinct(gym.workouts, 3);
   const planned = plannedFor(gym.templates, today);
@@ -639,20 +737,28 @@ function StartCard({ onStarted }: { onStarted: (id: string) => void }) {
     setBusy(false);
     if (id) onStarted(id);
   };
-  const repeat = (id: string) => go(async () => {
-    try {
-      const r = await api<{ id: string }>('workouts', 'POST', { day: today, repeat_of: id });
-      await reload();
-      return r.id;
-    } catch (e) {
-      toast((e as Error).message);
-      return null;
-    }
-  });
+  const repeat = (id: string) =>
+    go(async () => {
+      try {
+        const r = await api<{ id: string }>('workouts', 'POST', { day: today, repeat_of: id });
+        await reload();
+        return r.id;
+      } catch (e) {
+        toast((e as Error).message);
+        return null;
+      }
+    });
+  return { recent, planned, busy, go, repeat, start };
+}
+type StartApi = ReturnType<typeof useStart>;
+
+/** Чаще всего тренировку повторяют — она и первая; шаблон на сегодня и пустая — рядом. */
+function StartCard({ st }: { st: StartApi }) {
+  const { recent, planned, busy, go, repeat, start } = st;
   if (!recent.length && !planned) return null;
   const [first, ...more] = recent;
   return (
-    <section className="card" aria-labelledby="start-title" style={{ gap: 10, marginBottom: 12 }}>
+    <section className="card hide-phone" aria-labelledby="start-title" style={{ gap: 10, marginBottom: 12 }}>
       {first && (
         <>
           <span className="group-title" id="start-title" style={{ padding: 0 }}>
@@ -694,9 +800,102 @@ function StartCard({ onStarted }: { onStarted: (id: string) => void }) {
   );
 }
 
+/** Телефон, «Сегодня»: прошлая тренировка крупно, прямо на цветной шапке. */
+function StartHero({ st }: { st: StartApi }) {
+  const { records } = useGym();
+  const first = st.recent[0];
+  if (!first) return null;
+  const rec = recordsIn(first, records);
+  const meta = [
+    WEEKDAY_SHORT[weekday(first.day)],
+    plural(first.exercises.length, 'упражнение', 'упражнения', 'упражнений'),
+    first.finished_at ? duration(first.started_at, first.finished_at) : null,
+    rec > 0 ? plural(rec, 'рекорд', 'рекорда', 'рекордов') : null,
+  ].filter(Boolean);
+  return (
+    <div className="gym-hero gym-m">
+      <span className="gym-hero-cap" id="start-title-m">
+        Повторить прошлую
+      </span>
+      <span className="gym-hero-title">{first.title}</span>
+      <span className="gym-hero-meta">{meta.join(' · ')}</span>
+      <button className="gym-hero-go" type="button" disabled={st.busy} onClick={() => st.repeat(first.id)}>
+        Повторить
+      </button>
+    </div>
+  );
+}
+
+/** Телефон, «Сегодня»: другие недавние и план, неделя, свежие рекорды. */
+function TodayMobile({ st }: { st: StartApi }) {
+  const { gym, names, records, today, active } = useGym();
+  // Тренировка уже идёт — повторять и начинать по плану нечего.
+  const more = active ? [] : st.recent.slice(1);
+  const planned = active ? null : st.planned;
+  const cells = weekCells(gym.workouts, today);
+  const recs = latestRecords(gym.workouts, records, names, 3);
+  return (
+    <div className="gym-m gym-today">
+      {(more.length > 0 || planned) && (
+        <div className="gym-card gym-rows">
+          {more.map((w) => (
+            <div key={w.id} className="gym-row">
+              <span>
+                <b>{w.title}</b>
+                <small>
+                  {WEEKDAY_SHORT[weekday(w.day)]} · {plural(w.exercises.length, 'упражнение', 'упражнения', 'упражнений')}
+                </small>
+              </span>
+              <button type="button" disabled={st.busy} onClick={() => st.repeat(w.id)}>
+                Повторить
+              </button>
+            </div>
+          ))}
+          {planned && (
+            <div className="gym-row">
+              <span>
+                <b>{planned.title}</b>
+                <small>шаблон на сегодня</small>
+              </span>
+              <button type="button" disabled={st.busy} onClick={() => st.go(() => st.start(planned.id))}>
+                По плану
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="gym-card">
+        <div className="gym-card-head">
+          <span>Неделя</span>
+        </div>
+        <div className="gym-week" role="img" aria-label={`Неделя: тренировок ${weekDone(cells)}`}>
+          {cells.map((c) => (
+            <span key={c.day} className={`gym-day${c.done ? ' done' : ''}${c.today ? ' today' : ''}`}>
+              {c.wd}
+            </span>
+          ))}
+        </div>
+      </div>
+      {recs.length > 0 && (
+        <div className="gym-card">
+          <div className="gym-card-head">
+            <span>Последние рекорды</span>
+          </div>
+          {recs.map((r) => (
+            <div key={r.exercise_id} className="gym-rec">
+              <span>{r.name}</span>
+              <b className="mono">{r.set.weight === null ? `× ${r.set.reps}` : `${fmtW(r.set.weight)} × ${r.set.reps}`}</b>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- экран
 
-/** Тренировки: журнал слева, открытая тренировка, справа — прогресс и шаблоны. */
+/** Тренировки: журнал слева, открытая тренировка, справа — прогресс и шаблоны. На телефоне — вкладки из нижнего меню. */
 export default function Workouts() {
   const { gym, start, active, today } = useGym();
   const params = useSearchParams();
@@ -714,31 +913,40 @@ export default function Workouts() {
   };
   const open = gym.workouts.find((w) => w.id === sel) ?? null;
   const phone = useIsPhone();
+  const tab = ((t) => (t === 'history' || t === 'progress' ? t : 'today'))(params.get('tab'));
+  const st = useStart(select);
+  const streak = streakDays(gym.workouts, today);
+  // Открытая тренировка на телефоне рисует свою шапку («В зале»).
+  const liveOpen = phone && !!open;
 
   return (
     <>
-      <div className="page-head">
-        <h1 className="h1 display" style={{ flex: 1 }}>
-          Тренировки
-        </h1>
-        {active ? (
-          <button className="btn btn-primary" type="button" onClick={() => select(active.id)}>
-            Идёт: {active.title}
-          </button>
-        ) : (
-          <>
-            {gym.workouts.length > 0 && (
-              <button className="btn hide-phone btn-ghost" type="button" onClick={async () => {
-                const id = await start();
-                if (id) select(id);
-              }}>
-                <Icon name="plus" size={18} />
-                Пустая тренировка
-              </button>
-            )}
-          </>
-        )}
-      </div>
+      {!liveOpen && (
+        <div className="page-head">
+          <h1 className="h1 display" style={{ flex: 1 }}>
+            Тренировки
+          </h1>
+          {streak > 0 && <span className="head-pill only-mobile">серия {streak} дн</span>}
+          {active ? (
+            <button className="btn btn-primary" type="button" onClick={() => select(active.id)}>
+              Идёт: {active.title}
+            </button>
+          ) : (
+            <>
+              {gym.workouts.length > 0 && (
+                <button className="btn hide-phone btn-ghost" type="button" onClick={async () => {
+                  const id = await start();
+                  if (id) select(id);
+                }}>
+                  <Icon name="plus" size={18} />
+                  Пустая тренировка
+                </button>
+              )}
+            </>
+          )}
+          {phone && tab === 'today' && !active && <StartHero st={st} />}
+        </div>
+      )}
       {/* На телефоне новая тренировка — круглой «+», как и всё «создать». */}
       {phone && !open && !active && gym.workouts.length > 0 && (
         <Fab
@@ -749,10 +957,11 @@ export default function Workouts() {
           }}
         />
       )}
-      <div className="gym-layout" data-detail={open ? 'true' : 'false'}>
+      <div className="gym-layout" data-detail={open ? 'true' : 'false'} data-tab={tab}>
         <aside className="gym-log">
-          {!active && <StartCard onStarted={select} />}
-          <h2 className="group-title" style={{ padding: '0 4px 4px' }}>
+          {!active && <StartCard st={st} />}
+          {phone && <TodayMobile st={st} />}
+          <h2 className="group-title hide-phone" style={{ padding: '0 4px 4px' }}>
             История
           </h2>
           {gym.workouts.length === 0 && (
@@ -766,19 +975,21 @@ export default function Workouts() {
               }}
             />
           )}
-          {gym.workouts.slice(0, 40).map((w) => (
-            <button key={w.id} type="button" className="note-card" aria-current={w.id === sel ? 'true' : undefined} onClick={() => select(w.id)}>
-              <span style={{ display: 'flex', gap: 8 }}>
-                <span style={{ fontWeight: 600, flex: 1 }}>{w.title}</span>
-                <span className="mono" style={{ fontSize: 'calc(12px * var(--fs))', color: 'var(--muted)' }}>
-                  {dayShort(w.day)}
+          <div className="gym-hist">
+            {gym.workouts.slice(0, 40).map((w) => (
+              <button key={w.id} type="button" className="note-card" aria-current={w.id === sel ? 'true' : undefined} onClick={() => select(w.id)}>
+                <span style={{ display: 'flex', gap: 8 }}>
+                  <span style={{ fontWeight: 600, flex: 1 }}>{w.title}</span>
+                  <span className="mono" style={{ fontSize: 'calc(12px * var(--fs))', color: 'var(--muted)' }}>
+                    {dayShort(w.day)}
+                  </span>
                 </span>
-              </span>
-              <span style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
-                {w.finished_at ? duration(w.started_at, w.finished_at) : 'идёт'} · {plural(w.exercises.length, 'упражнение', 'упражнения', 'упражнений')}
-              </span>
-            </button>
-          ))}
+                <span style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
+                  {w.finished_at ? duration(w.started_at, w.finished_at) : 'идёт'} · {plural(w.exercises.length, 'упражнение', 'упражнения', 'упражнений')}
+                </span>
+              </button>
+            ))}
+          </div>
         </aside>
         <div className="gym-main">
           {open ? (

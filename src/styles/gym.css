@@ -1,1 +1,149 @@
-/* Макет «Итог · Б»: gym (только телефон, ≤860px). */
+/* Макет «Итог · Б»: Тренировки — «Сегодня», «История», «Прогресс», «В зале» (только телефон, ≤860px). */
+.gym-m { display: none; }
+.ex-sets { display: flex; flex-direction: column; gap: 6px; }
+.ex-sets:empty { display: none; }
+/* Строка «цель» — только на телефоне (иначе .set её раскрыл бы). */
+.set.plan { display: none; }
+
+@media (max-width: 860px) {
+  .gym-m { display: block; }
+
+  /* --- вкладки из нижнего меню --- */
+  .gym-layout[data-tab='today'] .gym-hist,
+  .gym-layout[data-tab='today'] .gym-side,
+  .gym-layout[data-tab='history'] .gym-today,
+  .gym-layout[data-tab='history'] .gym-side,
+  .gym-layout[data-tab='progress'] .gym-log { display: none; }
+  .gym-layout[data-detail='false'] .gym-log { gap: 12px; }
+
+  /* --- «Сегодня»: повторить прошлую — на цветной шапке --- */
+  .gym-hero { flex: 1 0 100%; display: flex; flex-direction: column; gap: 12px; }
+  .gym-hero-cap { font-size: calc(14px * var(--fs)); font-weight: 700; opacity: 0.9; }
+  .gym-hero-title { font-size: calc(30px * var(--fs)); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .gym-hero-meta { font-size: calc(14px * var(--fs)); font-weight: 600; opacity: 0.9; }
+  .gym-hero-go {
+    height: 52px;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    color: color-mix(in oklch, var(--sec) 84%, #000);
+    font: inherit;
+    font-size: calc(16px * var(--fs));
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .gym-hero-go:disabled { opacity: 0.6; }
+
+  .gym-today { display: flex; flex-direction: column; gap: 12px; }
+  .gym-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius-card, 22px); background: var(--surface); }
+  .gym-card.gym-rows { padding: 4px 16px; gap: 0; }
+  .gym-card-head { font-size: calc(15px * var(--fs)); font-weight: 800; }
+  .gym-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .gym-row:last-child { border-bottom: 0; }
+  .gym-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .gym-row b { font-size: calc(16px * var(--fs)); }
+  .gym-row small { font-size: calc(12px * var(--fs)); color: var(--muted); }
+  .gym-row button {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--accent-ink);
+    font: inherit;
+    font-size: calc(13px * var(--fs));
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .gym-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .gym-day {
+    height: 34px;
+    box-sizing: border-box;
+    border-radius: 17px;
+    display: grid;
+    place-items: center;
+    background: var(--soft);
+    color: var(--muted);
+    font-size: calc(12px * var(--fs));
+    font-weight: 800;
+  }
+  .gym-day.done { background: var(--sec); color: #fff; }
+  .gym-day.today { border: 2px solid var(--sec); }
+  .gym-day.today:not(.done) { background: transparent; color: var(--accent-ink); }
+  .gym-rec { display: flex; justify-content: space-between; gap: 10px; font-size: calc(15px * var(--fs)); }
+
+  /* --- «История» --- */
+  .gym-hist { display: flex; flex-direction: column; gap: 8px; }
+  .gym-hist .note-card { border: 0; border-radius: 18px; padding: 14px 16px; }
+
+  /* --- «В зале»: шапка --- */
+  .gym-live { display: flex; flex-direction: column; gap: 12px; }
+  :root[data-section] .page .page-head.gym-live-head:not([style]) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; margin-bottom: 4px; }
+  .gym-live-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .gym-live-count { font-size: calc(14px * var(--fs)); font-weight: 700; }
+  .gym-live-end {
+    height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 20px;
+    background: #fff;
+    color: color-mix(in oklch, var(--sec) 84%, #000);
+    font: inherit;
+    font-size: calc(14px * var(--fs));
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .gym-live-title { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  :root[data-section] .page-head.gym-live-head:not([style]) .h1 { flex: 1; min-width: 0; font-size: calc(32px * var(--fs)); overflow-wrap: anywhere; }
+  .gym-live-title .menu > summary { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 20px; background: rgb(255 255 255 / 0.18); color: #fff; }
+  .gym-live-sub { font-size: calc(14px * var(--fs)); font-weight: 600; opacity: 0.9; }
+  .gym-live-sub:empty { display: none; }
+
+  /* --- «В зале»: подходы --- */
+  .ex-live { gap: 12px; padding-bottom: 0; border-bottom: 0; }
+  .ex-live .ex-top h3, .ex-live .ex-sub { display: none; }
+  .ex-live .ex-top { justify-content: flex-end; order: 5; }
+  .ex-live .ex-sets { gap: 0; padding: 4px 16px; border-radius: var(--radius-card, 22px); background: var(--surface); }
+  .ex-live .set.head, .ex-live .set.new { display: none; }
+  .ex-live .set {
+    grid-template-columns: 28px max-content max-content minmax(0, 1fr);
+    gap: 0 8px;
+    min-height: 0;
+    padding: 12px 0;
+    border-radius: 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+  }
+  .ex-live .set:last-child { border-bottom: 0; }
+  .ex-live .set .mono:first-child { font-weight: 700; }
+  .ex-live .set-w, .ex-live .set-r { font-size: calc(17px * var(--fs)); font-weight: 700; }
+  .ex-live .set .chip-warm { padding: 3px 9px; border: 0; border-radius: 999px; background: #ffe58a; color: #5c4400; font-size: calc(12px * var(--fs)); font-weight: 800; }
+  .ex-live .set .chip-warm svg { display: none; }
+  .set-same { display: inline; font-size: calc(12px * var(--fs)); font-weight: 700; color: var(--muted); }
+  .ex-live .set.plan { display: grid; grid-template-columns: 28px max-content minmax(0, 1fr); }
+  .set-plan { padding: 3px 10px; border: 2px dashed var(--sec); border-radius: 10px; color: var(--muted); font-size: calc(17px * var(--fs)); font-weight: 700; }
+  .set-goal { justify-self: end; font-size: calc(12px * var(--fs)); font-weight: 700; color: var(--accent-ink); }
+
+  /* степперы «− 80 кг +» и «− 6 повт. +» */
+  .ex-live .ex-steps { gap: 12px; }
+  .ex-live .ex-step { padding: 12px; border-radius: var(--radius-card, 22px); background: var(--surface); gap: 0; }
+  .ex-live .ex-step button { height: 44px; border: 0; border-radius: 14px; background: var(--sel); color: var(--sel-ink); font-size: calc(24px * var(--fs)); font-weight: 800; }
+  .ex-val { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+  .ex-val input { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--ink); text-align: center; font-size: calc(24px * var(--fs)); font-weight: 700; }
+  .ex-val small { font-size: calc(11px * var(--fs)); color: var(--muted); }
+  .ex-live .ex-goal { display: none; }
+
+  /* «Как прошлый» и «Побить: 80 × 7» */
+  .ex-live .ex-quick { flex-wrap: nowrap !important; gap: 8px !important; }
+  .ex-live .ex-quick .chip { flex: 1; justify-content: center; min-height: 44px; padding: 0 8px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); font-size: calc(14px * var(--fs)); font-weight: 800; white-space: normal; text-align: center; }
+  .ex-live .ex-quick .chip.chip-on { background: var(--sel); color: var(--sel-ink); }
+  .ex-quick .gym-m { display: inline; }
+  .ex-log { width: 100%; height: 60px; border: 0; border-radius: 20px; background: var(--sec); color: #fff; font: inherit; font-size: calc(18px * var(--fs)); font-weight: 800; cursor: pointer; }
+
+  /* отдых и следующее упражнение */
+  .rest-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 20px; background: var(--capsule, #14161b); color: #fff; }
+  .rest-bar > span { display: flex; flex-direction: column; gap: 2px; }
+  .rest-bar small { font-size: calc(12px * var(--fs)); color: #b9bdc8; }
+  .rest-bar b { font-size: calc(22px * var(--fs)); }
+  .rest-bar button { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: transparent; color: #fff; font: inherit; font-size: calc(14px * var(--fs)); font-weight: 800; cursor: pointer; }
+}
