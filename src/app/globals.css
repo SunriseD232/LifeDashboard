@@ -1829,7 +1829,7 @@ mark {
   border-radius: 18px;
   background: var(--accent);
   color: #fff;
-  box-shadow: 0 10px 24px -8px rgb(14 124 123 / 0.6);
+  box-shadow: 0 10px 24px -8px color-mix(in oklch, var(--accent) 60%, transparent);
   cursor: pointer;
 }
 .fab:active {
@@ -5406,12 +5406,18 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
   .btn,
   .icon-btn,
   .palette,
-  .sbar-btn,
   .next-actions button,
   a.hub-tile {
     transition-property: background-color, border-color, color, scale;
     transition-duration: 0.15s;
     transition-timing-function: ease-out;
+  }
+  /* У кнопок капсулы свой переход — разъезд под «+» (transform, opacity): не терять. */
+  .sbar-btn {
+    transition:
+      transform 0.38s cubic-bezier(0.3, 0.7, 0.2, 1),
+      opacity 0.3s ease,
+      scale 0.15s ease-out;
   }
   .btn:active:not(:disabled),
   .icon-btn:active:not(:disabled),
@@ -5421,4 +5427,13 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
   a.hub-tile:active {
     scale: 0.96;
   }
+}
+
+/* Тёмная тема: акцент светлее для рамок и фокуса, но белый текст на нём
+   плохо читается — основная кнопка остаётся цвета раздела. */
+:root[data-theme='dark'] .btn-primary { background: var(--sec); border-color: var(--sec); }
+:root[data-theme='dark'] .btn-primary:hover:not(:disabled) { background: color-mix(in oklch, var(--sec) 88%, #000); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] .btn-primary { background: var(--sec); border-color: var(--sec); }
+  :root[data-theme='system'] .btn-primary:hover:not(:disabled) { background: color-mix(in oklch, var(--sec) 88%, #000); }
 }

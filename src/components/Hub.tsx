@@ -365,7 +365,8 @@ function useBricks() {
           el.style.gridRowEnd = '';
           continue;
         }
-        const h = el.getBoundingClientRect().height;
+        // offsetHeight — без scale нажатия (getBoundingClientRect его учитывает).
+        const h = el.offsetHeight;
         el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + BRICK_GAP) / BRICK))}`;
       }
     };
