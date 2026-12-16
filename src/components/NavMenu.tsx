@@ -31,19 +31,34 @@ export default function NavMenu({
   badges?: Record<string, number>;
   onSearch?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  // Закрытие — с той же плавностью, что открытие: сначала уезжает, потом убираем.
+  const [phase, setPhase] = useState<'open' | 'closing' | null>(null);
+  const open = phase === 'open';
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const close = () => {
+    setPhase((p) => (p ? 'closing' : null));
+    if (timer.current) clearTimeout(timer.current);
+    const calm = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    timer.current = setTimeout(() => setPhase(null), calm ? 0 : 200);
+  };
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
   const path = usePathname();
   const search = useSearchParams()?.toString() ?? '';
   // Перешли (в том числе на другую вкладку того же экрана) — меню закрываем.
-  useEffect(() => setOpen(false), [path, search]);
+  useEffect(() => close(), [path, search]); // eslint-disable-line react-hooks/exhaustive-deps
   // Главная и настройки — без цветной шапки: кнопка светлая.
   const plain = path === '/' || path === '/settings' || path.startsWith('/settings/') || path.startsWith('/kitchen/');
   return (
     <>
-      <button className={`menu-btn${plain ? ' plain' : ''}`} type="button" aria-label="Все разделы" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button className={`menu-btn${plain ? ' plain' : ''}`} type="button" aria-label="Все разделы" aria-expanded={open} aria-haspopup="dialog" onClick={() => {
+          if (timer.current) clearTimeout(timer.current);
+          setPhase('open');
+        }}>
         <Icon name="menu" size={22} strokeWidth={2.2} />
       </button>
-      {open && <Drawer nav={nav} noMoney={noMoney} badges={badges} onSearch={onSearch} path={path} search={search} onClose={() => setOpen(false)} />}
+      {phase && <Drawer closing={phase === 'closing'} nav={nav} noMoney={noMoney} badges={badges} onSearch={onSearch} path={path} search={search} onClose={close} />}
     </>
   );
 }
@@ -56,7 +71,9 @@ function Drawer({
   path,
   search,
   onClose,
+  closing,
 }: {
+  closing?: boolean;
   nav: NavPref[] | null | undefined;
   noMoney?: boolean;
   badges?: Record<string, number>;
@@ -82,7 +99,7 @@ function Drawer({
   const here = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 
   return (
-    <div className="drawer-scrim" onClick={onClose}>
+    <div className={`drawer-scrim${closing ? ' closing' : ''}`} onClick={onClose}>
       <div ref={ref} className="drawer" role="dialog" aria-modal="true" aria-label="Все разделы" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <b className="display">Разделы</b>

@@ -5643,3 +5643,83 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 @media (max-width: 860px) {
   .hub-hint { display: block; }
 }
+@media (max-width: 860px) {
+  .drawer-scrim.closing { animation: drawer-fade-out 0.2s ease-out forwards; pointer-events: none; }
+  .drawer-scrim.closing .drawer { animation: drawer-out 0.2s ease-in forwards; }
+}
+@keyframes drawer-out { to { translate: -100% 0; } }
+@keyframes drawer-fade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .drawer-scrim.closing, .drawer-scrim.closing .drawer { animation: none; }
+}
+
+/* ---------------------------------------------------------------- главная: свой цвет у каждой плитки
+   Спокойные оттенки (тон раздела на светлой подложке), а не заливка: плитку
+   узнаёшь по цвету, но ни одна не кричит. Тот же оттенок — у быстрой кнопки
+   и мини-сводки того же раздела. */
+.hub-slot { --t: oklch(0.6 0.13 260); }
+.hub-slot[data-tid='today'] { --t: oklch(0.6 0.14 260); }
+.hub-slot[data-tid='recurring'] { --t: oklch(0.62 0.12 230); }
+.hub-slot[data-tid='spend'] { --t: oklch(0.6 0.11 195); }
+.hub-slot[data-tid='balance'] { --t: oklch(0.6 0.12 165); }
+.hub-slot[data-tid='lists'] { --t: oklch(0.6 0.13 140); }
+.hub-slot[data-tid='budget'] { --t: oklch(0.64 0.13 115); }
+.hub-slot[data-tid='goal'] { --t: oklch(0.7 0.13 88); }
+.hub-slot[data-tid='shopping'] { --t: oklch(0.66 0.14 60); }
+.hub-slot[data-tid='cook'] { --t: oklch(0.62 0.14 40); }
+.hub-slot[data-tid='soon'] { --t: oklch(0.62 0.15 15); }
+.hub-slot[data-tid='debts'] { --t: oklch(0.6 0.15 355); }
+.hub-slot[data-tid='pinned'] { --t: oklch(0.6 0.15 330); }
+.hub-slot[data-tid='gym'] { --t: oklch(0.58 0.15 300); }
+.hub-slot[data-tid='rates'] { --t: oklch(0.6 0.12 280); }
+.hub-sc { --t: oklch(0.6 0.13 260); }
+.hub-sc:is([data-sc='op'], [data-sc='receipt'], [data-sc='report'], [data-sc='ops']),
+.hub-stat[data-k='spend'] { --t: oklch(0.6 0.11 195); }
+.hub-sc[data-sc='task'],
+.hub-stat[data-k='tasks'] { --t: oklch(0.6 0.14 260); }
+.hub-sc[data-sc='buy'] { --t: oklch(0.66 0.14 60); }
+.hub-sc[data-sc='cook'] { --t: oklch(0.62 0.14 40); }
+.hub-sc[data-sc='gym'],
+.hub-stat[data-k='gym'] { --t: oklch(0.58 0.15 300); }
+.hub-sc[data-sc='note'] { --t: oklch(0.6 0.15 330); }
+.hub-sc[data-sc='list'] { --t: oklch(0.6 0.13 140); }
+
+.hub-slot > .hub-tile,
+.hub-slot > .hub-tile.today,
+.hub-slot > .hub-tile:is(.t-money, .t-kitchen, .t-gym, .warm) {
+  --t-ink: color-mix(in oklch, var(--t) 62%, var(--ink));
+  border-color: color-mix(in oklch, var(--t) 22%, var(--surface));
+  background: color-mix(in oklch, var(--t) 14%, var(--surface));
+  color: var(--ink);
+}
+.hub-slot > .hub-tile .hub-lbl,
+.hub-slot > .hub-tile.today .hub-lbl { color: var(--t-ink); opacity: 1; }
+.hub-slot > .hub-tile :is(.hub-sub, .hub-when, .hub-more, small),
+.hub-slot > .hub-tile.today :is(.hub-sub, .hub-when, .hub-more) { color: var(--muted); opacity: 1; }
+.hub-slot > .hub-tile :is(.hub-big, .hub-tt),
+.hub-slot > .hub-tile.today .hub-tt { color: var(--ink); }
+.hub-slot > .hub-tile .hub-ico { background: color-mix(in oklch, var(--t) 24%, var(--surface)); color: var(--t-ink); }
+.hub-slot > .hub-tile .bar,
+.hub-slot > .hub-tile .hub-pbar { background: color-mix(in oklch, var(--t) 22%, var(--surface)); }
+.hub-slot > .hub-tile .bar > i,
+.hub-slot > .hub-tile .hub-pbar > i { background: var(--t); }
+.hub-slot > .hub-tile :is(.m-up, .m-down, .chip) { color: var(--t-ink); }
+.hub-slot > .hub-tile [style*='var(--ink)'] { color: var(--ink) !important; }
+.hub-slot > .hub-tile.today .hub-box { border-color: color-mix(in oklch, var(--t) 55%, var(--surface)); }
+.hub-slot > .hub-tile.today .hub-box:hover { border-color: var(--t); }
+.hub-slot > .hub-tile.today .hub-summary { background: color-mix(in oklch, var(--t) 20%, var(--surface)); color: var(--ink); }
+.hub-slot > .hub-tile.today .btn-ghost { border-color: color-mix(in oklch, var(--t) 45%, var(--surface)); background: var(--surface); color: var(--t-ink); }
+a.hub-slot > .hub-tile:hover,
+.hub-slot > a.hub-tile:hover { filter: none; border-color: color-mix(in oklch, var(--t) 40%, var(--surface)); }
+
+.hub-sc .hub-sc-i,
+.hub-sc.main .hub-sc-i {
+  border-color: color-mix(in oklch, var(--t) 22%, var(--surface));
+  background: color-mix(in oklch, var(--t) 14%, var(--surface));
+  color: color-mix(in oklch, var(--t) 62%, var(--ink));
+}
+.hub-stat[data-k] {
+  border-color: color-mix(in oklch, var(--t) 22%, var(--surface));
+  background: color-mix(in oklch, var(--t) 10%, var(--surface));
+}
+.hub-stat[data-k] span { color: color-mix(in oklch, var(--t) 62%, var(--ink)); }

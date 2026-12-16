@@ -32,14 +32,15 @@
   .hub > .hub-grid {
     order: 2;
   }
+  /* Сводка и быстрые кнопки — сразу под шапкой, над плитками. */
   .hub > .hub-stats {
-    order: 3;
+    order: 1;
   }
   .hub > .hub-late {
     order: 4;
   }
   .hub > .hub-quick {
-    order: 7;
+    order: 1;
   }
   .hub > .hub-push {
     order: 8;
@@ -115,18 +116,6 @@
   .hub-tile .hub-sub {
     font-size: calc(13px * var(--fs));
   }
-  /* «Купить» — белая плитка (в разметке у неё класс кухни, перекрашиваем). */
-  .hub-tile.t-kitchen.shop {
-    background: var(--surface);
-    color: var(--ink);
-  }
-  .hub-tile.t-kitchen.shop :is(.hub-lbl, .hub-sub) {
-    color: var(--muted);
-  }
-  .hub-tile.t-kitchen.shop .hub-big {
-    color: var(--ink);
-  }
-
   /* «Дела на сегодня» — большая синяя карточка; тап по ней — в «Дела». */
   .hub-tile.today {
     position: relative;

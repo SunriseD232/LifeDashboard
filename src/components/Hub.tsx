@@ -362,7 +362,7 @@ export default function Hub() {
 
       <div className="hub-quick" role="group" aria-label="Быстрые действия">
         {shortcuts.map((s, i) => (
-          <button key={s.id} type="button" className={`hub-sc${i === 0 ? ' main' : ''}`} onClick={() => press(s)}>
+          <button key={s.id} type="button" className={`hub-sc${i === 0 ? ' main' : ''}`} data-sc={s.id} onClick={() => press(s)}>
             <span className="hub-sc-i">
               <Icon name={s.icon} size={24} />
             </span>
@@ -455,18 +455,18 @@ function HubStats({ hasMoney, m }: { hasMoney: boolean; m: MoneyState | null }) 
   return (
     <div className="hub-stats" role="group" aria-label="Сводка дня">
       {spent !== null && (
-        <Link href="/money" className="hub-stat">
+        <Link href="/money" className="hub-stat" data-k="spend">
           <span>потрачено</span>
           <b className="mono">{spent}</b>
         </Link>
       )}
-      <Link href="/tasks" className="hub-stat">
+      <Link href="/tasks" className="hub-stat" data-k="tasks">
         <span>дел осталось</span>
         <b className="mono">
           {left}/{left + doneToday}
         </b>
       </Link>
-      <Link href="/workouts" className="hub-stat">
+      <Link href="/workouts" className="hub-stat" data-k="gym">
         <span>серия зала</span>
         <b className="mono">{plural(streak, 'день', 'дня', 'дней')}</b>
       </Link>
