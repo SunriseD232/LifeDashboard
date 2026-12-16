@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import AppShell from '@/components/AppShell';
-import { BG_COOKIE, BGS, PALETTE_COOKIE, PALETTES, SIZE_COOKIE, SIZES, THEME_COOKIE, THEMES } from '@/lib/theme';
+import { BG_COOKIE, BGS, PALETTE_COOKIE, PALETTES, SECTIONS, SIZE_COOKIE, SIZES, THEME_COOKIE, THEMES } from '@/lib/theme';
 // Шрифты — те же, что на макете в Claude Design, из пакетов @fontsource:
 // файлы лежат в сборке и отдаются с нашего сервера, без внешних запросов.
 // Каждый пакет подключает и латиницу, и кириллицу (unicode-range — браузер
@@ -59,7 +59,8 @@ const ATTRS: [string, string, readonly string[], string][] = [
   ['size', SIZE_COOKIE, SIZES.map((x) => x.id), 'md'],
   ['bg', BG_COOKIE, BGS.map((b) => b.id), 'cool'],
 ];
-const LOOKS = `(function(){try{var c=document.cookie,h=document.documentElement;${JSON.stringify(ATTRS)}.forEach(function(a){var m=c.match(new RegExp('(?:^|; )'+a[1]+'=([^;]*)'));if(m&&a[2].indexOf(m[1])>=0&&m[1]!==a[3])h.setAttribute('data-'+a[0],m[1])})}catch(e){}})()`;
+const LOOKS = `(function(){try{var c=document.cookie,h=document.documentElement;${JSON.stringify(ATTRS)}.forEach(function(a){var m=c.match(new RegExp('(?:^|; )'+a[1]+'=([^;]*)'));if(m&&a[2].indexOf(m[1])>=0&&m[1]!==a[3])h.setAttribute('data-'+a[0],m[1])});var p=location.pathname.replace(/^\/task/,'')||'/';${JSON.stringify(SECTIONS)}.some(function(x){if(p===x[0]||p.indexOf(x[0]+'/')===0){h.setAttribute('data-section',x[1]);return true}})}catch(e){}})()`;
+// Раздел — тоже до отрисовки: первый кадр сразу в цвете раздела (AppShell потом следит за переходами).
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // data-theme="system" по умолчанию; скрипт заменит его выбранной темой.

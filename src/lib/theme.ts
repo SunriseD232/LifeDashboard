@@ -86,7 +86,7 @@ export const BANDLESS = ['tasks'];
  * Раздел по адресу — его цвет у шапки, «+» и кнопок (globals.css, data-section).
  * У каждого раздела свой; главная — без раздела (цвет фона сверху).
  */
-const SECTIONS: [string, string][] = [
+export const SECTIONS: [string, string][] = [
   ['/tasks', 'tasks'],
   ['/money', 'money'],
   ['/kitchen', 'kitchen'],

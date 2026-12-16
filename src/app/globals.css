@@ -77,7 +77,9 @@
   --box: #6f8582;
   --field-line: #5d716e;
   --box-done: #5d716e;
-  --accent-hover: color-mix(in srgb, var(--sec) 82%, #fff);
+  /* На тёмном фоне цвет раздела темноват для рамок и фокуса — светлее. */
+  --accent: color-mix(in srgb, var(--sec) 72%, #fff);
+  --accent-hover: color-mix(in srgb, var(--sec) 62%, #fff);
   --accent-ink: color-mix(in srgb, var(--sec) 50%, #fff);
   --sel: color-mix(in srgb, var(--sec) 24%, var(--surface));
   --sel-ink: color-mix(in srgb, var(--sec) 38%, #fff);
@@ -111,7 +113,8 @@
     --box: #6f8582;
     --field-line: #5d716e;
     --box-done: #5d716e;
-    --accent-hover: color-mix(in srgb, var(--sec) 82%, #fff);
+    --accent: color-mix(in srgb, var(--sec) 72%, #fff);
+    --accent-hover: color-mix(in srgb, var(--sec) 62%, #fff);
     --accent-ink: color-mix(in srgb, var(--sec) 50%, #fff);
     --sel: color-mix(in srgb, var(--sec) 24%, var(--surface));
     --sel-ink: color-mix(in srgb, var(--sec) 38%, #fff);
@@ -4338,7 +4341,8 @@ a.hub-tile:hover {
     max-width: 1280px;
   }
   /* «Кирпичики»: строки по 2px, высоту каждой плитке ставит Hub.tsx (useBricks),
-     промежуток снизу — внутри её span (12px). Без JS — плитки просто подряд. */
+     промежуток снизу — внутри её span (12px). Hub клиентский, span ставится до
+     первой отрисовки (useLayoutEffect). */
   .hub-grid {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
     grid-auto-flow: row dense;

@@ -46,12 +46,14 @@ export default function Vacations() {
   const lastYear = Math.max(thisYear, ...list.map((v) => Number(v.end.slice(0, 4))));
   const firstYear = Math.min(thisYear, ...list.map((v) => Number(v.start.slice(0, 4))));
   // В этом году впереди отпусков нет, а в следующем есть — сразу его счёт.
-  const [year, setYear] = useState(() => {
+  const [pickedYear, setYear] = useState(() => {
     const next = list.find((v) => v.end >= today);
     return next ? Math.max(thisYear, Number(next.start.slice(0, 4))) : thisYear;
   });
   const [sel, setSel] = useState(today);
   const [edit, setEdit] = useState<Edit | null>(null);
+  // Удалили последний отпуск того года — счёт возвращается в доступные годы.
+  const year = Math.min(lastYear, Math.max(firstYear, pickedYear));
   const count = yearCount(list, year, today, allowance);
   const current = vacationOn(list, today);
   const ahead = list.filter((v) => v.end >= today);

@@ -6,7 +6,7 @@
   "start_url": "/task",
   "scope": "/task",
   "display": "standalone",
-  "background_color": "#eef3f2",
+  "background_color": "#eceef2",
   "theme_color": "#eceef2",
   "lang": "ru",
   "icons": [
