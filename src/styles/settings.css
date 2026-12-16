@@ -151,7 +151,7 @@
     font-weight: 800;
   }
   .nrow-chip[data-on] { background: color-mix(in oklch, var(--sec) 14%, var(--surface)); color: var(--accent-ink); }
-  .nrow:not([data-open]) > .nrow-body { display: none; }
+  .nrow:not([data-open]) > .nrow-body { display: none !important; }
   .nrow[data-open] > .nrow-body { padding-bottom: 12px !important; }
 
   /* Оформление: компактно — тема сегментом, гаммы рядом */

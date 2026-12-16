@@ -5421,3 +5421,7 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
   /* «+» в меню заменяет круглую кнопку над ним. */
   .fab { display: none; }
 }
+@media (max-width: 860px) {
+  /* Меню главной (и Дела, Настройки): «+» — синий, как на макете. */
+  .sbar-icons .sbar-plus { background: var(--sec-home); }
+}
