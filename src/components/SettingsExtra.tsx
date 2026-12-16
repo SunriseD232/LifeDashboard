@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { countryName } from '@/lib/holidays';
 import { parseHub } from '@/lib/hub';
-import { arrange, PHONE_SLOTS, type NavPref } from '@/lib/nav';
+import { arrange, type NavPref } from '@/lib/nav';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 
@@ -42,7 +42,7 @@ export function NavEditor() {
         <Icon name="list" />
         Разделы меню
       </h2>
-      <p style={{ margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' }}>Переставьте и скройте ненужное. На телефоне в меню «Дашборда» — Главная и первые {PHONE_SLOTS} раздела, остальные — в «Ещё».</p>
+      <p style={{ margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' }}>Переставьте и скройте ненужное. Тот же порядок — в меню «☰» на телефоне.</p>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {items.map((s, i) => {
           const onPhone = nav.phone.some((x) => x.href === s.href);

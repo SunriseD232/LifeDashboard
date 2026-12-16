@@ -54,26 +54,12 @@ export const GYM_BAR: BarItem[] = [
   { href: '/workouts?tab=progress', label: 'Прогресс', icon: 'chart' },
 ];
 
+/** Вкладки разделов без «Главной» — в шапке раздела (SectionTabs) и в меню «☰». */
+export const MONEY_TABS = MONEY_BAR.slice(1);
+export const KITCHEN_TABS = KITCHEN_BAR.slice(1);
+export const GYM_TABS = GYM_BAR.slice(1);
+
 export const MORE_ITEM: BarItem = { href: '/more', label: 'Ещё', icon: 'dots' };
-
-/**
- * Меню для разделов под главной (дела, заметки, чек-листы, отпуска…): то же,
- * что у главной, но из раздела всегда есть путь домой (первая кнопка) и в
- * «Ещё» — ко всем разделам и настройкам (последняя), даже если в меню главной
- * их убрали.
- */
-/** Настройки (те же кнопки, что у главной): домой можно всегда, даже если «Главную» убрали из меню. */
-export function withHome(hub: BarItem[], path: string): BarItem[] {
-  if (path === '/' || hub.some((b) => b.href === '/')) return hub;
-  return [HUB_ITEM, ...hub.slice(1)];
-}
-
-export function dashHubBar(hub: BarItem[]): BarItem[] {
-  const out = [...hub];
-  if (!out.some((b) => b.href === '/')) out[0] = HUB_ITEM;
-  if (!out.some((b) => b.href === '/more')) out[out.length - 1] = MORE_ITEM;
-  return out;
-}
 
 /** Меню «Дашборда»: главная, четыре раздела из своего порядка, «Ещё». */
 export function dashBar(phone: Section[]): BarItem[] {

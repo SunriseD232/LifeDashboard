@@ -10,7 +10,7 @@ import ThemeToggle from '../ThemeToggle';
 
 /** Разделы «Денег» в боковом меню: всё, что на телефоне в нижнем меню и в «Ещё». */
 const MONEY_NAV = [
-  ...MONEY_BAR.slice(1, -1),
+  ...MONEY_BAR.slice(1),
   { href: '/money/recurring', label: 'Регулярные', icon: 'repeat' },
   { href: '/money/debts', label: 'Долги', icon: 'users' },
   { href: '/money/goals', label: 'Цели', icon: 'flag' },

@@ -263,3 +263,6 @@
     text-decoration: none;
   }
 }
+@media (max-width: 860px) {
+  .hub > .hub-hint { order: 2; }
+}

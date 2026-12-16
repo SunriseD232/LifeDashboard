@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { api } from '@/lib/api';
-import { arrangeTiles, BAR_CHOICES, DEFAULT_BAR, DEFAULT_HUB, parseHub, SHORTCUT_SLOTS, SHORTCUTS, type HubPrefs } from '@/lib/hub';
+import { arrangeTiles, DEFAULT_HUB, parseHub, SHORTCUT_SLOTS, SHORTCUTS, type HubPrefs } from '@/lib/hub';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 import { rovingKeys } from './roving';
@@ -21,7 +21,6 @@ export default function HubSettings() {
     );
   return (
     <>
-      <BarCard p={p} save={save} />
       <ShortcutsCard p={p} save={save} />
       <TilesCard p={p} save={save} />
     </>
@@ -36,64 +35,6 @@ function swap<T>(list: T[], i: number, j: number): T[] {
   const next = [...list];
   [next[i], next[j]] = [next[j], next[i]];
   return next;
-}
-
-function BarCard({ p, save }: CardProps) {
-  const bar = p.bar ?? DEFAULT_BAR;
-  const byId = new Map(BAR_CHOICES.map((b) => [b.id, b]));
-  const SLOT = ['Слева', 'Слева у «+»', 'Справа у «+»', 'Справа'];
-  // Выбрали то, что уже стоит в другом месте, — меняем их местами (так и переставляют).
-  const pick = (i: number, id: string) => {
-    const next = [...bar];
-    const j = next.indexOf(id);
-    if (j >= 0) next[j] = next[i];
-    next[i] = id;
-    save({ ...p, bar: next });
-  };
-  return (
-    <section className="card" aria-labelledby="set-hubbar">
-      <h2 className="card-title display" id="set-hubbar">
-        <Icon name="home" />
-        Нижнее меню главной
-      </h2>
-      <p style={hint}>Четыре кнопки на телефоне, «+» всегда посередине. Выберите кнопку, что уже стоит в другом месте, — они поменяются. В разделах меню всегда ведёт на главную и в «Ещё» (все разделы и настройки); у «Денег», «Кухни» и «Тренировок» — свои вкладки.</p>
-      <div className="hubset-preview" aria-hidden="true">
-        {bar.map((id, i) => (
-          <span key={id} style={{ order: i < 2 ? i : i + 1 }}>
-            <Icon name={byId.get(id)!.icon} size={20} />
-            {byId.get(id)!.label}
-          </span>
-        ))}
-        <b style={{ order: 2 }}>
-          <Icon name="plus" size={22} strokeWidth={2.2} />
-        </b>
-      </div>
-      <ol className="hubset-list">
-        {bar.map((id, i) => (
-          <li key={i} className="nav-edit">
-            <label htmlFor={`hubbar-${i}`} style={{ width: 104, flex: 'none', color: 'var(--muted)', fontSize: 'calc(13px * var(--fs))' }}>
-              {SLOT[i]}
-            </label>
-            <select id={`hubbar-${i}`} className="field" style={{ flex: 1, minWidth: 0 }} value={id} onChange={(e) => pick(i, e.target.value)}>
-              {BAR_CHOICES.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.label}
-                  {b.money && b.id !== 'money' ? ' (Деньги)' : ''}
-                </option>
-              ))}
-            </select>
-          </li>
-        ))}
-      </ol>
-      {!bar.includes('settings') && <p style={hint}>Настройки останутся в «Ещё» и по кружку с буквой на главной.</p>}
-      {p.bar && (
-        <button className="btn btn-ghost" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => save({ ...p, bar: null })}>
-          <Icon name="reset" size={16} />
-          Как было
-        </button>
-      )}
-    </section>
-  );
 }
 
 function ShortcutsCard({ p, save }: CardProps) {

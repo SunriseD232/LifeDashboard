@@ -180,6 +180,7 @@ const PATHS: Record<string, JSX.Element> = {
       <path d="M12 9v4l2 2M10 3h4" />
     </>
   ),
+  menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   dots: (
     <>
       <circle cx="5" cy="12" r="1.3" />

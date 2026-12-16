@@ -6,6 +6,8 @@ import { matchesSearch, searchTerms, type MoneyOp, type OpItemBrief, type OpKind
 import { Icon } from '../icons';
 import { useMoney } from './MoneyShell';
 import { Fixed, inScope, monthTitle, OpRow, QuickBar, ScopeSwitch, shiftMonth, type Scope } from './MoneyParts';
+import SectionTabs from '../SectionTabs';
+import { MONEY_TABS } from '@/lib/superapp';
 import MergeSheet, { mergeBlock } from './MergeSheet';
 
 const FILTERS: { id: 'all' | OpKind; label: string; short?: string }[] = [
@@ -132,6 +134,7 @@ export default function MoneyOps() {
             <Icon name="search" />
           </button>
         </div>
+        <SectionTabs items={MONEY_TABS} label="Деньги" />
         <label className="m-hsearch m-ph">
           <input type="search" aria-label="Поиск по операциям" placeholder="Место, категория или товар из чека" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>

@@ -8,6 +8,8 @@ import { localDay, plural } from '@/lib/dates';
 import { periodRange, type Period, type PriceStat } from '@/lib/moneyReport';
 import { Icon } from '../icons';
 import { useMoney } from './MoneyShell';
+import SectionTabs from '../SectionTabs';
+import { MONEY_TABS } from '@/lib/superapp';
 import { catColor, catLetter, ScopeSwitch, type Scope } from './MoneyParts';
 
 interface Report {
@@ -152,6 +154,7 @@ export default function MoneyReport() {
           </h1>
           {monthNav('m-hnav m-ph')}
         </div>
+        <SectionTabs items={MONEY_TABS} label="Деньги" />
         {periodSeg('m-hseg m-ph')}
         {rep && (
           <div className="m-hero m-ph">

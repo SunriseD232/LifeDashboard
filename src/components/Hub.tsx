@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { agendaFor } from '@/lib/agenda';
 import { api } from '@/lib/api';
 import { handOffReceipt } from '@/lib/audio';
 import { money } from '@/lib/currencies';
 import { localDay, plural } from '@/lib/dates';
 import { addDays } from '@/lib/recur';
-import { arrangeTiles, parseHub, parseUsage, pickShortcuts, tilesForHour, type ShortcutDef } from '@/lib/hub';
+import { arrangeTiles, parseHub, parseUsage, pickShortcuts, tilesForHour, type HubPrefs, type ShortcutDef } from '@/lib/hub';
+import { mergeOrder, useTileDrag } from '@/lib/tileDrag';
 import { convert, type MoneyState } from '@/lib/money';
 import { shortDate } from '@/lib/tasks';
 import { timeline, leftToday, lateNow, type Row } from '@/lib/timeline';
@@ -172,7 +173,7 @@ function useMoneyState(): MoneyState | null {
 }
 
 export default function Hub() {
-  const { data, now, toast, openSearch } = useApp();
+  const { data, now, toast, openSearch, mutate } = useApp();
   const router = useRouter();
   const m = useMoneyState();
   const { city, w } = useWeather();
@@ -215,6 +216,25 @@ export default function Hub() {
 
   // Утром наверху дела и тренировка, вечером — ужин и траты (выключается в настройках главной).
   const tiles = tilesForHour(arrangeTiles(prefs, hasMoney).filter((t) => !t.hidden), prefs, hour);
+  // Подержать плитку и перетащить — новый порядок сохраняется. Порядок «по
+  // времени суток» после этого выключаем: иначе он переставил бы всё обратно.
+  const saveOrder = (visible: string[]) => {
+    const all = arrangeTiles(prefs, true);
+    const ids = mergeOrder(
+      all.map((t) => t.id),
+      visible,
+    );
+    const byId = new Map(all.map((t) => [t.id, t]));
+    const next: HubPrefs = { ...prefs, byTime: false, tiles: ids.map((id) => ({ id, size: byId.get(id)!.size, hidden: byId.get(id)!.hidden })) };
+    mutate(
+      (d) => ({ ...d, settings: { ...d.settings, hub: next } }),
+      () => api('settings', 'PATCH', { hub: next }),
+    );
+    toast(prefs.byTime ? 'Порядок плиток сохранён. Подстройка под время суток выключена' : 'Порядок плиток сохранён');
+  };
+  const drag = useTileDrag(gridRef, tiles.map((t) => t.id), saveOrder);
+  const byTile = new Map(tiles.map((t) => [t.id, t]));
+  const shown = drag.order ? drag.order.map((id) => byTile.get(id)!).filter(Boolean) : tiles;
   const tile = (id: string, wide: boolean): ReactNode => {
     switch (id) {
       case 'today':
@@ -354,12 +374,15 @@ export default function Hub() {
       <HubStats hasMoney={hasMoney} m={m} />
 
       <div className="hub-grid" ref={gridRef}>
-        {tiles.map((t) => (
-          <Fragment key={t.id}>{tile(t.id, t.size === 'w')}</Fragment>
+        {shown.map((t) => (
+          <div key={t.id} className={`hub-slot${t.size === 'w' ? ' wide' : ''}`} data-tid={t.id}>
+            {tile(t.id, t.size === 'w')}
+          </div>
         ))}
       </div>
 
       {/* Телефон: шестерёнка из шапки переехала вниз. */}
+      <p className="hub-hint">Подержите плитку и перетащите, чтобы поменять порядок.</p>
       <Link className="hub-cfg hub-m" href="/settings/home">
         Настроить главную
       </Link>

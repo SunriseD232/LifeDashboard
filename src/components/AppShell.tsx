@@ -12,7 +12,7 @@ import type { Product, Recipe } from '@/lib/kitchen';
 import type { FridgeItem } from '@/lib/fridge';
 import { arrange, HELP, HOME, type NavPref, type Section } from '@/lib/nav';
 import { parseHub, type HubPrefs, type HubUsage } from '@/lib/hub';
-import { contextOf, dashHubBar, withHome, GYM_BAR, hubBar, KITCHEN_BAR, MONEY_BAR, slideClass, takeSlide, MONEY_HOME } from '@/lib/superapp';
+import { GYM_BAR, KITCHEN_BAR, MONEY_BAR, slideClass, takeSlide, MONEY_HOME } from '@/lib/superapp';
 import type { Task } from '@/lib/tasks';
 import type { Vacations } from '@/lib/vacations';
 import { leftToday, timeline } from '@/lib/timeline';
@@ -27,6 +27,7 @@ import SearchDialog from './SearchDialog';
 import Tour from './Tour';
 import ThemeToggle from './ThemeToggle';
 import PhoneBar from './PhoneBar';
+import NavMenu from './NavMenu';
 import Composer, { type ComposerStart } from './Composer';
 import SkipLink from './SkipLink';
 import { useKeyboardOffset } from '@/lib/keyboard';
@@ -513,12 +514,9 @@ function LdShell({ children }: { children: React.ReactNode }) {
   const left = leftToday(timeline(data.tasks, data.reminders, localDay(now), new Set(data.done), data.snoozed));
   const nav = arrange(data.settings.nav);
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
-  const ctx = contextOf(pathname);
   const hubPrefs = parseHub(data.settings.hub);
-  // Макет «Итог · Б»: у «Кухни» и «Тренировок» — свои вкладки, остальные
-  // разделы (дела, заметки, чек-листы…) живут под меню главной.
-  const barOf = (c: typeof ctx) =>
-    c === 'money' ? MONEY_BAR : c === 'kitchen' ? KITCHEN_BAR : c === 'gym' ? GYM_BAR : c === 'dash' ? dashHubBar(hubBar(hubPrefs, !hubPrefs.noMoney)) : withHome(hubBar(hubPrefs, !hubPrefs.noMoney), pathname);
+  // Экраны едут по порядку вкладок раздела (у «Кухни», «Тренировок», «Денег»).
+  const barOf = (c: string) => (c === 'money' ? MONEY_BAR : c === 'kitchen' ? KITCHEN_BAR : c === 'gym' ? GYM_BAR : []);
   if (slide.current?.path !== pathname) slide.current = { path: pathname, cls: slideClass(takeSlide(pathname, barOf)) };
   const counts: Record<string, [number, string]> = {
     '/tasks': [left, 'на сегодня'],
@@ -589,7 +587,7 @@ function LdShell({ children }: { children: React.ReactNode }) {
             <button className="icon-btn bare" type="button" onClick={() => setSearching(true)} aria-label="Поиск">
               <Icon name="search" />
             </button>
-            {ctx !== 'hub' && (
+            {!(pathname === '/settings' || pathname.startsWith('/settings/')) && (
               <Link className="icon-btn bare" href="/settings" aria-label="Настройки (там же тема и выход)" aria-current={isActive('/settings') ? 'page' : undefined}>
                 <Icon name="settings" />
               </Link>
@@ -609,7 +607,8 @@ function LdShell({ children }: { children: React.ReactNode }) {
         </main>
 
         <Suspense fallback={null}>
-          <PhoneBar ctx={ctx === 'dash' ? 'hub' : ctx} items={barOf(ctx)} badges={{ '/tasks': left }} onPlus={() => setComposer({})} />
+          <NavMenu nav={data.settings.nav} noMoney={hubPrefs.noMoney} badges={{ '/tasks': left }} onSearch={() => setSearching(true)} />
+          <PhoneBar onPlus={() => setComposer({})} />
         </Suspense>
       </div>
       {composer && (

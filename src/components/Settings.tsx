@@ -148,14 +148,14 @@ export default function Settings() {
             <Link href="/settings/home">
               <span>
                 <b>Главная</b>
-                <small>плитки, быстрые действия и нижнее меню; ещё шестерёнкой на самой главной</small>
+                <small>плитки и быстрые действия; плитки можно переставить и на самой главной</small>
               </span>
               <Icon name="arrow" size={18} />
             </Link>
             <Link href="/settings/menu">
               <span>
                 <b>Разделы меню</b>
-                <small>порядок и скрытые; на телефоне все разделы — в «Ещё»</small>
+                <small>порядок и скрытые — в боковом меню и в «☰» на телефоне</small>
               </span>
               <Icon name="arrow" size={18} />
             </Link>

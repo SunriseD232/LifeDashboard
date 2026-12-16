@@ -9,6 +9,8 @@ import { Icon } from '../icons';
 import { useSheet } from '../useModalFocus';
 import { useMoney } from './MoneyShell';
 import { catColor, Layer } from './MoneyParts';
+import SectionTabs from '../SectionTabs';
+import { MONEY_TABS } from '@/lib/superapp';
 import { useGoalProgress } from './MoneyGoals';
 
 /** Счета: остатки, итог в основной валюте, добавить и поправить. */
@@ -47,6 +49,7 @@ export default function MoneyAccounts() {
             </button>
           )}
         </div>
+        <SectionTabs items={MONEY_TABS} label="Деньги" />
         <div className="m-hero m-ph">
           <div className="m-hero-cap">Всего на счетах</div>
           <div className="m-hero-sum m-hero-sum-s mono" style={{ fontSize: 'calc(40px * var(--fs))' }}>

@@ -85,7 +85,7 @@ export default function RecipeView({ id }: { id: string }) {
 
   return (
     <>
-      <Link href="/kitchen" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 'calc(14px * var(--fs))', textDecoration: 'none', minHeight: 32 }}>
+      <Link className="back-link" href="/kitchen" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 'calc(14px * var(--fs))', textDecoration: 'none', minHeight: 32 }}>
         <Icon name="back" size={18} />
         Кухня
       </Link>

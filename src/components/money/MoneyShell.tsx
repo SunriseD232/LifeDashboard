@@ -11,6 +11,7 @@ import { takeReceipt } from '@/lib/audio';
 import { useKeyboardOffset } from '@/lib/keyboard';
 import { HUB_BAR, MONEY_BAR, slideClass, takeSlide } from '@/lib/superapp';
 import PhoneBar from '../PhoneBar';
+import NavMenu from '../NavMenu';
 import SkipLink from '../SkipLink';
 import type { MoneyDraft } from '@/lib/moneyAi';
 import { Icon } from '../icons';
@@ -302,7 +303,8 @@ export default function MoneyShell({ children }: { children: React.ReactNode }) 
           {children}
         </div>
         <Suspense fallback={null}>
-          <PhoneBar ctx="money" items={MONEY_BAR} onPlus={() => setSheet({ type: 'op', op: null })} />
+          <NavMenu nav={data.nav} onSearch={() => setSearching(true)} />
+          <PhoneBar onPlus={() => setSheet({ type: 'op', op: null })} />
         </Suspense>
       </div>
       </div>

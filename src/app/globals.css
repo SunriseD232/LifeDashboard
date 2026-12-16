@@ -177,11 +177,16 @@ a {
   color: var(--ink);
   font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.35);
-  transform: translateY(calc(-100% - 16px));
+  /* Спрятана за верхним краем — и без тени: тень торчала из-под полосы
+     статуса размытым пятном у часов. */
+  box-shadow: none;
+  opacity: 0;
+  transform: translateY(calc(-100% - 16px - env(safe-area-inset-top)));
 }
 .skip-link:focus-visible {
   transform: none;
+  opacity: 1;
+  box-shadow: 0 6px 20px -6px rgb(0 0 0 / 0.35);
 }
 /* Сюда фокус ставим программно (ссылка «К содержимому», окна), кольцо вокруг
    всей страницы или окна только мешает. */
@@ -5425,5 +5430,203 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 }
 @media (max-width: 860px) {
   /* Меню главной (и Дела, Настройки): «+» — синий, как на макете. */
-  .sbar-icons .sbar-plus { background: var(--sec-home); }
+}
+
+/* ---------------------------------------------------------------- навигация: «☰» и «+»
+   Телефон: разделы — в меню «☰» слева сверху (NavMenu.tsx), вкладки раздела —
+   в его шапке (SectionTabs.tsx), внизу посередине — одна «+» (PhoneBar.tsx). */
+.menu-btn,
+.head-tabs { display: none; }
+@media (max-width: 860px) {
+  .sbar {
+    left: 50%;
+    right: auto;
+    width: auto;
+    height: auto;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .sbar-plus {
+    width: 60px;
+    height: 60px;
+    border-radius: 30px;
+    box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.18);
+    transition: scale 0.12s ease-out;
+  }
+  .sbar-plus:active { scale: 0.96; }
+  :root:not([data-section]) .sbar-plus { background: var(--sec-home); }
+  .page { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+
+  .menu-btn {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: calc(16px + env(safe-area-inset-top));
+    left: 14px;
+    z-index: 25;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 20px;
+    background: rgb(255 255 255 / 0.2);
+    color: #fff;
+    cursor: pointer;
+  }
+  .menu-btn.plain { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+  /* Верхняя строка экрана отступает от «☰». */
+  .page-head > h1:first-child,
+  .page-head > div:first-child,
+  .settings-head > .set-avatar,
+  .hub-head > :first-child,
+  .m-head > :first-child,
+  .gym-live-bar > :first-child,
+  .page > .back-link:first-of-type { margin-left: 46px; }
+  .back-link ~ .page-head > :first-child { margin-left: 0; }
+
+  /* Вкладки раздела в цветной шапке. */
+  .head-tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 4px 0 2px;
+  }
+  .head-tabs::-webkit-scrollbar { display: none; }
+  .head-tabs button {
+    flex: none;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 18px;
+    background: rgb(255 255 255 / 0.18);
+    color: #fff;
+    font: inherit;
+    font-size: calc(14px * var(--fs));
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .head-tabs button[aria-pressed='true'] { background: #fff; color: var(--sec-ink, var(--sec)); }
+
+  /* Меню «☰»: панель слева. */
+  .drawer-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgb(0 0 0 / 0.4);
+    animation: drawer-fade 0.18s ease-out;
+  }
+  .drawer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(320px, 86vw);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: calc(14px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--ground);
+    border-radius: 0 24px 24px 0;
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.25);
+    animation: drawer-in 0.22s ease-out;
+  }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 0 6px; }
+  .drawer-head b { font-size: calc(22px * var(--fs)); }
+  .drawer-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--muted);
+    font: inherit;
+    font-size: calc(15px * var(--fs));
+    cursor: pointer;
+  }
+  .drawer-list { display: flex; flex-direction: column; gap: 2px; }
+  .drawer-sep {
+    margin: 10px 8px 2px;
+    color: var(--muted);
+    font-size: calc(12px * var(--fs));
+    font-weight: 700;
+  }
+  .drawer-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 46px;
+    padding: 0 12px;
+    border-radius: 14px;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .drawer-item[data-here] { background: var(--surface); }
+  .drawer-item[aria-current='page'] { background: var(--surface); color: var(--accent-ink, var(--ink)); }
+  .drawer-item .badge { position: static; }
+  .drawer-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 8px 46px; }
+  .drawer-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 17px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: calc(14px * var(--fs));
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .drawer-tabs a[aria-current='page'] { background: var(--ink); color: var(--surface); }
+}
+@keyframes drawer-in { from { translate: -100% 0; } }
+@keyframes drawer-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .drawer, .drawer-scrim { animation: none; }
+}
+@media (max-width: 860px) {
+  .page-head:has(> .head-tabs) { flex-wrap: wrap; }
+  .page-head > .head-tabs { flex-basis: 100%; }
+  .page-head:not(.kt-head) > .head-tabs { order: 10; }
+}
+@media (max-width: 860px) {
+  /* «Тренировки»: вкладки — сразу под заголовком, «Повторить прошлую» — ниже. */
+  .gym-head > * { order: 2; }
+  .gym-head > h1, .gym-head > .head-pill { order: 0; }
+  .page-head.gym-head > .head-tabs { order: 1; }
+}
+
+/* ---------------------------------------------------------------- главная: перестановка плиток
+   Hub.tsx + src/lib/tileDrag.ts: подержать плитку и тянуть. */
+.hub-slot { display: grid; min-width: 0; }
+.hub-slot:empty { display: none; }
+.hub-slot.wide { grid-column: span 2; }
+.hub-slot > .hub-tile.wide { grid-column: auto; }
+.hub-slot,
+.hub-slot a { -webkit-touch-callout: none; }
+.hub-grid.reordering { user-select: none; -webkit-user-select: none; }
+.hub-slot.dragging {
+  position: relative;
+  z-index: 40;
+  scale: 1.03;
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.22));
+  cursor: grabbing;
+}
+.hub-grid.reordering .hub-slot:not(.dragging) { transition: opacity 0.15s ease-out; opacity: 0.85; }
+.hub-hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: calc(13px * var(--fs));
+  text-align: center;
 }

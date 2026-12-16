@@ -9,6 +9,8 @@ import { Icon } from '../icons';
 import { useMoney } from './MoneyShell';
 import { inScope, monthTitle, OpRow, QuickBar, ScopeSwitch, shortDay, type Scope } from './MoneyParts';
 import { DueList } from './MoneyRecurring';
+import SectionTabs from '../SectionTabs';
+import { MONEY_TABS } from '@/lib/superapp';
 import { useGoalProgress } from './MoneyGoals';
 
 /**
@@ -97,6 +99,7 @@ export default function MoneyHome() {
             ⋯
           </Link>
         </div>
+        <SectionTabs items={MONEY_TABS} label="Деньги" />
         <div className="m-hero m-ph">
           <div className="m-hero-cap">{monthName} · потрачено</div>
           <div className="m-hero-sum mono">{money(spentTotal, base, { whole: true })}</div>

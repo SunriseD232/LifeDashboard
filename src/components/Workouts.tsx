@@ -27,6 +27,8 @@ import { useApp } from './AppShell';
 import Confirm from './Confirm';
 import { Icon } from './icons';
 import Empty from './Empty';
+import SectionTabs from './SectionTabs';
+import { GYM_TABS } from '@/lib/superapp';
 import { Fab, useIsPhone } from './Phone';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -928,11 +930,12 @@ export default function Workouts() {
   return (
     <>
       {!liveOpen && (
-        <div className="page-head">
+        <div className="page-head gym-head">
           <h1 className="h1 display" style={{ flex: 1 }}>
             Тренировки
           </h1>
           {streak > 0 && <span className="head-pill only-mobile">серия {streak} дн</span>}
+          <SectionTabs items={GYM_TABS} label="Тренировки" />
           {active ? (
             <button className="btn btn-primary" type="button" onClick={() => select(active.id)}>
               Идёт: {active.title}

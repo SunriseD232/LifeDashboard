@@ -16,6 +16,8 @@ import { FridgeRow, ReceiptCamera, ReceiptInput, ReceiptReview } from './Fridge'
 import type { FridgeDraft } from '@/lib/fridge';
 import { MenuPlanner, PantryPhoto, StoreMode } from './KitchenAi';
 import { Fab, useIsPhone } from './Phone';
+import SectionTabs from './SectionTabs';
+import { KITCHEN_TABS } from '@/lib/superapp';
 import Swipe from './Swipe';
 
 // ---------------------------------------------------------------- общее
@@ -167,6 +169,7 @@ function Home() {
             <h1 className="h1 display">Дома</h1>
             {count > 0 && <span className="head-pill">{plural(count, 'продукт', 'продукта', 'продуктов')}</span>}
           </div>
+          <SectionTabs items={KITCHEN_TABS} label="Кухня" />
           <form className="kt-add" onSubmit={submit}>
             <span className="kt-plus" aria-hidden="true">
               +
@@ -493,6 +496,7 @@ function CookPhone({
       <Fab label="Новый рецепт" onClick={() => router.push('/kitchen/new')} />
       <div className="page-head kt-head">
         <h1 className="h1 display">Готовить</h1>
+        <SectionTabs items={KITCHEN_TABS} label="Кухня" />
         <div className="kt-btns">
           <button className="kt-btn kt-btn-w" type="button" onClick={() => router.replace('/kitchen?tab=catalog')}>
             Каталог рецептов
@@ -824,6 +828,7 @@ export function Shopping() {
             <h1 className="h1 display">Купить</h1>
             {shared && <span className="head-pill">общий с семьёй</span>}
           </div>
+          <SectionTabs items={KITCHEN_TABS} label="Кухня" />
           {open.length > 0 && (
             <button className="kt-store" type="button" onClick={() => setStore(true)}>
               В магазин — крупный список
