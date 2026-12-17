@@ -5687,9 +5687,9 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 .hub-slot > .hub-tile,
 .hub-slot > .hub-tile.today,
 .hub-slot > .hub-tile:is(.t-money, .t-kitchen, .t-gym, .warm) {
-  --t-ink: color-mix(in oklch, var(--t) 62%, var(--ink));
-  border-color: color-mix(in oklch, var(--t) 22%, var(--surface));
-  background: color-mix(in oklch, var(--t) 14%, var(--surface));
+  --t-ink: color-mix(in oklab, var(--t) 62%, var(--ink));
+  border-color: color-mix(in oklab, var(--t) 22%, var(--surface));
+  background: color-mix(in oklab, var(--t) 14%, var(--surface));
   color: var(--ink);
 }
 .hub-slot > .hub-tile .hub-lbl,
@@ -5698,28 +5698,30 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 .hub-slot > .hub-tile.today :is(.hub-sub, .hub-when, .hub-more) { color: var(--muted); opacity: 1; }
 .hub-slot > .hub-tile :is(.hub-big, .hub-tt),
 .hub-slot > .hub-tile.today .hub-tt { color: var(--ink); }
-.hub-slot > .hub-tile .hub-ico { background: color-mix(in oklch, var(--t) 24%, var(--surface)); color: var(--t-ink); }
+.hub-slot > .hub-tile .hub-ico { background: color-mix(in oklab, var(--t) 24%, var(--surface)); color: var(--t-ink); }
 .hub-slot > .hub-tile .bar,
-.hub-slot > .hub-tile .hub-pbar { background: color-mix(in oklch, var(--t) 22%, var(--surface)); }
+.hub-slot > .hub-tile .hub-pbar { background: color-mix(in oklab, var(--t) 22%, var(--surface)); }
 .hub-slot > .hub-tile .bar > i,
 .hub-slot > .hub-tile .hub-pbar > i { background: var(--t); }
 .hub-slot > .hub-tile :is(.m-up, .m-down, .chip) { color: var(--t-ink); }
 .hub-slot > .hub-tile [style*='var(--ink)'] { color: var(--ink) !important; }
-.hub-slot > .hub-tile.today .hub-box { border-color: color-mix(in oklch, var(--t) 55%, var(--surface)); }
+.hub-slot > .hub-tile.today .hub-box { border-color: color-mix(in oklab, var(--t) 70%, var(--ink)); }
 .hub-slot > .hub-tile.today .hub-box:hover { border-color: var(--t); }
-.hub-slot > .hub-tile.today .hub-summary { background: color-mix(in oklch, var(--t) 20%, var(--surface)); color: var(--ink); }
-.hub-slot > .hub-tile.today .btn-ghost { border-color: color-mix(in oklch, var(--t) 45%, var(--surface)); background: var(--surface); color: var(--t-ink); }
-a.hub-slot > .hub-tile:hover,
-.hub-slot > a.hub-tile:hover { filter: none; border-color: color-mix(in oklch, var(--t) 40%, var(--surface)); }
+.hub-slot > .hub-tile.today .hub-summary { background: color-mix(in oklab, var(--t) 20%, var(--surface)); color: var(--ink); }
+.hub-slot > .hub-tile.today .btn-ghost { border-color: color-mix(in oklab, var(--t) 75%, var(--surface)); background: var(--surface); color: var(--t-ink); }
+.hub-slot > a.hub-tile:hover { filter: none; border-color: color-mix(in oklab, var(--t) 40%, var(--surface)); }
 
 .hub-sc .hub-sc-i,
 .hub-sc.main .hub-sc-i {
-  border-color: color-mix(in oklch, var(--t) 22%, var(--surface));
-  background: color-mix(in oklch, var(--t) 14%, var(--surface));
-  color: color-mix(in oklch, var(--t) 62%, var(--ink));
+  border-color: color-mix(in oklab, var(--t) 22%, var(--surface));
+  background: color-mix(in oklab, var(--t) 14%, var(--surface));
+  color: color-mix(in oklab, var(--t) 62%, var(--ink));
 }
 .hub-stat[data-k] {
-  border-color: color-mix(in oklch, var(--t) 22%, var(--surface));
-  background: color-mix(in oklch, var(--t) 10%, var(--surface));
+  border-color: color-mix(in oklab, var(--t) 22%, var(--surface));
+  background: color-mix(in oklab, var(--t) 10%, var(--surface));
 }
-.hub-stat[data-k] span { color: color-mix(in oklch, var(--t) 62%, var(--ink)); }
+.hub-stat[data-k] span { color: color-mix(in oklab, var(--t) 62%, var(--ink)); }
+/* Бюджет почти исчерпан — по-прежнему оранжевый сигнал. */
+.hub-slot > .hub-tile .bar.warm > i { background: #d58a1c; }
+.hub-slot > .hub-tile .hub-ico.warm { background: color-mix(in oklab, #d58a1c 22%, var(--surface)); color: #b26a00; }
