@@ -220,6 +220,83 @@ button,
   }
 }
 
+
+/* ---------------------------------------------------------------- цифры-табло (Ticker.tsx)
+   Части табло — span: снимаем с них чужие правила вроде «.hub-stat span». */
+.ticker.ticker,
+.ticker.ticker span {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  overflow: visible;
+  text-overflow: clip;
+}
+.ticker.ticker .tk-d,
+.ticker.ticker .sr-only { overflow: hidden; }
+.ticker.ticker .tk-c { white-space: pre; }
+.tk {
+  display: inline-flex;
+  align-items: flex-start;
+}
+.tk-c { white-space: pre; }
+.tk-d {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+}
+.tk-w { visibility: hidden; }
+.tk-r {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.6s var(--ease-back);
+  transition: transform 0.9s var(--spring);
+}
+.tk-r i {
+  display: block;
+  font-style: normal;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tk-r { transition: none; }
+}
+
+
+/* ---------------------------------------------------------------- полоски
+   Бюджет, цель, прогресс дня: при появлении заполняются пружиной с лёгким
+   перелётом (scaleX — на видеокарте), при смене — тоже пружиной.
+   Столбики графиков (.bar-col i) вырастают снизу лесенкой. */
+@media (prefers-reduced-motion: no-preference) {
+  .bar > i,
+  .vac-bar i {
+    transform-origin: left center;
+    animation: bar-grow 0.8s 0.1s var(--ease-out) both;
+    animation: bar-grow 1s 0.1s var(--spring) both;
+    transition: width 0.5s var(--ease-out);
+    transition: width 0.7s var(--spring);
+  }
+  .bar-col i {
+    transform-origin: bottom center;
+    animation: col-grow 0.7s var(--ease-out) both;
+    animation: col-grow 0.9s var(--spring) both;
+  }
+  .bar-col:nth-child(2) i { animation-delay: 0.03s; }
+  .bar-col:nth-child(3) i { animation-delay: 0.06s; }
+  .bar-col:nth-child(4) i { animation-delay: 0.09s; }
+  .bar-col:nth-child(5) i { animation-delay: 0.12s; }
+  .bar-col:nth-child(6) i { animation-delay: 0.15s; }
+  .bar-col:nth-child(7) i { animation-delay: 0.18s; }
+  .bar-col:nth-child(n + 8) i { animation-delay: 0.21s; }
+}
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+}
+@keyframes col-grow {
+  from { transform: scaleY(0); }
+}
+
 /* ---------------------------------------------------------------- «Уменьшить движение»
    Вместо полётов — короткое проявление; ничего не прыгает. */
 @media (prefers-reduced-motion: reduce) {

@@ -23,6 +23,7 @@ import { useApp } from './AppShell';
 import Composer, { type ComposerStart } from './Composer';
 import { InviteList } from './Family';
 import { Icon } from './icons';
+import Ticker from './Ticker';
 import { useKitchen } from './Kitchen';
 import { dayHead, WeekStrip } from './MiniCalendar';
 import { noteTitle } from './Notes';
@@ -458,18 +459,18 @@ function HubStats({ hasMoney, m }: { hasMoney: boolean; m: MoneyState | null }) 
       {spent !== null && (
         <Link href="/money" className="hub-stat" data-k="spend">
           <span>потрачено</span>
-          <b className="mono">{spent}</b>
+          <b className="mono"><Ticker value={spent} /></b>
         </Link>
       )}
       <Link href="/tasks" className="hub-stat" data-k="tasks">
         <span>дел осталось</span>
         <b className="mono">
-          {left}/{left + doneToday}
+          <Ticker value={`${left}/${left + doneToday}`} />
         </b>
       </Link>
       <Link href="/workouts" className="hub-stat" data-k="gym">
         <span>серия зала</span>
-        <b className="mono">{plural(streak, 'день', 'дня', 'дней')}</b>
+        <b className="mono"><Ticker value={plural(streak, 'день', 'дня', 'дней')} /></b>
       </Link>
     </div>
   );
@@ -819,7 +820,7 @@ function SpendTile({ wide, m }: { wide: boolean; m: MoneyState }) {
       <span className="hub-lbl">
         <Lbl icon="chart">Траты месяца</Lbl>
       </span>
-      <span className="hub-big">{money(spend, base, { whole: true })}</span>
+      <span className="hub-big"><Ticker value={money(spend, base, { whole: true })} /></span>
       <span className="hub-sub">{delta === null ? 'за этот месяц' : delta === 0 ? 'как в прошлом месяце' : `на ${Math.abs(delta)}% ${delta < 0 ? 'меньше' : 'больше'}, чем в прошлом`}</span>
       {top.length > 0 && (
         <span className="hub-desk">
@@ -851,7 +852,7 @@ function BalanceTile({ wide, m }: { wide: boolean; m: MoneyState }) {
       <span className="hub-lbl">
         <Lbl icon="wallet">На счетах</Lbl>
       </span>
-      <span className="hub-big">{money(total, base, { whole: true })}</span>
+      <span className="hub-big"><Ticker value={money(total, base, { whole: true })} /></span>
       {foreign.length > 0 && <span className="hub-sub hub-phone">в т.ч. {foreign.slice(0, 2).map((a) => money(a.balance_minor, a.currency, { whole: true })).join(' и ')}</span>}
       {/* На компьютере — счета списком. */}
       <span className="hub-desk">
@@ -887,7 +888,7 @@ function BudgetTile({ wide, m }: { wide: boolean; m: MoneyState }) {
           {budget.name}
         </Lbl>
       </span>
-      <span className="hub-big small">{over ? `+${money(budget.spent - budget.limit_minor, base, { whole: true })}` : money(budget.limit_minor - budget.spent, base, { whole: true })}</span>
+      <span className="hub-big small"><Ticker value={over ? `+${money(budget.spent - budget.limit_minor, base, { whole: true })}` : money(budget.limit_minor - budget.spent, base, { whole: true })} /></span>
       <span className="hub-sub">{over ? 'сверх бюджета' : 'осталось до конца месяца'}</span>
       <span className={`bar${hot ? ' warm' : ''}`} style={{ marginTop: 'auto' }}>
         <i style={{ width: `${Math.min(100, Math.round((budget.spent / budget.limit_minor) * 100))}%` }} />
@@ -933,7 +934,7 @@ function GoalTile({ wide, m }: { wide: boolean; m: MoneyState }) {
           </span>
         )}
       </span>
-      {!wide && <span className="hub-big small">{Math.round(share * 100)}%</span>}
+      {!wide && <span className="hub-big small"><Ticker value={`${Math.round(share * 100)}%`} /></span>}
       <span className="bar" style={{ marginTop: 8 }}>
         <i style={{ width: `${Math.max(2, Math.round(share * 100))}%` }} />
       </span>
