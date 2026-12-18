@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { backupDir } from '@/lib/backup';
+import { isPlainFile } from '@/lib/dbKey';
 import { tgConfigured, tgSendDocument } from './telegram';
 
 /**
@@ -45,9 +46,17 @@ export async function sendBackupToTelegram(d: DB, dir = backupDir(), send = tgSe
   const sent = (d.prepare('select value from telegram_state where key = ?').get(STATE_KEY) as { value: string } | undefined)?.value;
   if (sent && sent >= day) return null;
 
+  const mark = () => d.prepare('insert into telegram_state (key, value) values (?, ?) on conflict (key) do update set value = excluded.value').run(STATE_KEY, day);
+  // Открытую (незашифрованную) базу в чужой мессенджер не отдаём никогда.
+  if (isPlainFile(path.join(dir, last))) {
+    console.error(`[lifedashboard backup] копия ${last} не зашифрована (нет LD_DATA_KEY) — в Telegram не отправляю`);
+    mark();
+    return null;
+  }
   const gz = gzipSync(fs.readFileSync(path.join(dir, last)));
   if (gz.length > MAX_BYTES) {
     console.error(`[lifedashboard backup] копия ${last} больше лимита Telegram (${Math.round(gz.length / 1048576)} МБ) — не отправляю`);
+    mark();
     return null;
   }
   await send(
@@ -56,7 +65,7 @@ export async function sendBackupToTelegram(d: DB, dir = backupDir(), send = tgSe
     gz,
     `Копия LifeDashboard за ${fmtDay(day)}. Зашифрована ключом LD_DATA_KEY с сервера — без него не открыть.`,
   );
-  d.prepare('insert into telegram_state (key, value) values (?, ?) on conflict (key) do update set value = excluded.value').run(STATE_KEY, day);
+  mark();
   return day;
 }
 

@@ -56,6 +56,14 @@ describe('ночная копия в Telegram', () => {
     expect(ok).toHaveBeenCalledOnce();
   });
 
+  it('незашифрованную базу не шлёт', async () => {
+    const d = setup();
+    fs.writeFileSync(path.join(dir, 'daily-2026-12-18.db'), 'SQLite format 3\0rest');
+    const send = vi.fn(async () => {});
+    expect(await sendBackupToTelegram(d, dir, send)).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('без чата или без бота — ничего не шлёт', async () => {
     const d = setup();
     fs.writeFileSync(path.join(dir, 'daily-2026-12-18.db'), 'x');
