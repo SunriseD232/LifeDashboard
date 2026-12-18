@@ -66,7 +66,7 @@ export function readTasks(d: Database.Database, userId: string, today: string): 
     .prepare(`${s.sql} where ${v.where} and (t.done_at is null or t.done_at >= ?) order by t.created_at`)
     .all(...s.params, ...v.params, today) as Row[];
   const doneToday = (
-    d.prepare(`select distinct l.task_id from task_log l join tasks t on t.id = l.task_id where ${v.where} and l.day = ?`).all(...v.params, today) as {
+    d.prepare(`select distinct l.task_id from task_log l join tasks t on t.id = l.task_id where ${v.where} and t.done_at is not null and l.day = ?`).all(...v.params, today) as {
       task_id: string;
     }[]
   ).map((r) => r.task_id);

@@ -82,8 +82,9 @@ export function tasks({ d, userId, method, body, id, action }: Ctx): unknown {
       if (body.plan !== undefined) {
         if (body.plan === null) d.prepare('delete from task_plan where task_id = ? and user_id = ?').run(t.id, userId);
         else {
+          // «Когда-нибудь» не трогаем: оно у общего дела общее, а план — свой.
+          // Не сделали за день — дело вернётся туда, где лежало.
           d.prepare('insert into task_plan (task_id, user_id, day) values (?, ?, ?) on conflict (task_id, user_id) do update set day = excluded.day').run(t.id, userId, day(body.plan));
-          set('someday', 0);
         }
       }
       // Сделать общей может любой, кто видит; сделать личной — только автор:

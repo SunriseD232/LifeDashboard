@@ -1192,6 +1192,9 @@ export const MIGRATIONS: Migration[] = [
     );
     -- Выключенное напоминание не звонит, не шлёт push и не просрочивается.
     alter table reminders add column enabled integer not null default 1;
+    -- Отметка дела, пришедшая из напоминания, помнит своё время: перевод
+    -- туда и обратно не сдвигает «сделано в 20:00» на первое время.
+    alter table task_log add column slot text;
     `),
   },
 ];

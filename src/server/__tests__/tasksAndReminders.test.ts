@@ -69,13 +69,14 @@ describe('план дня и «Когда-нибудь»', () => {
     expect(readTasks(d, 'me', DAY).tasks[0].plan).toBeNull();
     expect(readTasks(d, 'wife', DAY).tasks[0].plan).toBe(DAY);
   });
-  it('в «Когда-нибудь» — из плана уходит; в план — из «Когда-нибудь» тоже', () => {
+  it('в «Когда-нибудь» — из плана уходит; в план — «Когда-нибудь» помнится до завтра', () => {
     const d = setup();
     const { id } = tasks(ctx(d, 'POST', { title: 'Дело', plan: DAY })) as { id: string };
     tasks(ctx(d, 'PATCH', { someday: true }, id));
     expect(readTasks(d, 'me', DAY).tasks[0]).toMatchObject({ plan: null, someday: true });
     tasks(ctx(d, 'PATCH', { plan: DAY }, id));
-    expect(readTasks(d, 'me', DAY).tasks[0]).toMatchObject({ plan: DAY, someday: false });
+    // В плане сегодня (план главнее), не сделали — завтра снова в «Когда-нибудь».
+    expect(readTasks(d, 'me', DAY).tasks[0]).toMatchObject({ plan: DAY, someday: true });
     expect(() => tasks(ctx(d, 'PATCH', { plan: 'завтра' }, id))).toThrow();
   });
 });
@@ -103,7 +104,11 @@ describe('дело ↔ напоминание', () => {
     expect(readReminders(d, 'me', { all: true })).toEqual([]);
     const t = readTasks(d, 'me', DAY).tasks[0];
     expect(t).toMatchObject({ id, title: 'Таблетки', done_at: null, someday: false, plan: null });
-    expect((d.prepare('select day from task_log where task_id = ? order by day').all(id) as { day: string }[]).map((x) => x.day)).toEqual(['2026-12-15', '2026-12-16']);
+    expect(d.prepare('select day, slot from task_log where task_id = ? order by day, slot').all(id)).toEqual([
+      { day: '2026-12-15', slot: '08:00' },
+      { day: '2026-12-15', slot: '20:00' },
+      { day: '2026-12-16', slot: '08:00' },
+    ]);
   });
   it('чужое общее перевести нельзя — и ничего не теряется', () => {
     const d = setup();
@@ -122,7 +127,33 @@ describe('дело ↔ напоминание', () => {
   });
 });
 
+describe('перевод: кто и во сколько отметил', () => {
+  it('туда и обратно — каждое время и каждый человек на месте', () => {
+    const d = setup();
+    const { id } = reminders(ctx(d, 'POST', { title: 'Таблетки', shared: true, times: ['08:00', '20:00'], rule: { kind: 'repeat', unit: 'day', every: 1, start: '2026-12-01' } })) as { id: string };
+    reminders(ctx(d, 'PUT', { day: '2026-12-17', slot: '08:00', done: true }, id, 'done'));
+    reminders(ctx(d, 'PUT', { day: '2026-12-17', slot: '20:00', done: true }, id, 'done', 'wife'));
+    reminders(ctx(d, 'PUT', { day: DAY, slot: '20:00', done: true }, id, 'done', 'wife'));
+    reminders(ctx(d, 'POST', {}, id, 'to-task'));
+    // Открытое дело с сегодняшней отметкой — не «сделано сегодня».
+    expect(readTasks(d, 'me', DAY).doneToday).toEqual([]);
+    tasks(ctx(d, 'POST', { times: ['08:00', '20:00'], rule: { kind: 'repeat', unit: 'day', every: 1, start: '2026-12-01' } }, id, 'to-reminder'));
+    const marks = d.prepare('select user_id, day, slot from reminder_done where reminder_id = ? order by day, slot').all(id);
+    expect(marks).toEqual([
+      { user_id: 'me', day: '2026-12-17', slot: '08:00' },
+      { user_id: 'wife', day: '2026-12-17', slot: '20:00' },
+      { user_id: 'wife', day: DAY, slot: '20:00' },
+    ]);
+  });
+});
+
 describe('выключенное напоминание', () => {
+  it('общее выключить может только автор', () => {
+    const d = setup();
+    const { id } = reminders(ctx(d, 'POST', { title: 'Общее', shared: true, times: ['09:00'], rule: once })) as { id: string };
+    expect(() => reminders(ctx(d, 'PATCH', { enabled: false }, id, undefined, 'wife'))).toThrow();
+    expect(readReminders(d, 'me')).toHaveLength(1);
+  });
   it('не видно рассылке и будильникам, но видно экрану с { all }', () => {
     const d = setup();
     const { id } = reminders(ctx(d, 'POST', { title: 'Будильник', times: ['07:00'], rule: once, alert: 'alarm' })) as { id: string };

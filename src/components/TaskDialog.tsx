@@ -213,7 +213,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
   // у задачи «Когда» закрыто, у напоминания нельзя убрать срок.
   const foreign = !!editing?.author;
   const foreignTask = foreign && wasKind === 'task';
-  const known = knownTags(data.tags, data.tasks, data.reminders);
+  const known = knownTags(data.tags, data.tasks, [...data.reminders, ...(data.remindersOff ?? [])]);
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
 
   // «Когда»: без срока — задача, день — разовое напоминание. Время само:
@@ -294,7 +294,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
 
   const bodyOf = () => {
     const common = { title: d.title.trim().slice(0, 200), note: d.note.trim() || null, tags: d.tags, priority: d.priority, checklist_id: d.checklist_id || null, shared: d.shared, assignee: d.shared ? d.assignee || null : null };
-    const place = d.place === 'plan' ? { plan: today, someday: false } : d.place === 'someday' ? { plan: null, someday: true } : { plan: null, someday: false };
+    const place = d.place === 'plan' ? { plan: today } : d.place === 'someday' ? { plan: null, someday: true } : { plan: null, someday: false };
     return d.kind === 'task' ? { ...common, ...place } : { ...common, title: common.title.slice(0, 120), times: d.times, rule: d.rule, alert: d.alert, nag: d.alert === 'once' ? null : d.nag };
   };
 
@@ -308,11 +308,13 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
     if ((d.kind === 'rem' && (d.times.length === 0 || d.times.some((t) => !t)))) return;
     setBusy(true);
     const path = d.kind === 'task' ? 'tasks' : 'reminders';
+    let converted = false;
     try {
       if (editing && wasKind !== d.kind) {
         // Сменили вид — сервер переводит с тем же id и историей отметок, потом правки.
         if (d.kind === 'rem') await api(`tasks/${editing.id}/to-reminder`, 'POST', { times: d.times, rule: d.rule, alert: d.alert, nag: d.alert === 'once' ? null : d.nag });
         else await api(`reminders/${editing.id}/to-task`, 'POST', {});
+        converted = true;
       }
       if (editing) await api(`${path}/${editing.id}`, 'PATCH', bodyOf());
       else await api(path, 'POST', bodyOf());
@@ -327,6 +329,14 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
       );
       onClose();
     } catch (err) {
+      // Перевели, а правки не сохранились — окно держит прежний вид, и
+      // повторное «Сохранить» искало бы то, чего уже нет. Обновим и закроем.
+      if (converted) {
+        toast(`Вид сменён, но правки не сохранились: ${(err as Error).message}`);
+        await reload();
+        onClose();
+        return;
+      }
       toast((err as Error).message);
       setBusy(false);
     }
@@ -338,7 +348,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
     if (wasKind === 'task') mutate((x) => ({ ...x, tasks: x.tasks.filter((t) => t.id !== id) }), () => api(`tasks/${id}`, 'DELETE'));
     else
       mutate(
-        (x) => ({ ...x, reminders: x.reminders.filter((r) => r.id !== id), done: x.done.filter((k) => !k.startsWith(`${id}@`)), snoozed: x.snoozed.filter((s) => s.reminder_id !== id) }),
+        (x) => ({ ...x, reminders: x.reminders.filter((r) => r.id !== id), remindersOff: x.remindersOff?.filter((r) => r.id !== id), done: x.done.filter((k) => !k.startsWith(`${id}@`)), snoozed: x.snoozed.filter((s) => s.reminder_id !== id) }),
         () => api(`reminders/${id}`, 'DELETE'),
       );
     toast(`Удалено: «${editing.title}»`);

@@ -42,8 +42,9 @@ export function taskToReminder(
     d.prepare(
       'insert into reminders (id, user_id, title, times, rule, checklist_id, nag, alert, tags, priority, note, household_id, assignee_id) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).run(t.id, t.user_id, t.title.slice(0, 120), JSON.stringify(to.times), JSON.stringify(to.rule), t.checklist_id, to.nag, to.alert, t.tags, t.priority, t.note, t.household_id, t.assignee_id);
-    // Отметки дела — дни; у напоминания отметка ещё и по времени: кладём на первое.
-    d.prepare('insert or ignore into reminder_done (reminder_id, user_id, day, slot) select task_id, user_id, day, ? from task_log where task_id = ?').run(to.times[0], id);
+    // Отметки дела — дни; у напоминания отметка ещё и по времени: своё, если
+    // отметка пришла из напоминания, иначе — первое.
+    d.prepare('insert or ignore into reminder_done (reminder_id, user_id, day, slot) select task_id, user_id, day, coalesce(slot, ?) from task_log where task_id = ?').run(to.times[0], id);
     d.prepare('delete from tasks where id = ?').run(id);
   })();
 }
@@ -65,9 +66,9 @@ export function reminderToTask(d: Database.Database, userId: string, id: string)
       r.checklist_id,
       r.assignee_id,
     );
-    // Каждый день с отметкой — одна запись в истории дела. Само дело — открытое:
-    // делом становится то, что ещё предстоит.
-    d.prepare('insert into task_log (task_id, user_id, day) select reminder_id, min(user_id), day from reminder_done where reminder_id = ? group by day order by day').run(id);
+    // Каждая отметка — в историю дела, с тем, кто отметил, и временем. Само
+    // дело — открытое: делом становится то, что ещё предстоит.
+    d.prepare('insert into task_log (task_id, user_id, day, slot) select reminder_id, user_id, day, slot from reminder_done where reminder_id = ? order by day, slot').run(id);
     d.prepare('delete from reminders where id = ?').run(id);
   })();
 }

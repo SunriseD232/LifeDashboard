@@ -28,7 +28,8 @@ export function state({ d, userId, method, req }: Ctx): unknown {
     const all = readReminders(d, userId, { all: true }).map(({ checklist_title: _, user_id: _u, assignee_id: _a, ...r }) => r);
     const reminders = all.filter((r) => r.enabled);
     const remindersOff = all.filter((r) => !r.enabled);
-    const done = doneKeys(d, userId, day);
+    const on = new Set(reminders.map((r) => r.id));
+    const done = doneKeys(d, userId, day).filter((k) => on.has(k.slice(0, k.lastIndexOf('@'))));
     const snoozed = snoozesOn(d, userId, day);
     const { tasks, doneToday } = readTasks(d, userId, day);
     return {

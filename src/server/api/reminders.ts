@@ -117,6 +117,8 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
   };
 
   if (method === 'PATCH' && !action) {
+    // Выключить общее — как удалить: не будет напоминать никому. Только автор.
+    if (body.enabled !== undefined && !authored) throw new HttpError(403, 'Выключить общее напоминание может только автор.');
     const t = body.times !== undefined ? times(body.times) : curTimes;
     const r = body.rule !== undefined ? rule(body.rule) : (JSON.parse(cur.rule) as Rule);
     checkPair(t, r);

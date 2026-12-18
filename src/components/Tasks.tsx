@@ -61,7 +61,8 @@ export function useTaskActions() {
   /** Куда положить дело: в план на сегодня, во «Входящие» или в «Когда-нибудь». */
   const place = (t: Task, to: 'plan' | 'inbox' | 'someday', quiet = false) => {
     const was = { plan: t.plan, someday: t.someday };
-    const patch = to === 'plan' ? { plan: today, someday: false } : to === 'someday' ? { plan: null, someday: true } : { plan: null, someday: false };
+    // В план — только план (не сделали за день — вернётся, где лежало).
+    const patch = to === 'plan' ? { plan: today, someday: t.someday } : to === 'someday' ? { plan: null, someday: true } : { plan: null, someday: false };
     const apply = (p: { plan: string | null; someday: boolean }) =>
       mutate(
         (d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === t.id ? { ...x, ...p } : x)) }),
@@ -711,6 +712,8 @@ function RemSwitchRow({ r, onOpen }: { r: Reminder; onOpen: (r: Reminder) => voi
   const { mutate, toast, now } = useApp();
   const today = localDay(now);
   const on = r.enabled;
+  // Чужое общее выключить нельзя (сервер не даст) — как и удалить.
+  const foreign = !!r.author;
   const toggle = () => {
     const flip = (v: boolean) =>
       mutate(
@@ -737,7 +740,7 @@ function RemSwitchRow({ r, onOpen }: { r: Reminder; onOpen: (r: Reminder) => voi
         </span>
       </button>
       <label className="rem-sw">
-        <input type="checkbox" role="switch" checked={on} onChange={toggle} aria-label={`Напоминать: ${r.title}`} />
+        <input type="checkbox" role="switch" checked={on} disabled={foreign} onChange={toggle} aria-label={`Напоминать: ${r.title}`} title={foreign ? `Выключить может только ${r.author}` : undefined} />
         <span aria-hidden="true" />
       </label>
     </div>
@@ -821,7 +824,7 @@ export default function Tasks() {
     router.replace(`/tasks?tab=${t}`, { scroll: false });
   };
 
-  const tags = knownTags(data.tags, data.tasks, data.reminders);
+  const tags = knownTags(data.tags, data.tasks, [...data.reminders, ...(data.remindersOff ?? [])]);
   // Фильтр — только когда есть по чему: метки завели, важность где-то стоит.
   const useTags = tags.length > 0;
   const usePrio = data.tasks.some((t) => t.priority > 0) || data.reminders.some((r) => r.priority > 0);
@@ -1079,8 +1082,10 @@ export default function Tasks() {
   const onVacation = vac(today);
   const add = () => setDialog(tab === 'rem' ? { kind: 'rem', day: day && day >= today ? day : today } : { kind: 'task' });
   const more = (t: { title: string; day?: string; time?: string; kind: 'task' | 'rem' }) => setDialog(t);
-  const nPlan = plan.length;
-  const nRem = leftAll - nPlan;
+  // Счётчики вкладок — без фильтра, как «осталось» на Главной.
+  const allGroups = timeline(data.tasks, data.reminders, today, doneSet, data.snoozed);
+  const nPlan = allGroups.find((g) => g.id === 'plan')?.rows.filter((r) => r.kind === 'task' && !r.task.done_at).length ?? 0;
+  const nRem = leftToday(allGroups) - nPlan;
 
   return (
     <>
