@@ -1,5 +1,5 @@
 import { arrangeTiles, DEFAULT_BAR, type HubPrefs } from './hub';
-import { arrange, MOVABLE, type NavPref } from './nav';
+import { arrange, MONEY_HREF, MOVABLE, type NavPref } from './nav';
 
 /**
  * «Что вам нужно?» в знакомстве: человек включает разделы и ставит их по
@@ -92,7 +92,8 @@ export function applySetup(choices: SetupChoice[], hub: HubPrefs): { nav: NavPre
   const rank = new Map(choices.map((c, i) => [c.id, i]));
   const off = (section: string | undefined) => !!section && on.get(section) === false;
 
-  const nav = choices.filter((c) => c.id !== MONEY_ID).map((c) => ({ href: c.id, hidden: !c.on }));
+  // «Деньги» — на выбранном месте (их видимость — hub.noMoney ниже).
+  const nav: NavPref[] = choices.map((c) => (c.id === MONEY_ID ? { href: MONEY_HREF } : { href: c.id, hidden: !c.on }));
 
   // Плитки — в порядке разделов («Сегодня» — первой), чужие выключенным — спрятаны.
   const tiles = arrangeTiles(hub, true)
@@ -121,8 +122,10 @@ export const SETUP_SEEN = 'setup';
  * (у «Денег» своего места в меню нет — ставим вторыми).
  */
 export function setupFrom(nav: NavPref[] | null, hub: HubPrefs): SetupChoice[] {
-  const list = arrange(nav).all.map((s) => ({ id: s.href, on: !s.hidden }));
-  list.splice(Math.min(1, list.length), 0, { id: MONEY_ID, on: !hub.noMoney });
+  const a = arrange(nav);
+  const list = a.all.map((s) => ({ id: s.href, on: !s.hidden }));
+  // Своё место «Денег» в меню; без своего порядка — вторыми, как в знакомстве.
+  list.splice(nav ? a.moneyAll : Math.min(1, list.length), 0, { id: MONEY_ID, on: !hub.noMoney });
   return list;
 }
 

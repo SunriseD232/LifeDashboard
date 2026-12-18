@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
-import { arrange, HELP, HOME, type NavPref, type Section } from '@/lib/nav';
+import { arrange, HELP, HOME, withMoney, type NavPref, type Section } from '@/lib/nav';
 import { activeIndex, GYM_BAR, KITCHEN_BAR, MONEY_BAR, MONEY_HOME, TASKS_BAR, type BarItem } from '@/lib/superapp';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
@@ -158,7 +158,7 @@ function Drawer({
   }, []);
 
   const list = arrange(nav);
-  const sections = [HOME, ...list.visible, ...(noMoney ? [] : [MONEY_HOME as Section]), ...HELP] as Section[];
+  const sections = [HOME, ...withMoney<Section>(list.visible, list.moneyAt, noMoney ? null : (MONEY_HOME as Section)), ...HELP] as Section[];
   const settings = path === '/settings' || path.startsWith('/settings/');
   const here = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 

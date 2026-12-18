@@ -4,35 +4,48 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { countryName } from '@/lib/holidays';
 import { parseHub } from '@/lib/hub';
-import { arrange, type NavPref } from '@/lib/nav';
+import { arrange, MONEY_HREF, type NavPref } from '@/lib/nav';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 
 /**
- * Разделы меню: порядок стрелками, глаз — скрыть. Главная всегда первая,
- * на телефоне в нижней панели — она и первые три видимых.
+ * Разделы меню: порядок стрелками, «Скрыть» — убрать из меню. Главная всегда
+ * первая. «Деньги» стоят в том же списке (своё место в порядке), но
+ * скрываются через настройки главной (hub.noMoney) — так было всегда.
  */
 export function NavEditor() {
   const { data, mutate } = useApp();
   const nav = arrange(data.settings.nav);
-  const items = nav.all;
+  const hub = parseHub(data.settings.hub);
+  type Row = { href: string; label: string; icon: string; hidden: boolean; money?: boolean };
+  const rows: Row[] = [...nav.all];
+  rows.splice(nav.moneyAll, 0, { href: MONEY_HREF, label: 'Деньги', icon: 'wallet', hidden: hub.noMoney, money: true });
 
   const save = (next: NavPref[] | null) =>
     mutate(
       (d) => ({ ...d, settings: { ...d.settings, nav: next } }),
       () => api('settings', 'PATCH', { nav: next }),
     );
-  const toPref = (list: typeof items): NavPref[] => list.map((s) => ({ href: s.href, hidden: s.hidden }));
+  const toPref = (list: Row[]): NavPref[] => list.map((s) => (s.money ? { href: s.href } : { href: s.href, hidden: s.hidden }));
   const move = (i: number, dir: -1 | 1) => {
     const j = i + dir;
-    if (j < 0 || j >= items.length) return;
-    const next = [...items];
+    if (j < 0 || j >= rows.length) return;
+    const next = [...rows];
     [next[i], next[j]] = [next[j], next[i]];
     save(toPref(next));
   };
+  const moneyKeys = ['op', 'receipt', 'report', 'ops'];
+  const setMoney = (on: boolean) => {
+    const next = { ...hub, noMoney: !on, off: on ? hub.off.filter((x) => !moneyKeys.includes(x)) : [...new Set([...hub.off, ...moneyKeys])] };
+    mutate(
+      (d) => ({ ...d, settings: { ...d.settings, hub: next } }),
+      () => api('settings', 'PATCH', { hub: next }),
+    );
+  };
   const toggle = (i: number) => {
-    const next = items.map((s, j) => (j === i ? { ...s, hidden: !s.hidden } : s));
-    if (next.every((s) => s.hidden)) return;
+    if (rows[i].money) return setMoney(rows[i].hidden);
+    const next = rows.map((s, j) => (j === i ? { ...s, hidden: !s.hidden } : s));
+    if (next.every((s) => s.hidden || s.money)) return;
     save(toPref(next));
   };
 
@@ -44,28 +57,25 @@ export function NavEditor() {
       </h2>
       <p style={{ margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' }}>Переставьте и скройте ненужное. Тот же порядок — в меню «☰» на телефоне.</p>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {items.map((s, i) => {
-          return (
-            <li key={s.href} className="nav-edit" data-hidden={s.hidden || undefined}>
-              <Icon name={s.icon} size={18} />
-              <span style={{ flex: 1, minWidth: 0 }}>
-                {s.label}
-                {s.hidden && <span style={{ marginLeft: 8, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>скрыт</span>}
-              </span>
-              <button className="icon-btn bare" type="button" aria-label={`${s.label} выше`} disabled={i === 0} onClick={() => move(i, -1)}>
-                <Icon name="up" size={18} />
-              </button>
-              <button className="icon-btn bare" type="button" aria-label={`${s.label} ниже`} disabled={i === items.length - 1} onClick={() => move(i, 1)}>
-                <Icon name="down" size={18} />
-              </button>
-              <button className="btn btn-ghost" type="button" style={{ minHeight: 36, padding: '4px 10px', fontSize: 'calc(13px * var(--fs))' }} aria-pressed={!s.hidden} onClick={() => toggle(i)}>
-                {s.hidden ? 'Показать' : 'Скрыть'}
-              </button>
-            </li>
-          );
-        })}
+        {rows.map((s, i) => (
+          <li key={s.href} className="nav-edit" data-hidden={s.hidden || undefined}>
+            <Icon name={s.icon} size={18} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              {s.label}
+              {s.hidden && <span style={{ marginLeft: 8, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>скрыт</span>}
+            </span>
+            <button className="icon-btn bare" type="button" aria-label={`${s.label} выше`} disabled={i === 0} onClick={() => move(i, -1)}>
+              <Icon name="up" size={18} />
+            </button>
+            <button className="icon-btn bare" type="button" aria-label={`${s.label} ниже`} disabled={i === rows.length - 1} onClick={() => move(i, 1)}>
+              <Icon name="down" size={18} />
+            </button>
+            <button className="btn btn-ghost" type="button" style={{ minHeight: 36, padding: '4px 10px', fontSize: 'calc(13px * var(--fs))' }} aria-pressed={!s.hidden} onClick={() => toggle(i)}>
+              {s.hidden ? 'Показать' : 'Скрыть'}
+            </button>
+          </li>
+        ))}
       </ol>
-      <MoneyToggle />
       {nav.custom && (
         <button className="btn btn-ghost" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => save(null)}>
           <Icon name="reset" size={16} />
@@ -73,32 +83,6 @@ export function NavEditor() {
         </button>
       )}
     </section>
-  );
-}
-
-/** «Деньги» в меню и на главной: их можно было выключить при знакомстве. */
-function MoneyToggle() {
-  const { data, mutate } = useApp();
-  const hub = parseHub(data.settings.hub);
-  const money = ['op', 'receipt', 'report', 'ops'];
-  const set = (on: boolean) => {
-    const next = { ...hub, noMoney: !on, off: on ? hub.off.filter((x) => !money.includes(x)) : [...new Set([...hub.off, ...money])] };
-    mutate(
-      (d) => ({ ...d, settings: { ...d.settings, hub: next } }),
-      () => api('settings', 'PATCH', { hub: next }),
-    );
-  };
-  return (
-    <div className="nav-edit" data-hidden={hub.noMoney || undefined}>
-      <Icon name="wallet" size={18} />
-      <span style={{ flex: 1, minWidth: 0 }}>
-        Деньги
-        {hub.noMoney && <span style={{ marginLeft: 8, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>скрыт</span>}
-      </span>
-      <button className="btn btn-ghost" type="button" style={{ minHeight: 36, padding: '4px 10px', fontSize: 'calc(13px * var(--fs))' }} aria-pressed={!hub.noMoney} onClick={() => set(hub.noMoney)}>
-        {hub.noMoney ? 'Показать' : 'Скрыть'}
-      </button>
-    </div>
   );
 }
 

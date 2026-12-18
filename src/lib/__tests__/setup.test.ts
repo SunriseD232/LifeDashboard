@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrange } from '../nav';
+import { arrange, parseNav, withMoney } from '../nav';
 import { DEFAULT_HUB, parseHub, pickShortcuts } from '../hub';
 import { applySetup, defaultSetup, MONEY_ID, sameSetup, setupFrom } from '../setup';
 
@@ -51,10 +51,25 @@ describe('«Что вам нужно?»', () => {
     expect(sameSetup(setupFrom(null, DEFAULT_HUB), defaultSetup())).toBe(true);
     const nav = [{ href: '/kitchen' }, { href: '/tasks', hidden: true }];
     const s = setupFrom(nav, { ...DEFAULT_HUB, noMoney: true });
-    expect(s.slice(0, 3)).toEqual([
+    // Своего места у «Денег» нет — они там, где их видно в меню: в конце.
+    expect(s.slice(0, 2)).toEqual([
       { id: '/kitchen', on: true },
-      { id: MONEY_ID, on: false },
       { id: '/tasks', on: false },
     ]);
+    expect(s[s.length - 1]).toEqual({ id: MONEY_ID, on: false });
+    // Своё место есть — на нём; и знакомство сохраняет его обратно.
+    const placed = setupFrom([{ href: '/kitchen' }, { href: '/money' }, { href: '/tasks' }], DEFAULT_HUB);
+    expect(placed.slice(0, 3).map((c) => c.id)).toEqual(['/kitchen', MONEY_ID, '/tasks']);
+    const { nav: back } = applySetup(placed, DEFAULT_HUB);
+    expect(arrange(back)).toMatchObject({ moneyAll: 1, moneyAt: 1 });
+  });
+
+  it('«Деньги» в порядке меню', () => {
+    expect(arrange(null)).toMatchObject({ moneyAt: 6 });
+    const a = arrange([{ href: '/tasks' }, { href: '/notes', hidden: true }, { href: '/money' }, { href: '/kitchen' }]);
+    expect(a).toMatchObject({ moneyAll: 2, moneyAt: 1 });
+    expect(withMoney(a.visible.map((s) => s.href), a.moneyAt, '/money').slice(0, 3)).toEqual(['/tasks', '/money', '/kitchen']);
+    expect(withMoney(['a'], 0, null)).toEqual(['a']);
+    expect(parseNav([{ href: '/money', hidden: true }, { href: '/money' }])).toEqual([{ href: '/money' }]);
   });
 });

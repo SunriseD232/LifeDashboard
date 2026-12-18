@@ -11,7 +11,7 @@ import { clearOffline, flush, loadState, onOutboxChange, outbox, saveState, type
 import { dayTitle, localDay } from '@/lib/dates';
 import type { Product, Recipe } from '@/lib/kitchen';
 import type { FridgeItem } from '@/lib/fridge';
-import { arrange, HELP, HOME, type NavPref, type Section } from '@/lib/nav';
+import { arrange, HELP, HOME, withMoney, type NavPref, type Section } from '@/lib/nav';
 import { parseHub, type HubPrefs, type HubUsage } from '@/lib/hub';
 import { GYM_BAR, KITCHEN_BAR, MONEY_BAR, slideClass, takeSlide, MONEY_HOME } from '@/lib/superapp';
 import type { Task } from '@/lib/tasks';
@@ -570,7 +570,7 @@ function LdShell({ children }: { children: React.ReactNode }) {
             <kbd>Ctrl K</kbd>
           </button>
           <nav aria-label="Разделы" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {([HOME, ...nav.visible, ...(hubPrefs.noMoney ? [] : [MONEY_HOME]), ...HELP] as Section[]).map((s) => (
+            {([HOME, ...withMoney<Section>(nav.visible, nav.moneyAt, hubPrefs.noMoney ? null : (MONEY_HOME as Section)), ...HELP] as Section[]).map((s) => (
               <Fragment key={s.href}>
                 {s.group && (!nav.custom || HELP.includes(s)) && <div className="nav-sep">{s.group}</div>}
                 <Link className="nav" href={s.href} aria-current={isActive(s.href) ? 'page' : undefined}>

@@ -43,6 +43,20 @@ export const HELP: Section[] = [
 
 export const PHONE_SLOTS = 4;
 
+/**
+ * «Деньги» — не обычный раздел (свой вход, своё «скрыть» в настройках главной,
+ * hub.noMoney), но место в общем порядке у них есть: запись { href: '/money' }
+ * в том же списке. Нет записи — в конце, как было всегда.
+ */
+export const MONEY_HREF = '/money';
+
+/** Вставить «Деньги» (или ничего) на их место среди видимых. */
+export function withMoney<T>(visible: T[], at: number, money: T | null): T[] {
+  if (!money) return visible;
+  const i = Math.max(0, Math.min(at, visible.length));
+  return [...visible.slice(0, i), money, ...visible.slice(i)];
+}
+
 /** Сохранённое → чистый список: только известные разделы, без повторов, новые — в конец. */
 export function parseNav(raw: unknown): NavPref[] | null {
   if (!Array.isArray(raw)) return null;
@@ -51,8 +65,12 @@ export function parseNav(raw: unknown): NavPref[] | null {
   const out: NavPref[] = [];
   for (const x of raw) {
     const href = (x as NavPref)?.href;
-    if (typeof href !== 'string' || !known.has(href) || seen.has(href)) continue;
+    if (typeof href !== 'string' || (!known.has(href) && href !== MONEY_HREF) || seen.has(href)) continue;
     seen.add(href);
+    if (href === MONEY_HREF) {
+      out.push({ href });
+      continue;
+    }
     out.push({ href, hidden: !!(x as NavPref).hidden });
   }
   return out.length ? out : null;
@@ -67,6 +85,9 @@ export interface Arranged {
   phone: Section[];
   /** Свой порядок — группы по умолчанию тогда не показываем. */
   custom: boolean;
+  /** Место «Денег»: перед каким по счёту разделом из all и из visible. */
+  moneyAll: number;
+  moneyAt: number;
 }
 
 export function arrange(pref: NavPref[] | null | undefined): Arranged {
@@ -74,11 +95,14 @@ export function arrange(pref: NavPref[] | null | undefined): Arranged {
   if (!p) {
     const all = MOVABLE.map((s) => ({ ...s, hidden: !!s.defaultOff }));
     const visible = MOVABLE.filter((s) => !s.defaultOff);
-    return { all, visible, phone: visible.filter((s) => s.phone), custom: false };
+    return { all, visible, phone: visible.filter((s) => s.phone), custom: false, moneyAll: all.length, moneyAt: visible.length };
   }
   const byHref = new Map(MOVABLE.map((s) => [s.href, s]));
   const listed = new Set(p.map((x) => x.href));
-  const all = [...p.map((x) => ({ ...byHref.get(x.href)!, hidden: !!x.hidden })), ...MOVABLE.filter((s) => !listed.has(s.href)).map((s) => ({ ...s, hidden: !!s.defaultOff }))];
+  const mi = p.findIndex((x) => x.href === MONEY_HREF);
+  const moneyAll = mi < 0 ? -1 : p.slice(0, mi).length;
+  const all = [...p.filter((x) => x.href !== MONEY_HREF).map((x) => ({ ...byHref.get(x.href)!, hidden: !!x.hidden })), ...MOVABLE.filter((s) => !listed.has(s.href)).map((s) => ({ ...s, hidden: !!s.defaultOff }))];
   const visible = all.filter((s) => !s.hidden);
-  return { all, visible, phone: visible.slice(0, PHONE_SLOTS), custom: true };
+  const mAll = moneyAll < 0 ? all.length : moneyAll;
+  return { all, visible, phone: visible.slice(0, PHONE_SLOTS), custom: true, moneyAll: mAll, moneyAt: all.slice(0, mAll).filter((s) => !s.hidden).length };
 }

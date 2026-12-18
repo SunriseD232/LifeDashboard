@@ -25,7 +25,15 @@ const MONEY_NAV = [
 export default function MoneySide({ nav, login, onSearch }: { nav: NavPref[] | null | undefined; login: string | null; onSearch: () => void }) {
   const path = usePathname();
   const active = activeIndex(MONEY_NAV, path);
-  const sections = [HOME, ...arrange(nav).visible] as Section[];
+  const list = arrange(nav);
+  const before = [HOME, ...list.visible.slice(0, list.moneyAt)] as Section[];
+  const after = list.visible.slice(list.moneyAt) as Section[];
+  const link = (s: Section) => (
+    <Link key={s.href} className="nav" href={s.href}>
+      <Icon name={s.icon} />
+      {s.label}
+    </Link>
+  );
   return (
     <aside className="side">
       <Link className="brand display" href="/">
@@ -40,12 +48,7 @@ export default function MoneySide({ nav, login, onSearch }: { nav: NavPref[] | n
         <kbd>Ctrl K</kbd>
       </button>
       <nav aria-label="Разделы" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {sections.map((s) => (
-          <Link key={s.href} className="nav" href={s.href}>
-            <Icon name={s.icon} />
-            {s.label}
-          </Link>
-        ))}
+        {before.map(link)}
         <div className="nav-sep">Деньги</div>
         {MONEY_NAV.map((s, i) => (
           <Link key={s.href} className="nav" href={s.href} aria-current={i === active ? 'page' : undefined}>
@@ -53,6 +56,8 @@ export default function MoneySide({ nav, login, onSearch }: { nav: NavPref[] | n
             {s.label}
           </Link>
         ))}
+        {after.length > 0 && <div className="nav-sep" aria-hidden="true" />}
+        {after.map(link)}
         {HELP.map((s) => (
           <Fragment key={s.href}>
             {s.group && <div className="nav-sep">{s.group}</div>}
