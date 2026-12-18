@@ -42,13 +42,10 @@ export default function SectionTabs({ items, label }: { items: BarItem[]; label:
     if (!to) return;
     lastPill.set(label, to);
     if (from && (from.x !== to.x || from.w !== to.w) && !calm()) {
-      p.animate(
-        [
-          { transform: `translateX(${from.x}px)`, width: `${from.w}px` },
-          { transform: `translateX(${to.x}px)`, width: `${to.w}px` },
-        ],
-        { duration: 480, easing: SPRING },
-      );
+      // Только сдвиг и растяжение (на видеочипе): ширина стоит сразу новая,
+      // а растяжение от левого края изображает старую.
+      p.style.transformOrigin = '0 50%';
+      p.animate([{ transform: `translateX(${from.x}px) scaleX(${from.w / to.w})` }, { transform: `translateX(${to.x}px)` }], { duration: 350, easing: SPRING });
     }
     // Шрифт догрузился, повернули телефон — встать ровно под кнопку.
     const ro = new ResizeObserver(() => {

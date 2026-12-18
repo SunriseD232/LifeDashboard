@@ -54,8 +54,6 @@ export default function NavMenu({
     <>
       <button className={`menu-btn${plain ? ' plain' : ''}`} type="button" aria-label="Все разделы" aria-expanded={open} aria-haspopup="dialog" onClick={() => {
           if (timer.current) clearTimeout(timer.current);
-          // Страница позади уменьшается к середине того, что сейчас на экране.
-          document.documentElement.style.setProperty('--recede-y', `${window.scrollY + window.innerHeight * 0.4}px`);
           setPhase('open');
         }}>
         <Icon name="menu" size={22} strokeWidth={2.2} />

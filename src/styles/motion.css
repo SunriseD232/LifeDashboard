@@ -1,17 +1,18 @@
 /* ================================================================ движение и «дорогие» мелочи
    Всё про анимации — здесь (подключается последним в layout.tsx).
-   Анимируем только transform / scale / translate / opacity: на iPhone это
-   идёт на видеокарте и не тормозит. Кривые — «пружины» (CSS linear()),
+   Анимируем только transform / scale / translate / opacity: их iPhone
+   считает на видеочипе, все 60 кадров в секунду. Никаких размытий, фильтров,
+   высоты, ширины и clip-path в движении — они пересчитываются каждый кадр. Кривые — «пружины» (CSS linear()),
    перед каждой стоит cubic-bezier: старый Safari без linear() возьмёт его.
    Код — src/lib/motion.ts. */
 
 :root {
-  /* Пружина с лёгким перелётом (~0.7 с до полной остановки, глазом — ~0.4 с). */
-  --spring: linear(0, 0.082, 0.249, 0.445, 0.634, 0.784, 0.91, 0.997, 1.049, 1.075, 1.081, 1.074, 1.06, 1.044, 1.029, 1.017, 1.007, 1, 0.996, 0.994, 0.994, 0.994, 0.995, 0.996, 0.998, 0.999, 0.999, 1, 1);
-  /* Быстрая и упругая — для частых действий. */
-  --spring-snappy: linear(0, 0.088, 0.236, 0.421, 0.581, 0.732, 0.839, 0.925, 0.978, 1.013, 1.03, 1.036, 1.035, 1.031, 1.025, 1.018, 1.013, 1.008, 1.004, 1.002, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 1);
-  /* Мягкая, без перелёта. */
-  --spring-soft: linear(0, 0.057, 0.16, 0.287, 0.405, 0.519, 0.617, 0.694, 0.762, 0.813, 0.856, 0.89, 0.915, 0.936, 0.952, 0.963, 0.972, 0.979, 0.984, 0.988, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 0.998, 0.999, 1);
+  /* Пружины — короткие: движение заканчивается за ~0,3 с, без долгого
+     «доползания» в конце (оно и выглядит как зависание). Длительность в
+     правилах = время до полной остановки. */
+  --spring: linear(0, 0.053, 0.176, 0.323, 0.476, 0.62, 0.753, 0.855, 0.934, 0.993, 1.03, 1.051, 1.061, 1.062, 1.057, 1.049, 1.039, 1.03, 1.021, 1.013, 1.007, 1.003, 1, 0.998, 1);
+  --spring-snappy: linear(0, 0.062, 0.185, 0.331, 0.477, 0.608, 0.72, 0.809, 0.877, 0.927, 0.963, 0.986, 1.001, 1.009, 1.013, 1.013, 1.013, 1.011, 1.009, 1.007, 1.005, 1.004, 1.003, 1.002, 1);
+  --spring-soft: linear(0, 0.05, 0.15, 0.269, 0.389, 0.5, 0.597, 0.679, 0.748, 0.804, 0.848, 0.884, 0.911, 0.933, 0.949, 0.962, 0.972, 0.979, 0.984, 0.988, 0.991, 0.994, 0.995, 0.997, 1);
   /* Запасные кривые (если linear() не понят — правило с ним целиком отбрасывается). */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
@@ -35,20 +36,20 @@ button,
   -webkit-touch-callout: none;
 }
 @media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
-  :is(.btn, .icon-btn, .hub-tile, .hub-stat, .hub-sc, .drawer-item, .drawer-tabs a, .drawer-search, .head-tabs button, .head-pill, .head-round, .chip, .menu-btn, .hub-round) {
+  :is(.btn, .icon-btn, .hub-sc, .drawer-tabs a, .head-tabs button, .head-pill, .head-round, .chip, .menu-btn, .hub-round) {
     transition: scale 0.32s var(--ease-back), background-color 0.15s, color 0.15s, border-color 0.15s;
-    transition: scale 0.42s var(--spring-snappy), background-color 0.15s, color 0.15s, border-color 0.15s;
+    transition: scale 0.28s var(--spring-snappy), background-color 0.15s, color 0.15s, border-color 0.15s;
   }
-  :is(.btn, .icon-btn, .hub-tile, .hub-stat, .hub-sc, .drawer-item, .drawer-tabs a, .drawer-search, .head-tabs button, .head-pill, .head-round, .chip, .menu-btn, .hub-round):active:not(:disabled) {
+  :is(.btn, .icon-btn, .hub-sc, .drawer-tabs a, .head-tabs button, .head-pill, .head-round, .chip, .menu-btn, .hub-round):active:not(:disabled) {
     scale: 0.965;
     transition-duration: 0.08s;
     transition-timing-function: ease-out;
   }
-  /* Большие плитки вдавливаются меньше: иначе «прыгают». */
-  :is(.hub-tile, .hub-stat):active { scale: 0.98 !important; }
+  /* Большие плитки не вдавливаем: на iPhone :active включается и в начале
+     прокрутки — плитки «проседали» под пальцем, и прокрутка казалась рваной. */
   .sbar-plus {
     transition: scale 0.32s var(--ease-back), rotate 0.4s var(--ease-back);
-    transition: scale 0.42s var(--spring-snappy), rotate 0.5s var(--spring);
+    transition: scale 0.28s var(--spring-snappy), rotate 0.35s var(--spring);
   }
   .sbar-plus:active { scale: 0.9; transition-duration: 0.08s; }
 }
@@ -84,25 +85,11 @@ button,
 }
 
 /* ---------------------------------------------------------------- материалы
-   Стекло (размытие + насыщенность, как в iOS) и мягкие многослойные тени. */
+   Мягкие тени и тонкая кромка у карточек. */
 @media (max-width: 860px) {
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .drawer {
-      background: color-mix(in oklab, var(--ground) 78%, transparent);
-      -webkit-backdrop-filter: blur(28px) saturate(1.8);
-      backdrop-filter: blur(28px) saturate(1.8);
-    }
-    .drawer-scrim { background: rgb(0 0 0 / 0.28); }
-    .toast {
-      background: color-mix(in oklab, var(--toast-bg) 82%, transparent);
-      -webkit-backdrop-filter: blur(20px) saturate(1.6);
-      backdrop-filter: blur(20px) saturate(1.6);
-    }
-    .menu-btn:not(.plain) {
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
-    }
-  }
+  /* Без размытия под меню и плашками: размытие пересчитывается в каждом
+     кадре, пока панель едет, — на iPhone это и давало рывки. */
+  .drawer-scrim { background: rgb(0 0 0 / 0.32); }
   /* Карточки: тонкая светлая кромка сверху + мягкая тень в два слоя. */
   :root:not([data-theme='dark']) :is(.card, .hub-stat, .hub-slot > .hub-tile) {
     box-shadow:
@@ -132,15 +119,15 @@ button,
    штрихом. Пока строка схлопывается (.is-leaving, motion.ts → leave),
    галочка показана, даже если React ещё не пометил дело сделанным. */
 @media (prefers-reduced-motion: no-preference) {
-  .check input:checked,
+  /* Только у отмеченного сейчас пальцем: при открытии списка с десятком
+     отмеченных пунктов они не «впрыгивают» все разом. */
   .is-leaving .check input {
     animation: check-pop 0.42s var(--ease-back);
-    animation: check-pop 0.5s var(--spring);
+    animation: check-pop 0.35s var(--spring);
   }
-  .check input:checked::after,
   .is-leaving .check input::after,
   .is-leaving .hub-box::after {
-    animation: check-draw 0.28s 0.06s cubic-bezier(0.65, 0, 0.35, 1) both;
+    animation: check-draw 0.28s 0.04s var(--ease-back) both;
   }
   .check-text {
     transition: color 0.25s ease-out, text-decoration-color 0.25s ease-out, opacity 0.25s ease-out;
@@ -168,31 +155,26 @@ button,
 @media (prefers-reduced-motion: no-preference) {
   .is-leaving .hub-box {
     animation: check-pop 0.42s var(--ease-back);
-    animation: check-pop 0.5s var(--spring);
+    animation: check-pop 0.35s var(--spring);
   }
 }
 .is-leaving .hub-box::after {
   position: relative;
 }
-/* Зачёркивание — линия «прочерчивается» слева направо. */
+/* Зачёркивание и бледнеющий текст (цвет меняется один раз, без покадровой перерисовки линии). */
 .is-leaving :is(.check-text .row-title, .hub-tt b) {
   color: var(--muted);
-  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1.5px;
-  animation: strike 0.3s 0.08s cubic-bezier(0.65, 0, 0.35, 1) both;
+  text-decoration: line-through;
+  text-decoration-color: var(--box-done);
+  transition: color 0.2s ease-out;
 }
-.is-leaving .check-text .row-title { display: inline; }
 @keyframes check-pop {
   0% { scale: 0.7; }
   60% { scale: 1.15; }
   100% { scale: 1; }
 }
 @keyframes check-draw {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
-}
-@keyframes strike {
-  from { background-size: 0 1.5px; }
-  to { background-size: 100% 1.5px; }
+  from { opacity: 0; scale: 0.2; }
 }
 
 /* ---------------------------------------------------------------- свайп по делу
@@ -202,7 +184,7 @@ button,
 @media (prefers-reduced-motion: no-preference) {
   .swipe-row {
     transition: transform 0.3s var(--ease-out);
-    transition: transform 0.5s var(--spring-snappy);
+    transition: transform 0.28s var(--spring-snappy);
   }
   .swipe-right svg {
     scale: calc(0.55 + var(--p, 0) * 0.45);
@@ -211,13 +193,10 @@ button,
   .swipe-right[data-armed] svg {
     scale: 1.2;
     transition: scale 0.4s var(--ease-back);
-    transition: scale 0.45s var(--spring);
+    transition: scale 0.35s var(--spring);
   }
   .swipe-right {
     transition: background-color 0.2s ease-out;
-  }
-  .swipe-right:not([data-armed]) {
-    background: color-mix(in oklab, var(--accent) calc(55% + var(--p, 0) * 45%), var(--surface));
   }
   .swipe-btn svg {
     scale: calc(0.6 + var(--p, 0) * 0.4);
@@ -257,7 +236,7 @@ button,
   display: flex;
   flex-direction: column;
   transition: transform 0.6s var(--ease-back);
-  transition: transform 0.9s var(--spring);
+  transition: transform 0.35s var(--spring);
 }
 .tk-r i {
   display: block;
@@ -277,23 +256,22 @@ button,
   .bar > i,
   .vac-bar i {
     transform-origin: left center;
-    animation: bar-grow 0.8s 0.1s var(--ease-out) both;
-    animation: bar-grow 1s 0.1s var(--spring) both;
-    transition: width 0.5s var(--ease-out);
-    transition: width 0.7s var(--spring);
+    animation: bar-grow 0.35s var(--ease-out) both;
+    animation: bar-grow 0.35s var(--spring) both;
+    transition: width 0.3s var(--ease-out);
+    transition: width 0.35s var(--spring);
   }
   .bar-col i {
     transform-origin: bottom center;
     animation: col-grow 0.7s var(--ease-out) both;
-    animation: col-grow 0.9s var(--spring) both;
+    animation: col-grow 0.35s var(--spring) both;
   }
-  .bar-col:nth-child(2) i { animation-delay: 0.03s; }
-  .bar-col:nth-child(3) i { animation-delay: 0.06s; }
-  .bar-col:nth-child(4) i { animation-delay: 0.09s; }
-  .bar-col:nth-child(5) i { animation-delay: 0.12s; }
-  .bar-col:nth-child(6) i { animation-delay: 0.15s; }
-  .bar-col:nth-child(7) i { animation-delay: 0.18s; }
-  .bar-col:nth-child(n + 8) i { animation-delay: 0.21s; }
+  .bar-col:nth-child(2) i { animation-delay: 0.015s; }
+  .bar-col:nth-child(3) i { animation-delay: 0.03s; }
+  .bar-col:nth-child(4) i { animation-delay: 0.045s; }
+  .bar-col:nth-child(5) i { animation-delay: 0.06s; }
+  .bar-col:nth-child(6) i { animation-delay: 0.075s; }
+  .bar-col:nth-child(n + 7) i { animation-delay: 0.09s; }
 }
 @keyframes bar-grow {
   from { transform: scaleX(0); }
@@ -328,78 +306,66 @@ button,
   /* Первый запуск: шапка, быстрые кнопки, сводка и плитки — лесенкой. */
   .hub-enter :is(.hub-head, .hub-quick, .hub-stats, .hub-slot) {
     animation: rise-in 0.6s var(--ease-out) both;
-    animation: rise-in 0.8s var(--spring-soft) both;
+    animation: rise-in 0.38s var(--spring-soft) both;
   }
-  .hub-enter .hub-quick { animation-delay: 0.05s; }
-  .hub-enter .hub-stats { animation-delay: 0.1s; }
-  .hub-enter .hub-slot:nth-child(1) { animation-delay: 0.15s; }
-  .hub-enter .hub-slot:nth-child(2) { animation-delay: 0.2s; }
-  .hub-enter .hub-slot:nth-child(3) { animation-delay: 0.25s; }
-  .hub-enter .hub-slot:nth-child(4) { animation-delay: 0.3s; }
-  .hub-enter .hub-slot:nth-child(5) { animation-delay: 0.35s; }
-  .hub-enter .hub-slot:nth-child(6) { animation-delay: 0.4s; }
-  .hub-enter .hub-slot:nth-child(n + 7) { animation-delay: 0.45s; }
-  .hub-enter .hub-quick > .hub-sc { animation: pop-in 0.5s var(--ease-back) both; animation: pop-in 0.6s var(--spring) both; }
-  .hub-enter .hub-quick > .hub-sc:nth-child(2) { animation-delay: 0.08s; }
-  .hub-enter .hub-quick > .hub-sc:nth-child(3) { animation-delay: 0.11s; }
-  .hub-enter .hub-quick > .hub-sc:nth-child(4) { animation-delay: 0.14s; }
-  .hub-enter .hub-quick > .hub-sc:nth-child(n + 5) { animation-delay: 0.17s; }
+  .hub-enter .hub-quick { animation-delay: 0.03s; }
+  .hub-enter .hub-stats { animation-delay: 0.06s; }
+  .hub-enter .hub-slot:nth-child(1) { animation-delay: 0.09s; }
+  .hub-enter .hub-slot:nth-child(2) { animation-delay: 0.12s; }
+  .hub-enter .hub-slot:nth-child(3) { animation-delay: 0.15s; }
+  .hub-enter .hub-slot:nth-child(4) { animation-delay: 0.18s; }
+  .hub-enter .hub-slot:nth-child(n + 5) { animation-delay: 0.21s; }
+  .hub-enter .hub-quick > .hub-sc { animation: pop-in 0.5s var(--ease-back) both; animation: pop-in 0.35s var(--spring) both; }
+  .hub-enter .hub-quick > .hub-sc:nth-child(2) { animation-delay: 0.05s; }
+  .hub-enter .hub-quick > .hub-sc:nth-child(3) { animation-delay: 0.07s; }
+  .hub-enter .hub-quick > .hub-sc:nth-child(4) { animation-delay: 0.09s; }
+  .hub-enter .hub-quick > .hub-sc:nth-child(n + 5) { animation-delay: 0.11s; }
 
   /* Поднятая плитка слегка покачивается. */
-  .hub-slot.dragging > * { animation: wobble 0.5s ease-in-out infinite alternate; }
+  /* Покачивается сама поднятая плитка (её слой целиком), без фильтров. */
+  .hub-slot.dragging { animation: wobble 0.5s ease-in-out infinite alternate; }
   .hub-slot.dragging {
-    transition: scale 0.3s var(--ease-back), filter 0.3s ease-out;
-    transition: scale 0.4s var(--spring), filter 0.3s ease-out;
+    transition: scale 0.3s var(--ease-back);
+    transition: scale 0.35s var(--spring);
   }
 }
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  from { opacity: 0; transform: translateY(14px); }
 }
 @keyframes pop-in {
   from { opacity: 0; transform: scale(0.6); }
 }
+/* Тень у поднятой плитки — обычная, а не filter: фильтр перерисовывается каждый кадр. */
+.hub-slot.dragging { filter: none !important; }
+.hub-slot.dragging > * { box-shadow: 0 16px 30px -10px rgb(0 0 0 / 0.35) !important; }
 @keyframes wobble {
   from { rotate: -0.9deg; }
   to { rotate: 0.9deg; }
 }
 
 /* ---------------------------------------------------------------- меню «☰»
-   Панель выезжает пружиной, пункты — лесенкой, а страница позади чуть
-   уменьшается и отъезжает вправо: слой, как в iOS. */
+   Панель выезжает пружиной, пункты — лесенкой. */
 @media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
-  .drawer { animation: drawer-in 0.4s var(--ease-out); animation: drawer-in 0.55s var(--spring-soft); }
+  .drawer { animation: drawer-in 0.4s var(--ease-out); animation: drawer-in 0.38s var(--spring-soft); }
   .drawer-list > *,
   .drawer-search {
     animation: drawer-item 0.45s var(--ease-out) both;
-    animation: drawer-item 0.6s var(--spring-soft) both;
+    animation: drawer-item 0.38s var(--spring-soft) both;
   }
-  .drawer-search { animation-delay: 0.04s; }
-  .drawer-list > :nth-child(1) { animation-delay: 0.06s; }
-  .drawer-list > :nth-child(2) { animation-delay: 0.085s; }
-  .drawer-list > :nth-child(3) { animation-delay: 0.11s; }
-  .drawer-list > :nth-child(4) { animation-delay: 0.135s; }
-  .drawer-list > :nth-child(5) { animation-delay: 0.16s; }
-  .drawer-list > :nth-child(6) { animation-delay: 0.185s; }
-  .drawer-list > :nth-child(7) { animation-delay: 0.21s; }
-  .drawer-list > :nth-child(8) { animation-delay: 0.235s; }
-  .drawer-list > :nth-child(9) { animation-delay: 0.26s; }
-  .drawer-list > :nth-child(10) { animation-delay: 0.285s; }
-  .drawer-list > :nth-child(n + 11) { animation-delay: 0.31s; }
+  .drawer-search { animation-delay: 0.02s; }
+  .drawer-list > :nth-child(1) { animation-delay: 0.03s; }
+  .drawer-list > :nth-child(2) { animation-delay: 0.045s; }
+  .drawer-list > :nth-child(3) { animation-delay: 0.06s; }
+  .drawer-list > :nth-child(4) { animation-delay: 0.075s; }
+  .drawer-list > :nth-child(5) { animation-delay: 0.09s; }
+  .drawer-list > :nth-child(6) { animation-delay: 0.105s; }
+  .drawer-list > :nth-child(7) { animation-delay: 0.12s; }
+  .drawer-list > :nth-child(n + 8) { animation-delay: 0.135s; }
   .drawer-scrim.closing .drawer-list > *,
   .drawer-scrim.closing .drawer-search { animation: none; }
 
-  /* Страница позади. */
-  .shell > main.page {
-    /* Точка уменьшения — посередине видимой части (NavMenu ставит --recede-y). */
-    transform-origin: 0 var(--recede-y, 40vh);
-    transition: scale 0.45s var(--ease-out), translate 0.45s var(--ease-out), border-radius 0.45s var(--ease-out), opacity 0.3s;
-    transition: scale 0.6s var(--spring-soft), translate 0.6s var(--spring-soft), border-radius 0.45s var(--ease-out), opacity 0.3s;
-  }
-  .shell:has(.drawer-scrim:not(.closing)) > main.page {
-    scale: 0.93;
-    translate: 28px 0;
-    opacity: 0.85;
-  }
+  /* Страницу позади не уменьшаем: длинная страница — огромный слой, его
+     масштаб в каждом кадре давал рывки. Затемнение делает фон. */
 }
 @keyframes drawer-item {
   from { opacity: 0; transform: translateX(-24px); }
@@ -407,18 +373,18 @@ button,
 
 
 /* ---------------------------------------------------------------- окна снизу (Phone.tsx → Sheet)
-   Из «+» окно вырастает кругом (clip-path, см. Sheet), сама «+» поворачивается
-   в «×». Пока окно открыто, страница позади чуть уменьшается и скругляется. */
+   Из «+» окно вырастает из кнопки (масштаб от её центра, см. Sheet), сама
+   «+» поворачивается в «×». */
 .sheet.from-origin { animation: none; }
 /* За шапку окно смахивают вниз — касание не должно уходить в прокрутку. */
 @media (max-width: 860px) {
   .sheet-head { touch-action: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sheet { animation: sheet-in 0.32s var(--ease-out) both; animation: sheet-in 0.55s var(--spring-soft) both; }
+  .sheet { animation: sheet-in 0.32s var(--ease-out) both; animation: sheet-in 0.38s var(--spring-soft) both; }
   .sbar-plus svg {
     transition: rotate 0.4s var(--ease-back);
-    transition: rotate 0.55s var(--spring);
+    transition: rotate 0.35s var(--spring);
   }
   .sbar-plus.is-open svg { rotate: 135deg; }
 }
@@ -431,18 +397,17 @@ button,
 @media (prefers-reduced-motion: no-preference) {
   .cmp-item {
     animation: card-in 0.5s var(--ease-back) both;
-    animation: card-in 0.7s var(--spring) both;
+    animation: card-in 0.35s var(--spring) both;
   }
-  .cmp-item:nth-child(2) { animation-delay: 0.08s; }
-  .cmp-item:nth-child(3) { animation-delay: 0.16s; }
-  .cmp-item:nth-child(4) { animation-delay: 0.24s; }
-  .cmp-item:nth-child(5) { animation-delay: 0.32s; }
-  .cmp-item:nth-child(n + 6) { animation-delay: 0.4s; }
+  .cmp-item:nth-child(2) { animation-delay: 0.06s; }
+  .cmp-item:nth-child(3) { animation-delay: 0.12s; }
+  .cmp-item:nth-child(4) { animation-delay: 0.18s; }
+  .cmp-item:nth-child(n + 5) { animation-delay: 0.24s; }
   .cmp-item { transition: opacity 0.25s ease-out, scale 0.35s var(--ease-back); }
   .cmp-item.off { scale: 0.97; }
 }
 @keyframes card-in {
-  from { opacity: 0; transform: translateY(26px) scale(0.92); }
+  from { opacity: 0; transform: translateY(20px) scale(0.94); }
 }
 
 
@@ -455,7 +420,7 @@ button,
   :is(html.vt-open, html.vt-back) .sbar-plus { view-transition-name: vt-plus; }
 }
 ::view-transition-group(vt-hero) {
-  animation-duration: 0.5s;
+  animation-duration: 0.36s;
   animation-timing-function: cubic-bezier(0.3, 0.85, 0.25, 1);
 }
 ::view-transition-image-pair(vt-hero) {
@@ -469,15 +434,15 @@ button,
   object-fit: cover;
   object-position: top left;
 }
-::view-transition-old(vt-hero) { animation: vt-fade-out 0.22s ease-out both; }
-::view-transition-new(vt-hero) { animation: vt-fade-in 0.3s 0.08s ease-out both; }
+::view-transition-old(vt-hero) { animation: vt-fade-out 0.16s ease-out both; }
+::view-transition-new(vt-hero) { animation: vt-fade-in 0.22s 0.05s ease-out both; }
 ::view-transition-group(vt-menu),
-::view-transition-group(vt-plus) { animation-duration: 0.4s; }
+::view-transition-group(vt-plus) { animation-duration: 0.3s; }
 
-html.vt-open::view-transition-old(root) { animation: vt-recede 0.4s ease-out both; }
-html.vt-open::view-transition-new(root) { animation: vt-rise 0.45s 0.12s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-html.vt-back::view-transition-old(root) { animation: vt-fade-out 0.25s ease-out both; }
-html.vt-back::view-transition-new(root) { animation: vt-unrecede 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+html.vt-open::view-transition-old(root) { animation: vt-recede 0.28s ease-out both; }
+html.vt-open::view-transition-new(root) { animation: vt-rise 0.32s 0.06s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+html.vt-back::view-transition-old(root) { animation: vt-fade-out 0.18s ease-out both; }
+html.vt-back::view-transition-new(root) { animation: vt-unrecede 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }

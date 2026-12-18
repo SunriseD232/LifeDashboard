@@ -34,15 +34,33 @@ export default function Swipe({
   rightIcon?: string;
   actions?: SwipeAction[];
 }) {
-  const [dx, setDxState] = useState(0);
-  // Последнее смещение — в ref: отпускание читает его без ожидания перерисовки.
+  // Сдвиг строки — прямо в стили (без перерисовки React на каждое движение
+  // пальца: так свайп идёт ровно 60 кадров в секунду).
   const dxRef = useRef(0);
-  const setDx = (v: number) => {
+  const row = useRef<HTMLDivElement>(null);
+  const under = useRef<HTMLDivElement>(null);
+  const acts = useRef<HTMLDivElement>(null);
+  const setDx = (v: number, drag = false) => {
     dxRef.current = v;
-    setDxState(v);
+    const r = row.current;
+    if (r) {
+      r.style.transition = drag ? 'none' : '';
+      r.style.transform = v ? `translate3d(${v}px, 0, 0)` : '';
+    }
+    const u = under.current;
+    if (u) {
+      u.style.opacity = String(v > 0 ? Math.min(1, v / (DONE_AT * 0.6)) : 0);
+      u.style.setProperty('--p', String(Math.max(0, Math.min(1, v / DONE_AT))));
+      if (v >= DONE_AT) u.dataset.armed = '';
+      else delete u.dataset.armed;
+    }
+    const a = acts.current;
+    if (a) {
+      a.style.visibility = v < 0 ? 'visible' : 'hidden';
+      a.style.setProperty('--p', String(Math.max(0, Math.min(1, -v / (width || 1)))));
+    }
   };
   const [openLeft, setOpenLeft] = useState(false);
-  const [dragging, setDragging] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   // Тянули ли строку в этом касании — тогда следующий click не считается нажатием.
   const moved = useRef(false);
@@ -77,7 +95,6 @@ export default function Swipe({
       s.axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
       if (s.axis === 'x') {
         moved.current = true;
-        setDragging(true);
         try {
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         } catch {
@@ -92,13 +109,12 @@ export default function Swipe({
     const v = Math.max(-width - 24, Math.min(DONE_AT + 40, next));
     // Перешли порог «Сделано» (или вернулись) — короткий щелчок.
     if (onRight && (v >= DONE_AT) !== (dxRef.current >= DONE_AT)) haptic();
-    setDx(v);
+    setDx(v, true);
   };
   const up = () => {
     const s = start.current;
     start.current = null;
     if (!s || s.axis !== 'x') return;
-    setDragging(false);
     const dx = dxRef.current;
     if (dx >= DONE_AT && onRight) {
       // Строка уезжает вправо до конца и схлопывается — потом «Сделано».
@@ -149,18 +165,13 @@ export default function Swipe({
       }}
     >
       {onRight && (
-        <div
-          className="swipe-under swipe-right"
-          aria-hidden="true"
-          data-armed={dx >= DONE_AT || undefined}
-          style={{ opacity: dx > 0 ? Math.min(1, dx / (DONE_AT * 0.6)) : 0, ['--p' as string]: Math.max(0, Math.min(1, dx / DONE_AT)) }}
-        >
+        <div ref={under} className="swipe-under swipe-right" aria-hidden="true" style={{ opacity: 0 }}>
           <Icon name={rightIcon} size={20} />
           {rightLabel}
         </div>
       )}
       {actions.length > 0 && (
-        <div className="swipe-under swipe-left" style={{ width, visibility: dx < 0 ? 'visible' : 'hidden', ['--p' as string]: Math.max(0, Math.min(1, -dx / width)) }}>
+        <div ref={acts} className="swipe-under swipe-left" style={{ width, visibility: 'hidden' }}>
           {actions.map((a) => (
             <button
               key={a.label}
@@ -181,8 +192,8 @@ export default function Swipe({
         </div>
       )}
       <div
+        ref={row}
         className="swipe-row"
-        style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: dragging ? 'none' : undefined }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

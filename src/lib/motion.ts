@@ -13,11 +13,15 @@ import { useEffect, useRef } from 'react';
  * - initMotion(): один раз при запуске — :active на iPhone и т. п.
  */
 
-/** Пружина для element.animate() (та же, что --spring в motion.css); старый Safari — запасная кривая. */
-export const SPRING: string =
-  typeof CSS !== 'undefined' && CSS.supports?.('transition-timing-function', 'linear(0, 1)')
-    ? 'linear(0, 0.082, 0.249, 0.445, 0.634, 0.784, 0.91, 0.997, 1.049, 1.075, 1.081, 1.074, 1.06, 1.044, 1.029, 1.017, 1.007, 1, 0.996, 0.994, 0.994, 0.994, 0.995, 0.996, 0.998, 0.999, 0.999, 1, 1)'
-    : 'cubic-bezier(0.34, 1.4, 0.5, 1)';
+/** Пружины для element.animate() (те же, что в motion.css; ~0,3 с); старый Safari — запасная кривая. */
+const LINEAR = typeof CSS !== 'undefined' && !!CSS.supports?.('transition-timing-function', 'linear(0, 1)');
+export const SPRING: string = LINEAR
+  ? 'linear(0, 0.053, 0.176, 0.323, 0.476, 0.62, 0.753, 0.855, 0.934, 0.993, 1.03, 1.051, 1.061, 1.062, 1.057, 1.049, 1.039, 1.03, 1.021, 1.013, 1.007, 1.003, 1, 0.998, 1)'
+  : 'cubic-bezier(0.34, 1.4, 0.5, 1)';
+/** Быстрая, почти без перелёта — для того, что подъезжает на место. */
+export const SPRING_SNAPPY: string = LINEAR
+  ? 'linear(0, 0.062, 0.185, 0.331, 0.477, 0.608, 0.72, 0.809, 0.877, 0.927, 0.963, 0.986, 1.001, 1.009, 1.013, 1.013, 1.013, 1.011, 1.009, 1.007, 1.005, 1.004, 1.003, 1.002, 1)'
+  : 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 export function calm(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -95,6 +99,9 @@ export function actedRecently(): boolean {
   return Date.now() - lastAct < 4000;
 }
 
+/** Что подъезжает на место ушедшей строки (соседи в списках и на главной). */
+const FLOW = '.swipe, .hub-task, .hub-more, .hub-pbar, .hub-summary, .rows-card, .group-title, .hub-slot, .hub-stats, details, .card';
+
 export function leave(el: Element | null | undefined, then: () => void, opts: { hold?: number } = {}): void {
   const node = el as HTMLElement | null;
   if (!node || calm() || typeof node.animate !== 'function') {
@@ -106,33 +113,57 @@ export function leave(el: Element | null | undefined, then: () => void, opts: { 
   lastAct = Date.now();
   node.dataset.leaving = '1';
   node.classList.add('is-leaving');
-  const hold = opts.hold ?? 340;
+  const hold = opts.hold ?? 300;
   window.setTimeout(() => {
-    const h = node.getBoundingClientRect().height;
-    const cs = getComputedStyle(node);
-    const anim = node.animate(
-      [
-        { height: `${h}px`, opacity: 1, marginTop: cs.marginTop, marginBottom: cs.marginBottom, overflow: 'hidden' },
-        { height: '0px', opacity: 0, marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px', overflow: 'hidden' },
-      ],
-      { duration: 260, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' },
-    );
-    // Действие — ровно один раз: по концу анимации или по таймеру (свёрнутое
-    // приложение анимации не крутит, а отметка всё равно должна случиться).
+    // Уходит сдвигом и прозрачностью (на видеочипе), а не высотой.
+    const out = node.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(28px, 0, 0) scale(0.98)' }], {
+      duration: 180,
+      easing: 'cubic-bezier(0.4, 0, 1, 1)',
+      fill: 'forwards',
+    });
     let fired = false;
     const done = () => {
       if (fired) return;
       fired = true;
+      // Где стояли соседи ниже строки — после её ухода они подъедут, а не прыгнут.
+      const top = node.getBoundingClientRect().top;
+      const before = new Map<HTMLElement, number>();
+      document.querySelectorAll<HTMLElement>(FLOW).forEach((x) => {
+        if (x === node || node.contains(x) || x.contains(node)) return;
+        const r = x.getBoundingClientRect();
+        if (r.top > top && r.top < window.innerHeight + 100 && before.size < 40) before.set(x, r.top);
+      });
+      // Внутри уже двигаемого блока не двигаем ещё раз — иначе сдвиг удвоится.
+      const outer = [...before.keys()];
+      outer.forEach((x) => {
+        if (outer.some((y) => y !== x && y.contains(x))) before.delete(x);
+      });
       then();
-      // Если строка осталась (например, отметку вернули) — показать как было.
-      window.setTimeout(() => {
-        anim.cancel();
-        node.classList.remove('is-leaving');
-        delete node.dataset.leaving;
-      }, 60);
+      const flip = () => {
+        before.forEach((was, x) => {
+          if (!x.isConnected) return;
+          const dy = was - x.getBoundingClientRect().top;
+          if (Math.abs(dy) > 1) x.animate([{ transform: `translate3d(0, ${dy}px, 0)` }, { transform: 'none' }], { duration: 300, easing: SPRING_SNAPPY });
+        });
+        // Строка осталась (повтор, отметку вернули) — показать как было.
+        if (node.isConnected) {
+          out.cancel();
+          node.classList.remove('is-leaving');
+          delete node.dataset.leaving;
+        }
+      };
+      // После отрисовки React; если кадров нет (свёрнуто) — по таймеру.
+      let ran = false;
+      const once = () => {
+        if (ran) return;
+        ran = true;
+        flip();
+      };
+      requestAnimationFrame(once);
+      window.setTimeout(once, 120);
     };
-    anim.onfinish = done;
-    window.setTimeout(done, 320);
+    out.onfinish = done;
+    window.setTimeout(done, 240);
   }, hold);
 }
 

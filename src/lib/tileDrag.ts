@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { calm, SPRING } from './motion';
+import { calm, SPRING, SPRING_SNAPPY } from './motion';
 
 /** Новый порядок: id перенесли на место target (до него, если тянули вверх, после — если вниз). */
 export function moveId(order: string[], id: string, target: string): string[] {
@@ -54,7 +54,7 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       const dx = r.left - now.left;
       const dy = r.top - now.top;
       if (!dx && !dy) return;
-      slot.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 420, easing: SPRING });
+      slot.animate([{ transform: `translate3d(${dx}px, ${dy}px, 0)` }, { transform: 'none' }], { duration: 300, easing: SPRING_SNAPPY });
     });
   }, [order]);
   const snapshot = (el: HTMLElement) => {
@@ -155,7 +155,7 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
           const to = slot.getBoundingClientRect();
           slot.animate(
             [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(1.03)` }, { transform: 'none' }],
-            { duration: 520, easing: SPRING },
+            { duration: 350, easing: SPRING },
           );
         });
       }

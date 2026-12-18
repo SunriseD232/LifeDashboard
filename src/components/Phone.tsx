@@ -43,15 +43,13 @@ function takeOrigin(): HTMLElement | null {
   const o = origin;
   return o && Date.now() - o.at < 800 && o.el.isConnected ? o.el : null;
 }
-/** Круг из центра кнопки — для clip-path относительно окна. */
-function circleFrom(btn: HTMLElement, sheet: HTMLElement, big: boolean): string {
+/** Центр кнопки относительно окна — оттуда окно вырастает (transform-origin). */
+function originIn(btn: HTMLElement, sheet: HTMLElement): string {
   const b = btn.getBoundingClientRect();
   const r = sheet.getBoundingClientRect();
-  const x = b.left + b.width / 2 - r.left;
-  const y = b.top + b.height / 2 - r.top;
-  const far = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y));
-  return `circle(${big ? far : b.width / 2}px at ${x}px ${y}px)`;
+  return `${b.left + b.width / 2 - r.left}px ${b.top + b.height / 2 - r.top}px`;
 }
+const SMALL = { transform: 'scale(0.12)', opacity: 0 };
 
 /**
  * Окно снизу: заголовок, крестик, содержимое; Esc и тап мимо — закрыть.
@@ -92,9 +90,10 @@ export function Sheet({ title, onClose, children, actions }: { title: string; on
     };
     scrim.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
     const btn = from.current?.isConnected && !startY ? from.current : null;
+    if (btn) el.style.transformOrigin = originIn(btn, el);
     const a = btn
-      ? el.animate([{ clipPath: circleFrom(btn, el, true) }, { clipPath: circleFrom(btn, el, false), opacity: 0.4 }], { duration: 340, easing: 'cubic-bezier(0.5, 0, 0.75, 0)', fill: 'forwards' })
-      : el.animate([{ transform: `translateY(${startY}px)` }, { transform: 'translateY(100%)' }], { duration: 260, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
+      ? el.animate([{ transform: 'none', opacity: 1 }, SMALL], { duration: 260, easing: 'cubic-bezier(0.5, 0, 0.75, 0)', fill: 'forwards' })
+      : el.animate([{ transform: `translate3d(0, ${startY}px, 0)` }, { transform: 'translate3d(0, 100%, 0)' }], { duration: 240, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' });
     a.onfinish = fire;
     window.setTimeout(fire, 400);
   }, []);
@@ -117,7 +116,8 @@ export function Sheet({ title, onClose, children, actions }: { title: string; on
     if (!btn || !el || calm() || typeof el.animate !== 'function') return;
     from.current = btn;
     el.classList.add('from-origin');
-    el.animate([{ clipPath: circleFrom(btn, el, false) }, { clipPath: circleFrom(btn, el, true) }], { duration: 520, easing: 'cubic-bezier(0.3, 0.8, 0.3, 1)' });
+    el.style.transformOrigin = originIn(btn, el);
+    el.animate([SMALL, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' });
     btn.classList.add('is-open');
     return () => btn.classList.remove('is-open');
   }, []);
@@ -147,7 +147,7 @@ export function Sheet({ title, onClose, children, actions }: { title: string; on
     // Вверх — тугая «резинка», вниз — за пальцем.
     d.dy = raw > 0 ? raw : raw * 0.2;
     el.style.transition = 'none';
-    el.style.transform = `translateY(${d.dy}px)`;
+    el.style.transform = `translate3d(0, ${d.dy}px, 0)`;
     if (scrim.current) scrim.current.style.opacity = String(Math.max(0.3, 1 - d.dy / 500));
   };
   const up = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -164,7 +164,7 @@ export function Sheet({ title, onClose, children, actions }: { title: string; on
     el.style.transition = '';
     el.style.transform = '';
     if (scrim.current) scrim.current.style.opacity = '';
-    el.animate([{ transform: `translateY(${d.dy}px)` }, { transform: 'none' }], { duration: 480, easing: SPRING });
+    el.animate([{ transform: `translate3d(0, ${d.dy}px, 0)` }, { transform: 'none' }], { duration: 350, easing: SPRING });
   };
 
   const node = (
