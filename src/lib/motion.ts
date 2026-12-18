@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
+
 /**
  * Движение: общие помощники для анимаций (стили — src/styles/motion.css).
  *
@@ -73,4 +75,126 @@ export function springTo(from: number, to: number, ms: number, step: (v: number)
   };
   raf = requestAnimationFrame(tick);
   return () => cancelAnimationFrame(raf);
+}
+
+/**
+ * Дело отмечено: галочка прорисовывается, строка зачёркивается (класс
+ * .is-leaving, см. motion.css), потом строка схлопывается, и соседи
+ * подъезжают на её место. then() — само действие (отметить), после анимации.
+ * Повторное нажатие во время анимации ничего не делает.
+ */
+let lastAct = 0;
+/** Человек сам только что отметил дело (а не пришло от семьи) — для праздника «день закрыт». */
+export function actedRecently(): boolean {
+  return Date.now() - lastAct < 4000;
+}
+
+export function leave(el: Element | null | undefined, then: () => void, opts: { hold?: number } = {}): void {
+  const node = el as HTMLElement | null;
+  if (!node || calm() || typeof node.animate !== 'function') {
+    lastAct = Date.now();
+    then();
+    return;
+  }
+  if (node.dataset.leaving) return;
+  lastAct = Date.now();
+  node.dataset.leaving = '1';
+  node.classList.add('is-leaving');
+  const hold = opts.hold ?? 340;
+  window.setTimeout(() => {
+    const h = node.getBoundingClientRect().height;
+    const cs = getComputedStyle(node);
+    const anim = node.animate(
+      [
+        { height: `${h}px`, opacity: 1, marginTop: cs.marginTop, marginBottom: cs.marginBottom, overflow: 'hidden' },
+        { height: '0px', opacity: 0, marginTop: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px', overflow: 'hidden' },
+      ],
+      { duration: 260, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' },
+    );
+    // Действие — ровно один раз: по концу анимации или по таймеру (свёрнутое
+    // приложение анимации не крутит, а отметка всё равно должна случиться).
+    let fired = false;
+    const done = () => {
+      if (fired) return;
+      fired = true;
+      then();
+      // Если строка осталась (например, отметку вернули) — показать как было.
+      window.setTimeout(() => {
+        anim.cancel();
+        node.classList.remove('is-leaving');
+        delete node.dataset.leaving;
+      }, 60);
+    };
+    anim.onfinish = done;
+    window.setTimeout(done, 320);
+  }, hold);
+}
+
+/**
+ * Вспышка частиц из элемента — цветом раздела. Для редких событий
+ * (закрыто последнее дело дня), не для каждого нажатия.
+ */
+export function burst(from: Element | null | undefined, colors?: string[]): void {
+  if (!from || calm() || typeof document === 'undefined') return;
+  const r = from.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden';
+  document.body.appendChild(layer);
+  const css = getComputedStyle(document.documentElement);
+  const sec = css.getPropertyValue('--sec').trim() || '#2f6bd8';
+  const palette = colors ?? [sec, css.getPropertyValue('--sec-kitchen').trim(), css.getPropertyValue('--sec-gym').trim(), css.getPropertyValue('--sec-lists').trim(), '#ffd34d'];
+  const cx = r.left + r.width / 2;
+  const cy = r.top + Math.min(r.height / 2, 80);
+  const n = 34;
+  let left = n;
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i');
+    const size = 5 + Math.random() * 6;
+    const round = Math.random() < 0.45;
+    p.style.cssText = `position:absolute;left:${cx}px;top:${cy}px;width:${size}px;height:${round ? size : size * 0.45}px;border-radius:${round ? '50%' : '2px'};background:${palette[i % palette.length]};will-change:transform,opacity`;
+    layer.appendChild(p);
+    const a = (Math.PI * 2 * i) / n + Math.random() * 0.4;
+    const dist = 70 + Math.random() * Math.min(160, r.width * 0.55);
+    const dx = Math.cos(a) * dist;
+    const dy = Math.sin(a) * dist * 0.75 - 30;
+    const rot = (Math.random() - 0.5) * 720;
+    p.animate(
+      [
+        { transform: 'translate(-50%,-50%) scale(0.3)', opacity: 1 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${rot / 2}deg) scale(1)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(calc(-50% + ${dx * 1.15}px), calc(-50% + ${dy + 90}px)) rotate(${rot}deg) scale(0.8)`, opacity: 0 },
+      ],
+      { duration: 900 + Math.random() * 400, easing: 'cubic-bezier(0.15, 0.7, 0.3, 1)', fill: 'forwards' },
+    ).onfinish = () => {
+      if (--left === 0) layer.remove();
+    };
+  }
+  window.setTimeout(() => layer.remove(), 2500);
+}
+
+/**
+ * Праздник «день закрыт»: счётчик дел на сегодня дошёл до нуля сразу после
+ * отметки человеком — частицы из элемента. Раз за день.
+ */
+export function useDayClosed(left: number, total: number, target: () => Element | null | undefined): void {
+  const prev = useRef(left);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = left;
+    if (!(was > 0 && left === 0 && total > 0 && actedRecently())) return;
+    const day = new Date().toDateString();
+    try {
+      if (sessionStorage.getItem('ld:day-closed') === day) return;
+      sessionStorage.setItem('ld:day-closed', day);
+    } catch {
+      /* без хранилища — просто празднуем */
+    }
+    // Строка ещё схлопывается — подождём, чтобы вспышка была на месте.
+    const t = window.setTimeout(() => {
+      burst(target());
+      haptic();
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [left, total]); // eslint-disable-line react-hooks/exhaustive-deps
 }

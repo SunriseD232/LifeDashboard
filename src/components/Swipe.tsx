@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { haptic, leave } from '@/lib/motion';
 import { Icon } from './icons';
 
 export interface SwipeAction {
@@ -88,7 +89,10 @@ export default function Swipe({
     let next = s.base + mx;
     if (!onRight) next = Math.min(0, next);
     if (!actions.length) next = Math.max(0, next);
-    setDx(Math.max(-width - 24, Math.min(DONE_AT + 40, next)));
+    const v = Math.max(-width - 24, Math.min(DONE_AT + 40, next));
+    // Перешли порог «Сделано» (или вернулись) — короткий щелчок.
+    if (onRight && (v >= DONE_AT) !== (dxRef.current >= DONE_AT)) haptic();
+    setDx(v);
   };
   const up = () => {
     const s = start.current;
@@ -97,9 +101,18 @@ export default function Swipe({
     setDragging(false);
     const dx = dxRef.current;
     if (dx >= DONE_AT && onRight) {
-      onRight();
-      setDx(0);
-      setOpenLeft(false);
+      // Строка уезжает вправо до конца и схлопывается — потом «Сделано».
+      const done = onRight;
+      setDx(box.current?.offsetWidth ?? 400);
+      leave(
+        box.current,
+        () => {
+          done();
+          setDx(0);
+          setOpenLeft(false);
+        },
+        { hold: 200 },
+      );
       return;
     }
     const open = dx < -width / 2;
@@ -136,13 +149,18 @@ export default function Swipe({
       }}
     >
       {onRight && (
-        <div className="swipe-under swipe-right" aria-hidden="true" style={{ opacity: dx > 0 ? Math.min(1, dx / DONE_AT) : 0 }}>
+        <div
+          className="swipe-under swipe-right"
+          aria-hidden="true"
+          data-armed={dx >= DONE_AT || undefined}
+          style={{ opacity: dx > 0 ? Math.min(1, dx / (DONE_AT * 0.6)) : 0, ['--p' as string]: Math.max(0, Math.min(1, dx / DONE_AT)) }}
+        >
           <Icon name={rightIcon} size={20} />
           {rightLabel}
         </div>
       )}
       {actions.length > 0 && (
-        <div className="swipe-under swipe-left" style={{ width, visibility: dx < 0 ? 'visible' : 'hidden' }}>
+        <div className="swipe-under swipe-left" style={{ width, visibility: dx < 0 ? 'visible' : 'hidden', ['--p' as string]: Math.max(0, Math.min(1, -dx / width)) }}>
           {actions.map((a) => (
             <button
               key={a.label}

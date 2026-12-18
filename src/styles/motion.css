@@ -126,6 +126,100 @@ button,
   }
 }
 
+
+/* ---------------------------------------------------------------- галочки
+   Отметили — кружок «впрыгивает» и заливается, галочка прорисовывается
+   штрихом. Пока строка схлопывается (.is-leaving, motion.ts → leave),
+   галочка показана, даже если React ещё не пометил дело сделанным. */
+@media (prefers-reduced-motion: no-preference) {
+  .check input:checked,
+  .is-leaving .check input {
+    animation: check-pop 0.42s var(--ease-back);
+    animation: check-pop 0.5s var(--spring);
+  }
+  .check input:checked::after,
+  .is-leaving .check input::after,
+  .is-leaving .hub-box::after {
+    animation: check-draw 0.28s 0.06s cubic-bezier(0.65, 0, 0.35, 1) both;
+  }
+  .check-text {
+    transition: color 0.25s ease-out, text-decoration-color 0.25s ease-out, opacity 0.25s ease-out;
+  }
+}
+.is-leaving .check input[type='checkbox'] {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+}
+.is-leaving .check input::after,
+.is-leaving .hub-box::after {
+  content: '';
+  width: 10px;
+  height: 6px;
+  border-left: 2.5px solid #fff;
+  border-bottom: 2.5px solid #fff;
+  transform: translateY(-1px) rotate(-45deg);
+}
+.is-leaving .hub-box {
+  display: grid;
+  place-items: center;
+  background: var(--t, var(--accent));
+  border-color: var(--t, var(--accent)) !important;
+  animation: check-pop 0.42s var(--ease-back);
+  animation: check-pop 0.5s var(--spring);
+}
+.is-leaving .hub-box::after {
+  position: relative;
+}
+/* Зачёркивание — линия «прочерчивается» слева направо. */
+.is-leaving :is(.check-text .row-title, .hub-tt b) {
+  color: var(--muted);
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 100% 1.5px;
+  animation: strike 0.3s 0.08s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.is-leaving .check-text .row-title { display: inline; }
+@keyframes check-pop {
+  0% { scale: 0.7; }
+  60% { scale: 1.15; }
+  100% { scale: 1; }
+}
+@keyframes check-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes strike {
+  from { background-size: 0 1.5px; }
+  to { background-size: 100% 1.5px; }
+}
+
+/* ---------------------------------------------------------------- свайп по делу
+   Подложка цвета раздела; иконка растёт вместе со сдвигом (--p из Swipe.tsx),
+   у порога — «щелчок»: иконка подпрыгивает. Отпустили — строка едет на место
+   пружиной. */
+@media (prefers-reduced-motion: no-preference) {
+  .swipe-row {
+    transition: transform 0.3s var(--ease-out);
+    transition: transform 0.5s var(--spring-snappy);
+  }
+  .swipe-right svg {
+    scale: calc(0.55 + var(--p, 0) * 0.45);
+    transition: scale 0.18s ease-out;
+  }
+  .swipe-right[data-armed] svg {
+    scale: 1.2;
+    transition: scale 0.4s var(--ease-back);
+    transition: scale 0.45s var(--spring);
+  }
+  .swipe-right {
+    transition: background-color 0.2s ease-out;
+  }
+  .swipe-right:not([data-armed]) {
+    background: color-mix(in oklab, var(--accent) calc(55% + var(--p, 0) * 45%), var(--surface));
+  }
+  .swipe-btn svg {
+    scale: calc(0.6 + var(--p, 0) * 0.4);
+  }
+}
+
 /* ---------------------------------------------------------------- «Уменьшить движение»
    Вместо полётов — короткое проявление; ничего не прыгает. */
 @media (prefers-reduced-motion: reduce) {

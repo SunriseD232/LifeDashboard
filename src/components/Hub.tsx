@@ -11,6 +11,7 @@ import { localDay, plural } from '@/lib/dates';
 import { addDays } from '@/lib/recur';
 import { arrangeTiles, parseHub, parseUsage, pickShortcuts, tilesForHour, type HubPrefs, type ShortcutDef } from '@/lib/hub';
 import { mergeOrder, useTileDrag } from '@/lib/tileDrag';
+import { haptic, leave, useDayClosed } from '@/lib/motion';
 import { convert, type MoneyState } from '@/lib/money';
 import { shortDate } from '@/lib/tasks';
 import { timeline, leftToday, lateNow, type Row } from '@/lib/timeline';
@@ -514,6 +515,8 @@ function TodayTile({ wide }: { wide: boolean }) {
   const planned = plannedFor(data.gym.templates, today);
   const plan = planned && !data.gym.workouts.some((w) => w.day === today) ? planned : null;
   const text = summary?.day === day ? summary.text : null;
+  const box = useRef<HTMLElement>(null);
+  useDayClosed(left, total, () => box.current);
 
   const makeSummary = async () => {
     setBusy(true);
@@ -528,7 +531,7 @@ function TodayTile({ wide }: { wide: boolean }) {
   };
 
   return (
-    <section className={cls(wide, ' today')} aria-label="Сегодня">
+    <section ref={box} className={cls(wide, ' today')} aria-label="Сегодня">
       <Link className="hub-lbl" href="/tasks">
         <Lbl icon="tasks" tone="blue">
           {day === today ? (
@@ -568,7 +571,10 @@ function TodayTile({ wide }: { wide: boolean }) {
                   type="button"
                   className="hub-box"
                   aria-label={`Сделано: ${title}`}
-                  onClick={() => (r.kind === 'task' ? tasks.complete(r.task) : rem.done(r.occ.reminder, r.occ.slot, true))}
+                  onClick={(e) => {
+                    haptic();
+                    leave(e.currentTarget.closest('.hub-task'), () => (r.kind === 'task' ? tasks.complete(r.task) : rem.done(r.occ.reminder, r.occ.slot, true)));
+                  }}
                 />
                 <Link className="hub-tt" href={`/tasks?open=${id}`}>
                   <b>{title}</b>

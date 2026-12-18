@@ -9,7 +9,7 @@ import { localDay, minutesOf } from '@/lib/dates';
 import { occurrenceKey, occurrencesOn, type Occurrence } from '@/lib/occurrences';
 import { addDays, dueDay } from '@/lib/recur';
 import { isMine, knownTags, shortDate, type Task } from '@/lib/tasks';
-import { sortTasks, timeline, type Group, type Row } from '@/lib/timeline';
+import { leftToday, sortTasks, timeline, type Group, type Row } from '@/lib/timeline';
 import { vacationOn } from '@/lib/vacations';
 import type { Priority, Reminder } from '@/lib/types';
 import { useApp } from './AppShell';
@@ -20,6 +20,7 @@ import { dayHead, HolidayNote, WeekStrip } from './MiniCalendar';
 import { Fab, Sheet, useIsPhone } from './Phone';
 import { parseQuickTask } from '@/lib/quickTask';
 import { useReminderActions } from './reminderActions';
+import { haptic, leave, useDayClosed } from '@/lib/motion';
 import Swipe from './Swipe';
 import TaskDialog, { PriorityFlag, type DialogTarget } from './TaskDialog';
 
@@ -211,6 +212,12 @@ function Meta({ tags, checklistId, shared, author, assignee, doneBy }: { tags: s
   );
 }
 
+/** Отметили галочкой: щелчок, галочка рисуется, строка схлопывается — потом отметка. */
+function leaveRow(from: Element, then: () => void) {
+  haptic();
+  leave(from.closest('.swipe') ?? from.closest('.task-row'), then);
+}
+
 export function TaskRow({ task, onOpen, dash }: { task: Task; onOpen?: (t: Task) => void; dash?: boolean }) {
   const { complete, undo, remove } = useTaskActions();
   const moves = useDateMoves();
@@ -251,7 +258,7 @@ export function TaskRow({ task, onOpen, dash }: { task: Task; onOpen?: (t: Task)
         {onOpen ? (
           <div className={`check round${done ? ' done' : ''}`} style={{ flex: 1, minWidth: 0 }}>
             <label className="check-hit">
-              <input type="checkbox" checked={done} onChange={(e) => (e.target.checked ? complete(task) : undo(task))} aria-label={task.title} />
+              <input type="checkbox" checked={done} onChange={(e) => (e.target.checked ? leaveRow(e.currentTarget, () => complete(task)) : undo(task))} aria-label={task.title} />
             </label>
             <button type="button" className="check-text task-open" onClick={() => onOpen(task)}>
               {body}
@@ -259,7 +266,7 @@ export function TaskRow({ task, onOpen, dash }: { task: Task; onOpen?: (t: Task)
           </div>
         ) : (
           <label className={`check round${done ? ' done' : ''}`} style={{ flex: 1, minWidth: 0 }}>
-            <input type="checkbox" checked={done} onChange={(e) => (e.target.checked ? complete(task) : undo(task))} aria-label={task.title} />
+            <input type="checkbox" checked={done} onChange={(e) => (e.target.checked ? leaveRow(e.currentTarget, () => complete(task)) : undo(task))} aria-label={task.title} />
             <span className="check-text task-open">{body}</span>
           </label>
         )}
@@ -310,7 +317,7 @@ export function ReminderRow({ occ, date, time, onOpen, overdue, hideDate }: { oc
         {checkable ? (
           <div className={`check round${occ.done ? ' done' : ''}`} style={{ flex: 1, minWidth: 0 }}>
             <label className="check-hit">
-              <input type="checkbox" checked={occ.done} onChange={(e) => rem.done(r, occ.slot, e.target.checked)} aria-label={r.title} />
+              <input type="checkbox" checked={occ.done} onChange={(e) => (e.target.checked ? leaveRow(e.currentTarget, () => rem.done(r, occ.slot, true)) : rem.done(r, occ.slot, false))} aria-label={r.title} />
             </label>
             <button type="button" className="check-text task-open" onClick={() => onOpen(r)}>
               {body}
@@ -745,6 +752,8 @@ export default function Tasks() {
   const moves = useDateMoves();
   const overdueRems = [...new Map((groups.find((g) => g.id === 'overdue')?.rows ?? []).flatMap((r) => (r.kind === 'rem' ? [[r.occ.reminder.id, r.occ.reminder] as const] : []))).values()];
   const filtered = !!tag || prio > 0 || mine;
+  const leftNow = leftToday(groups);
+  useDayClosed(leftNow, leftNow + doneCount, () => document.querySelector('.tasks-head'));
 
   const open = (r: Reminder) => setDialog({ reminder: r });
   const row = (r: Row, overdue = false, hideDate = false) =>
