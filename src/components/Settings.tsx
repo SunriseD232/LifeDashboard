@@ -12,7 +12,7 @@ import { CityPicker } from './Weather';
 import { AppearancePicker } from './ThemeToggle';
 import { parseHub } from '@/lib/hub';
 import { api } from '@/lib/api';
-import { CalendarCard, HolidaysCard, RhythmCard } from './SettingsExtra';
+import { CalendarCard, HolidaysCard, RhythmCard, WidgetCard } from './SettingsExtra';
 
 // Старые ссылки на вкладки (?tab=…): «Главная» и «Меню» переехали на свои
 // страницы, остальное — разделы этой.
@@ -138,6 +138,8 @@ export default function Settings() {
         <HolidaysCard />
 
         <CalendarCard />
+
+        <WidgetCard />
 
         <section className="card hide-phone" aria-labelledby="set-elsewhere">
           <h2 className="card-title display" id="set-elsewhere">

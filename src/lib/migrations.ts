@@ -1197,6 +1197,20 @@ export const MIGRATIONS: Migration[] = [
     alter table task_log add column slot text;
     `),
   },
+  {
+    version: 28,
+    name: 'Виджеты на телефоне: секретная ссылка только для чтения',
+    up: (db) =>
+      db.exec(`
+    -- Ключ ссылки /api/widget-feed/<ключ>.json (в базе — хэш), один на человека.
+    create table widget_tokens (
+      user_id text primary key references users(id) on delete cascade,
+      token_hash text not null unique,
+      created_at text not null default (datetime('now')),
+      last_used text
+    );
+    `),
+  },
 ];
 
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;

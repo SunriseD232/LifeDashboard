@@ -102,6 +102,100 @@ function MoneyToggle() {
   );
 }
 
+/**
+ * Ссылка для виджетов на телефоне (Scriptable): дела коротко и последние
+ * операции. В базе — только хэш, поэтому ссылка видна один раз, сразу после
+ * создания; потеряли — перевыпустите.
+ */
+export function WidgetCard() {
+  const { toast } = useApp();
+  const [st, setSt] = useState<{ on: boolean; created_at: string | null; last_used: string | null } | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api<{ on: boolean; created_at: string | null; last_used: string | null }>('widget').then(setSt);
+  useEffect(() => {
+    load().catch(() => setSt(null));
+  }, []);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await fn();
+      await load();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const create = () =>
+    run(async () => {
+      const { token } = await api<{ token: string }>('widget', 'POST');
+      setUrl(`${window.location.origin}/task/api/widget-feed/${token}.json`);
+    });
+  const off = () =>
+    run(async () => {
+      await api('widget', 'DELETE');
+      setUrl(null);
+    });
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url ?? '');
+      toast('Ссылка скопирована');
+    } catch {
+      toast('Не получилось скопировать — выделите ссылку вручную');
+    }
+  };
+  const when = (utc: string) => new Date(`${utc.replace(' ', 'T')}Z`).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const muted = { margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' } as const;
+
+  if (!st) return null;
+  return (
+    <section className="card" aria-labelledby="set-widget">
+      <h2 className="card-title display" id="set-widget">
+        <Icon name="monitor" />
+        Виджеты на телефоне
+      </h2>
+      <p style={muted}>Дела на сегодня и последние операции по счетам на экране «Домой» iPhone, через приложение Scriptable. Только чтение: по ссылке ничего не изменить.</p>
+      {url ? (
+        <>
+          <input className="field mono" readOnly value={url} aria-label="Ссылка для виджетов" onFocus={(e) => e.target.select()} />
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" type="button" onClick={copy}>
+              Скопировать
+            </button>
+          </div>
+          <p style={muted}>Ссылка видна только сейчас: вставьте её в виджет. Она как пароль к делам и тратам — не пересылайте её. Потеряли или утекла — перевыпустите.</p>
+        </>
+      ) : (
+        st.on && (
+          <p style={muted}>
+            Ссылка создана {st.created_at ? when(st.created_at) : ''}
+            {st.last_used ? `, виджет заходил ${when(st.last_used)}` : ', виджет ещё не заходил'}. Показать её снова нельзя — только перевыпустить.
+          </p>
+        )
+      )}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {!st.on ? (
+          <button className="btn btn-primary" type="button" disabled={busy} style={{ alignSelf: 'flex-start' }} onClick={create}>
+            Получить ссылку
+          </button>
+        ) : (
+          <>
+            <button className="btn btn-ghost" type="button" disabled={busy} onClick={create}>
+              <Icon name="reset" size={16} />
+              Перевыпустить
+            </button>
+            <button className="btn btn-ghost" type="button" disabled={busy} onClick={off}>
+              Отключить
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** Ссылка-подписка на календарь: дела со сроком и напоминания на 60 дней вперёд. */
 export function CalendarCard() {
   const { data, reload, toast } = useApp();

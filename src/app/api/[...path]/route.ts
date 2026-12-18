@@ -27,6 +27,8 @@ import { checklistXlsx, groupForXlsx, xlsxFileName } from '@/lib/xlsx';
 import { HttpError, type Ctx } from '@/server/http';
 import { readSmsBody, smsIncoming } from '@/server/moneySms';
 import { hub } from '@/server/api/hub';
+import { widget } from '@/server/api/widget';
+import { widgetFeed } from '@/server/widget';
 import { notify } from '@/server/api/notify';
 import { week } from '@/server/api/week';
 import { alarmFeed } from '@/server/alarms';
@@ -63,6 +65,7 @@ const ROUTES: Record<string, (ctx: Ctx) => unknown | Promise<unknown>> = {
   workouts,
   vacations,
   holidays,
+  widget,
   'workout-exercises': workoutExercises,
   'workout-sets': workoutSets,
   'workout-templates': workoutTemplates,
@@ -107,6 +110,12 @@ async function route(req: NextRequest, { params }: { params: { path: string[] } 
     // Будильники для «Команд» iOS — без входа, по ключу в заголовке (src/server/alarms.ts).
     if (res === 'alarms' && req.method === 'GET') {
       return NextResponse.json(alarmFeed(db(), req.headers.get('authorization')), { headers: { 'Cache-Control': 'no-store' } });
+    }
+    // Виджеты на телефоне — без входа, по секрету в ссылке, только чтение (src/server/widget.ts).
+    if (res === 'widget-feed' && req.method === 'GET' && file) {
+      const feed = widgetFeed(db(), file);
+      if (!feed) return NextResponse.json({ error: 'Ссылка не подходит — создайте новую в Настройках.' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json(feed, { headers: { 'Cache-Control': 'no-store' } });
     }
     // Чек-лист в .xlsx — файлом с сервера: blob-ссылки часть браузеров
     // (установленное приложение, Safari) открывает как страницу, а не скачивает.
