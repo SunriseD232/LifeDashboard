@@ -8,6 +8,7 @@ import { money } from '@/lib/currencies';
 import { localDay } from '@/lib/dates';
 import type { HubItem } from '@/server/api/hub';
 import { parseHub } from '@/lib/hub';
+import { flyAway, haptic } from '@/lib/motion';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 import { Sheet } from './Phone';
@@ -45,6 +46,7 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
   const [said, setSaid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [seconds, setSeconds] = useState(0);
+  const [saving, setSaving] = useState(false);
   const rec = useRef<MediaRecorder | null>(null);
   const attempt = useRef(0);
   const photo = useRef<HTMLInputElement>(null);
@@ -131,7 +133,9 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
   async function save() {
     const chosen = items.filter((i) => !i.off).map(({ off: _o, ...i }) => i);
     if (!chosen.length) return close();
-    setPhase('busy');
+    haptic();
+    // Список остаётся на экране: после сохранения записи из него улетают.
+    setSaving(true);
     let last: string | null = null;
     try {
       last = localStorage.getItem('money:lastAccount');
@@ -140,12 +144,13 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
     }
     try {
       const r = await api<{ saved: number }>('hub/save', 'POST', { items: chosen, money_account: last });
-      await reload();
+      // Записи улетают в разделы (к «☰»), пока подтягиваются свежие данные.
+      await Promise.all([reload(), flyAway([...document.querySelectorAll('.cmp-item:not(.off)')], document.querySelector('.menu-btn'))]);
       toast(r.saved === 1 ? 'Записано' : `Записано: ${r.saved}`);
       onClose(true);
     } catch (e) {
       setError((e as Error).message);
-      setPhase('review');
+      setSaving(false);
     }
   }
 
@@ -295,11 +300,11 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
             ))}
           </ul>
           <div className="cmp-actions cmp-review-actions">
-            <button className="btn btn-ghost cmp-dk" type="button" onClick={() => setPhase('edit')}>
+            <button className="btn btn-ghost cmp-dk" type="button" disabled={saving} onClick={() => setPhase('edit')}>
               Изменить текст
             </button>
-            <button className="btn btn-primary cmp-save" type="button" style={{ flex: 1 }} disabled={!on} onClick={save}>
-              {on > 1 ? `Сохранить все (${on})` : 'Сохранить'}
+            <button className="btn btn-primary cmp-save" type="button" style={{ flex: 1 }} disabled={!on || saving} onClick={save}>
+              {saving ? 'Сохраняю…' : on > 1 ? `Сохранить все (${on})` : 'Сохранить'}
             </button>
             <span className="cmp-m cmp-tip">Снимите галочку у того, что не нужно.</span>
           </div>

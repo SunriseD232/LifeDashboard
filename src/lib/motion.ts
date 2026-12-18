@@ -204,3 +204,32 @@ export function useDayClosed(left: number, total: number, target: () => Element 
     return () => window.clearTimeout(t);
   }, [left, total]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+
+/**
+ * Записи «улетают» в свои разделы — к кнопке «☰» (там все разделы), по
+ * очереди. Ждём конца (не дольше ~0,7 с), потом окно закрывается.
+ */
+export function flyAway(items: Element[], to: Element | null): Promise<void> {
+  if (!items.length || calm() || typeof (items[0] as HTMLElement).animate !== 'function') return Promise.resolve();
+  const t = to?.getBoundingClientRect();
+  return new Promise((resolve) => {
+    let left = items.length;
+    const end = () => {
+      if (--left <= 0) resolve();
+    };
+    items.forEach((el, i) => {
+      const r = el.getBoundingClientRect();
+      const dx = t ? t.left + t.width / 2 - (r.left + r.width / 2) : 0;
+      const dy = t ? t.top + t.height / 2 - (r.top + r.height / 2) : -160;
+      (el as HTMLElement).animate(
+        [
+          { transform: 'none', opacity: 1 },
+          { transform: `translate(${dx * 0.15}px, ${12}px) scale(1.02)`, opacity: 1, offset: 0.2 },
+          { transform: `translate(${dx}px, ${dy}px) scale(0.12)`, opacity: 0 },
+        ],
+        { duration: 520, delay: i * 70, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' },
+      ).onfinish = end;
+    });
+    window.setTimeout(resolve, 520 + items.length * 70 + 150);
+  });
+}

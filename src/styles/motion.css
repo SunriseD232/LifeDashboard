@@ -424,6 +424,26 @@ button,
   }
 }
 
+
+/* ---------------------------------------------------------------- «Нашёл 3 записи» (Composer.tsx)
+   Найденные записи вылетают карточками по одной, каждая своего цвета. */
+@media (prefers-reduced-motion: no-preference) {
+  .cmp-item {
+    animation: card-in 0.5s var(--ease-back) both;
+    animation: card-in 0.7s var(--spring) both;
+  }
+  .cmp-item:nth-child(2) { animation-delay: 0.08s; }
+  .cmp-item:nth-child(3) { animation-delay: 0.16s; }
+  .cmp-item:nth-child(4) { animation-delay: 0.24s; }
+  .cmp-item:nth-child(5) { animation-delay: 0.32s; }
+  .cmp-item:nth-child(n + 6) { animation-delay: 0.4s; }
+  .cmp-item { transition: opacity 0.25s ease-out, scale 0.35s var(--ease-back); }
+  .cmp-item.off { scale: 0.97; }
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(26px) scale(0.92); }
+}
+
 /* ---------------------------------------------------------------- «Уменьшить движение»
    Вместо полётов — короткое проявление; ничего не прыгает. */
 @media (prefers-reduced-motion: reduce) {
