@@ -330,24 +330,25 @@ export function ReminderRow({ occ, date, time, onOpen, overdue, hideDate }: { oc
 export const ALERT_SHORT: Record<Reminder['alert'], string> = { once: 'один раз', repeat: 'повторять', alarm: 'будильник' };
 
 /**
- * Единое «Позже»: всегда от текущей минуты (не от времени напоминания) и не
- * дальше полуночи — отложить на завтра можно свайпом «Завтра» или в окне.
+ * Единое «Позже»: от того, что позже, — текущей минуты или времени
+ * напоминания (прошедшее откладываем от «сейчас», будущее не сдвигаем
+ * раньше), и не дальше полуночи — на завтра переносит свайп «Завтра» или окно.
  * То же предлагают карточка «Ближайшее», окно из push и строки списка.
  */
 export function LaterSheet({ occ, onClose, onDone }: { occ: Occurrence; onClose: () => void; onDone?: () => void }) {
   const { now } = useApp();
   const rem = useReminderActions();
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const left = 24 * 60 - 1 - nowMin;
-  const evening = 20 * 60 - nowMin;
+  const base = Math.max(nowMin, minutesOf(occ.snoozedTo ?? occ.slot));
+  const evening = 20 * 60 - base;
   const options: [string, number][] = [
-    ['Через 15 минут', 15],
-    ['Через 30 минут', 30],
-    ['Через час', 60],
-    ['Через 3 часа', 180],
+    ['На 15 минут', 15],
+    ['На 30 минут', 30],
+    ['На час', 60],
+    ['На 3 часа', 180],
     ...(evening > 180 ? ([['Вечером, в 20:00', evening]] as [string, number][]) : []),
   ];
-  const fits = options.filter(([, m]) => m <= left);
+  const fits = options.filter(([, m]) => base + m <= 24 * 60 - 1);
   return (
     <Sheet title="Напомнить позже" onClose={onClose}>
       <div className="later-list">
@@ -359,7 +360,7 @@ export function LaterSheet({ occ, onClose, onDone }: { occ: Occurrence; onClose:
             type="button"
             className="btn btn-ghost later-opt"
             onClick={() => {
-              rem.snooze(occ, m);
+              rem.snooze(occ, base + m - nowMin);
               onClose();
               onDone?.();
             }}
@@ -367,7 +368,7 @@ export function LaterSheet({ occ, onClose, onDone }: { occ: Occurrence; onClose:
             <Icon name="clock" size={18} />
             <span style={{ flex: 1, textAlign: 'left' }}>{label}</span>
             <span className="mono" style={{ color: 'var(--muted)' }}>
-              {hm(nowMin + m)}
+              {hm(base + m)}
             </span>
           </button>
         ))}

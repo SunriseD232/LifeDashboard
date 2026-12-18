@@ -207,7 +207,6 @@
     font-size: calc(14px * var(--fs));
     font-weight: 700;
   }
-  .td-head .td-chips .chip:first-child { display: none; } /* «Без срока» — переключатель выше */
   .td-head .td-chips .chip[aria-pressed='true'] { background: #fff; color: color-mix(in srgb, var(--sec) 78%, #000); font-weight: 800; }
   .td-head .td-when-detail { gap: 10px; align-items: center; }
   .td-head .td-when-detail .label { color: rgb(255 255 255 / 0.85); }
@@ -302,9 +301,10 @@
   align-self: center;
   min-height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--line);
+  margin-right: 8px;
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: var(--card, #fff);
+  background: var(--soft);
   color: var(--ink);
   font: inherit;
   font-size: calc(13px * var(--fs));
@@ -330,7 +330,7 @@
 .rem-alarm[data-off] .rem-alarm-t b { color: var(--muted); }
 .rem-sw { position: relative; flex: none; display: block; width: 46px; height: 28px; cursor: pointer; }
 .rem-sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.rem-sw span { position: absolute; inset: 0; border-radius: 14px; background: var(--track, #d9d9de); transition: background-color 0.15s ease-out; pointer-events: none; }
+.rem-sw span { position: absolute; inset: 0; border-radius: 14px; background: var(--track); transition: background-color 0.15s ease-out; pointer-events: none; }
 .rem-sw span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 11px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); transition: transform 0.15s ease-out; }
 .rem-sw input:checked + span { background: var(--sec, var(--accent)); }
 .rem-sw input:checked + span::after { transform: translateX(18px); }
@@ -359,8 +359,8 @@
 }
 /* компьютер: переключатель вида — над названием, на светлом */
 @media (min-width: 861px) {
-  .task-dialog > .td-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; border-radius: 12px; background: var(--track, #eee); }
+  .task-dialog > .td-kind { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; border-radius: 12px; background: var(--seg); }
   .task-dialog > .td-kind button { height: 36px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
-  .task-dialog > .td-kind button[aria-pressed='true'] { background: var(--card, #fff); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+  .task-dialog > .td-kind button[aria-pressed='true'] { background: var(--surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
   .task-dialog > .td-kind button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
