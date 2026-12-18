@@ -61,11 +61,12 @@ export function parseQuickTask(input: string, today: string, nowMinutes: number,
   let time: string | null = null;
   const keep: string[] = [];
 
-  /** «в 10» — час: дальше ничего, «утра/вечера», день недели или время. */
+  /** «в 10» — час: дальше ничего, «утра/вечера», день недели или время; или перед «в» — день («завтра в 10 позвонить»). */
   const hourAt = (i: number): string | null => {
     const n = /^\d{1,2}$/.test(lw[i]) ? Number(lw[i]) : NaN;
     if (!(n >= 0 && n <= 23)) return null;
     const next = lw[i + 1];
+    if (isDayWord(lw[i - 2] ?? '') && !(next !== undefined && next in DAYPART)) return `${pad(n)}:00`;
     // Дальше — «в пн», «в пятницу»: тоже время.
     const nextDay = next !== undefined && /^(в|во)$/.test(next) && isDayWord(lw[i + 2] ?? '');
     if (next !== undefined && !(next in DAYPART) && !isDayWord(next) && !nextDay && !/^\d{1,2}\.\d{2}$/.test(next)) return null;

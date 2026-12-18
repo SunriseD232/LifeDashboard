@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { agendaFor } from '@/lib/agenda';
 import { api } from '@/lib/api';
 import { localDay, minutesOf } from '@/lib/dates';
@@ -939,6 +939,14 @@ export default function Tasks() {
   const plan = group('plan');
   const inbox = group('inbox');
   const later = group('someday');
+  // Плана и входящих нет, а «Когда-нибудь» есть (так будет сразу после
+  // перехода: все прежние дела там) — раскроем, чтобы дела не «пропали».
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || plan.length + inbox.length > 0 || later.length === 0) return;
+    opened.current = true;
+    setSomedayState(true);
+  }, [plan.length, inbox.length, later.length]);
   const tasksList = (
     <div className="day-groups">
       {plan.length + inbox.length + later.length + doneToday.length === 0 ? (
@@ -954,7 +962,7 @@ export default function Tasks() {
             {plan.length ? (
               <div className="rows-card">{plan.map((r) => row(r))}</div>
             ) : (
-              <p className="plan-empty">{inbox.length ? 'Пока пусто. Возьмите дела из «Входящих» — кнопкой «На сегодня».' : doneToday.length ? 'Всё из плана сделано.' : 'Пока пусто.'}</p>
+              <p className="plan-empty">{inbox.length ? 'Пока пусто. Возьмите дела из «Входящих» — кнопкой «На сегодня».' : later.length ? 'Пока пусто. Возьмите нужные из «Когда-нибудь» ниже — кнопкой «На сегодня».' : doneToday.length ? 'Всё из плана сделано.' : 'Пока пусто.'}</p>
             )}
           </section>
           {inbox.length > 0 && (

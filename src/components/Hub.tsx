@@ -521,6 +521,7 @@ function TodayTile({ wide }: { wide: boolean }) {
   // не лезут: их разбирают в «Делах» (кнопкой «На сегодня»).
   const rows: Row[] = [...rowsOf('overdue'), ...rowsOf('plan'), ...rowsOf('today')].filter((r) => (r.kind === 'rem' ? !r.occ.done : !r.task.done_at));
   const inbox = rowsOf('inbox').length;
+  const someday = rowsOf('someday').length;
   const shown = rows.slice(0, phone || !wide ? 3 : 4);
   const more = rows.length - shown.length;
   const doneToday = data.done.length + data.tasksDoneToday.length;
@@ -574,7 +575,7 @@ function TodayTile({ wide }: { wide: boolean }) {
       </div>
       {day === today ? (
         <>
-          {!shown.length && <p className="hub-sub" style={{ margin: '6px 0 0' }}>{inbox ? 'План на сегодня пуст.' : 'На сегодня дел нет. Нажмите «+» внизу, чтобы записать.'}</p>}
+          {!shown.length && <p className="hub-sub" style={{ margin: '6px 0 0' }}>{inbox + someday ? 'План на сегодня пуст.' : 'На сегодня дел нет. Нажмите «+» внизу, чтобы записать.'}</p>}
           {shown.map((r) => {
             const title = r.kind === 'task' ? r.task.title : r.occ.reminder.title;
             const note = r.kind === 'task' ? r.task.note : r.occ.reminder.note;
@@ -618,9 +619,9 @@ function TodayTile({ wide }: { wide: boolean }) {
               Ещё {plural(more, 'дело', 'дела', 'дел')}
             </Link>
           )}
-          {inbox > 0 && rowsOf('plan').length === 0 && (
+          {inbox + someday > 0 && rowsOf('plan').length === 0 && (
             <Link className="hub-more" href="/tasks?tab=tasks">
-              Во «Входящих» {plural(inbox, 'дело', 'дела', 'дел')} — выбрать на сегодня
+              {inbox ? `Во «Входящих» ${plural(inbox, 'дело', 'дела', 'дел')}` : `В «Когда-нибудь» ${plural(someday, 'дело', 'дела', 'дел')}`} — выбрать на сегодня
             </Link>
           )}
         </>

@@ -56,4 +56,10 @@ describe('строка «Добавить» над делами', () => {
     expect(q('сыр 20.10 купить, забрать в 18:00').kind === 'rem' && (q('сыр 20.10 купить, забрать в 18:00') as { date: string }).date).toBe('2026-12-12');
     expect(q('встреча 01.01 10:00')).toEqual({ kind: 'rem', title: 'встреча', date: '2027-01-01', time: '10:00' });
   });
+  it('«завтра в 10 позвонить» — день перед «в» делает число часом', () => {
+    expect(q('завтра в 10 позвонить врачу')).toMatchObject({ kind: 'rem', title: 'позвонить врачу', time: '10:00' });
+    expect(q('в пятницу в 9 планёрка')).toMatchObject({ kind: 'rem', title: 'планёрка', time: '09:00' });
+    expect(q('завтра в 7 вечера кино')).toMatchObject({ kind: 'rem', title: 'кино', time: '19:00' });
+    expect(q('в 3 подъезде').kind).toBe('task');
+  });
 });
