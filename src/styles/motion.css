@@ -401,6 +401,29 @@ button,
   from { opacity: 0; transform: translateX(-24px); }
 }
 
+
+/* ---------------------------------------------------------------- окна снизу (Phone.tsx → Sheet)
+   Из «+» окно вырастает кругом (clip-path, см. Sheet), сама «+» поворачивается
+   в «×». Пока окно открыто, страница позади чуть уменьшается и скругляется. */
+.sheet.from-origin { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { animation: sheet-in 0.32s var(--ease-out) both; animation: sheet-in 0.55s var(--spring-soft) both; }
+  .sbar-plus svg {
+    transition: rotate 0.4s var(--ease-back);
+    transition: rotate 0.55s var(--spring);
+  }
+  .sbar-plus.is-open svg { rotate: 135deg; }
+}
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  body:has(> .sheet-scrim) .shell > main.page {
+    scale: 0.94;
+    translate: 0 10px;
+    border-radius: 26px;
+    overflow: clip;
+    transform-origin: 50% 0;
+  }
+}
+
 /* ---------------------------------------------------------------- «Уменьшить движение»
    Вместо полётов — короткое проявление; ничего не прыгает. */
 @media (prefers-reduced-motion: reduce) {
