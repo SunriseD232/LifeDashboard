@@ -45,6 +45,8 @@ function takeOrigin(): HTMLElement | null {
 }
 /** Центр кнопки относительно окна — оттуда окно вырастает (transform-origin). */
 function originIn(btn: HTMLElement, sheet: HTMLElement): string {
+  // Мерить окно без текущей анимации: уменьшенное окно дало бы неверную точку.
+  sheet.getAnimations().forEach((x) => x.cancel());
   const b = btn.getBoundingClientRect();
   const r = sheet.getBoundingClientRect();
   return `${b.left + b.width / 2 - r.left}px ${b.top + b.height / 2 - r.top}px`;
