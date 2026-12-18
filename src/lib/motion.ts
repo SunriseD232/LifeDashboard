@@ -138,7 +138,14 @@ export function leave(el: Element | null | undefined, then: () => void, opts: { 
       outer.forEach((x) => {
         if (outer.some((y) => y !== x && y.contains(x))) before.delete(x);
       });
-      then();
+      try {
+        then();
+      } catch (err) {
+        out.cancel();
+        node.classList.remove('is-leaving');
+        delete node.dataset.leaving;
+        throw err;
+      }
       const flip = () => {
         before.forEach((was, x) => {
           if (!x.isConnected) return;
@@ -152,15 +159,14 @@ export function leave(el: Element | null | undefined, then: () => void, opts: { 
           delete node.dataset.leaving;
         }
       };
-      // После отрисовки React; если кадров нет (свёрнуто) — по таймеру.
-      let ran = false;
-      const once = () => {
-        if (ran) return;
-        ran = true;
-        flip();
+      // Ждём, пока React уберёт строку (его обновление идёт отдельной задачей,
+      // позже кадра): проверяем каждые 16 мс, не дольше 160 мс.
+      let tries = 0;
+      const wait = () => {
+        if (node.isConnected && tries++ < 10) window.setTimeout(wait, 16);
+        else flip();
       };
-      requestAnimationFrame(once);
-      window.setTimeout(once, 120);
+      window.setTimeout(wait, 0);
     };
     out.onfinish = done;
     window.setTimeout(done, 240);

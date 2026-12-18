@@ -90,6 +90,8 @@ button,
   /* Без размытия под меню и плашками: размытие пересчитывается в каждом
      кадре, пока панель едет, — на iPhone это и давало рывки. */
   .drawer-scrim { background: rgb(0 0 0 / 0.32); }
+  /* Липкая шапка без размытия — иначе оно пересчитывается при каждой прокрутке. */
+  .mtop { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--ground); }
   /* Карточки: тонкая светлая кромка сверху + мягкая тень в два слоя. */
   :root:not([data-theme='dark']) :is(.card, .hub-stat, .hub-slot > .hub-tile) {
     box-shadow:
@@ -235,7 +237,7 @@ button,
   inset: 0 0 auto 0;
   display: flex;
   flex-direction: column;
-  transition: transform 0.6s var(--ease-back);
+  transition: transform 0.35s var(--ease-back);
   transition: transform 0.35s var(--spring);
 }
 .tk-r i {
@@ -258,12 +260,12 @@ button,
     transform-origin: left center;
     animation: bar-grow 0.35s var(--ease-out) both;
     animation: bar-grow 0.35s var(--spring) both;
-    transition: width 0.3s var(--ease-out);
-    transition: width 0.35s var(--spring);
+    /* Смена значения — коротко и без перелёта (ширина: редкое событие). */
+    transition: width 0.25s var(--ease-out);
   }
   .bar-col i {
     transform-origin: bottom center;
-    animation: col-grow 0.7s var(--ease-out) both;
+    animation: col-grow 0.35s var(--ease-out) both;
     animation: col-grow 0.35s var(--spring) both;
   }
   .bar-col:nth-child(2) i { animation-delay: 0.015s; }
@@ -305,7 +307,7 @@ button,
 @media (prefers-reduced-motion: no-preference) {
   /* Первый запуск: шапка, быстрые кнопки, сводка и плитки — лесенкой. */
   .hub-enter :is(.hub-head, .hub-quick, .hub-stats, .hub-slot) {
-    animation: rise-in 0.6s var(--ease-out) both;
+    animation: rise-in 0.38s var(--ease-out) both;
     animation: rise-in 0.38s var(--spring-soft) both;
   }
   .hub-enter .hub-quick { animation-delay: 0.03s; }
@@ -315,7 +317,7 @@ button,
   .hub-enter .hub-slot:nth-child(3) { animation-delay: 0.15s; }
   .hub-enter .hub-slot:nth-child(4) { animation-delay: 0.18s; }
   .hub-enter .hub-slot:nth-child(n + 5) { animation-delay: 0.21s; }
-  .hub-enter .hub-quick > .hub-sc { animation: pop-in 0.5s var(--ease-back) both; animation: pop-in 0.35s var(--spring) both; }
+  .hub-enter .hub-quick > .hub-sc { animation: pop-in 0.35s var(--ease-back) both; animation: pop-in 0.35s var(--spring) both; }
   .hub-enter .hub-quick > .hub-sc:nth-child(2) { animation-delay: 0.05s; }
   .hub-enter .hub-quick > .hub-sc:nth-child(3) { animation-delay: 0.07s; }
   .hub-enter .hub-quick > .hub-sc:nth-child(4) { animation-delay: 0.09s; }
@@ -346,10 +348,10 @@ button,
 /* ---------------------------------------------------------------- меню «☰»
    Панель выезжает пружиной, пункты — лесенкой. */
 @media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
-  .drawer { animation: drawer-in 0.4s var(--ease-out); animation: drawer-in 0.38s var(--spring-soft); }
+  .drawer { animation: drawer-in 0.38s var(--ease-out); animation: drawer-in 0.38s var(--spring-soft); }
   .drawer-list > *,
   .drawer-search {
-    animation: drawer-item 0.45s var(--ease-out) both;
+    animation: drawer-item 0.38s var(--ease-out) both;
     animation: drawer-item 0.38s var(--spring-soft) both;
   }
   .drawer-search { animation-delay: 0.02s; }
@@ -396,7 +398,7 @@ button,
    Найденные записи вылетают карточками по одной, каждая своего цвета. */
 @media (prefers-reduced-motion: no-preference) {
   .cmp-item {
-    animation: card-in 0.5s var(--ease-back) both;
+    animation: card-in 0.35s var(--ease-back) both;
     animation: card-in 0.35s var(--spring) both;
   }
   .cmp-item:nth-child(2) { animation-delay: 0.06s; }

@@ -13,7 +13,7 @@ import { calm } from './motion';
  * Как устроено:
  * - перехватываем нажатия на внутренние ссылки (только с главной и на главную);
  * - document.startViewTransition(): старый кадр снят, внутри — router.push и
- *   ждём, пока новый экран действительно нарисует шапку (не дольше 300 мс:
+ *   ждём, пока новый экран действительно нарисует шапку (не дольше 600 мс:
  *   до конца ожидания старый кадр заморожен);
  * - имена ставим только на нужные элементы и снимаем после: одинаковое имя у
  *   двух элементов отменяет весь переход.
@@ -106,7 +106,7 @@ export function go(push: (href: string) => void, href: string, from?: HTMLElemen
       pushed = true;
       push(href);
     }
-    await wait(() => path === to && (back ? !!document.querySelector('[data-tid]') : !!document.querySelector(HEADS)), 300);
+    await wait(() => path === to && (back ? !!document.querySelector('[data-tid]') : !!document.querySelector(HEADS)), 600);
     if (back) {
       const tid = lastTile && lastTile.section === sectionOf(here) ? lastTile.tid : null;
       const el = tid ? document.querySelector(`[data-tid="${CSS.escape(tid)}"] > *`) : null;

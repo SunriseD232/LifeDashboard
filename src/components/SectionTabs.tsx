@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLayoutEffect, useRef } from 'react';
-import { haptic, SPRING, calm } from '@/lib/motion';
+import { haptic, calm } from '@/lib/motion';
 import { activeIndex, type BarItem } from '@/lib/superapp';
 
 /** Где стояла белая «таблетка» в последний раз — у каждого раздела своя (переживает смену экрана). */
@@ -41,11 +41,11 @@ export default function SectionTabs({ items, label }: { items: BarItem[]; label:
     const to = place();
     if (!to) return;
     lastPill.set(label, to);
-    if (from && (from.x !== to.x || from.w !== to.w) && !calm()) {
+    if (from && to.w > 0 && (from.x !== to.x || from.w !== to.w) && !calm()) {
       // Только сдвиг и растяжение (на видеочипе): ширина стоит сразу новая,
       // а растяжение от левого края изображает старую.
       p.style.transformOrigin = '0 50%';
-      p.animate([{ transform: `translateX(${from.x}px) scaleX(${from.w / to.w})` }, { transform: `translateX(${to.x}px)` }], { duration: 350, easing: SPRING });
+      p.animate([{ transform: `translateX(${from.x}px) scaleX(${from.w / to.w})` }, { transform: `translateX(${to.x}px)` }], { duration: 300, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' });
     }
     // Шрифт догрузился, повернули телефон — встать ровно под кнопку.
     const ro = new ResizeObserver(() => {
