@@ -21,6 +21,7 @@ const HINTS: Record<string, string> = {
   '/vacations': 'дни отпуска, пауза напоминаний',
   '/kitchen': 'рецепты, покупки, холодильник',
   '/workouts': 'подходы, рекорды, план',
+  '/focus': 'чистые часы учёбы, «не понимаю»',
   money: 'траты, счета, бюджеты',
 };
 
@@ -40,7 +41,8 @@ export interface SetupChoice {
 export function defaultSetup(): SetupChoice[] {
   const ids = SETUP_ITEMS.map((i) => i.id).filter((id) => id !== MONEY_ID);
   ids.splice(1, 0, MONEY_ID);
-  return ids.map((id) => ({ id, on: true }));
+  const off = new Set(MOVABLE.filter((s) => s.defaultOff).map((s) => s.href));
+  return ids.map((id) => ({ id, on: !off.has(id) }));
 }
 
 /** Чья плитка главной: выключили раздел — прячем и её. */
@@ -56,6 +58,7 @@ const TILE_OF: Record<string, string> = {
   shopping: '/kitchen',
   cook: '/kitchen',
   gym: '/workouts',
+  focus: '/focus',
   pinned: '/notes',
   lists: '/lists',
 };

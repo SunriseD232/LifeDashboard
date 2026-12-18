@@ -13,6 +13,7 @@ import { readSettings } from '../settings';
 import { readTags } from '../tagStore';
 import { readTasks } from '../taskStore';
 import { readVacations } from '../vacationStore';
+import { focusBrief } from '../focusStore';
 import { DAY_RE, HttpError, type Ctx } from '../http';
 
 /** Всё сразу: экран открывается одним запросом (GET /api/state?day=). */
@@ -57,6 +58,7 @@ export function state({ d, userId, method, req }: Ctx): unknown {
         templates: readTemplates(d, userId),
       },
       vacations: readVacations(d, userId),
+      focus: focusBrief(d, userId),
       settings: readSettings(d, userId),
       household: householdInfo(d, userId),
       invites: invitesFor(d, userId),

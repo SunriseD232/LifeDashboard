@@ -35,6 +35,7 @@ import SkipLink from './SkipLink';
 import { useKeyboardOffset } from '@/lib/keyboard';
 import { sectionOf, syncThemeColor } from '@/lib/theme';
 import { initMotion } from '@/lib/motion';
+import type { FocusBrief } from '@/lib/focus';
 
 export interface AppData {
   checklists: Checklist[];
@@ -63,6 +64,8 @@ export interface AppData {
   invites?: { id: string; family: string; from: string }[];
   /** Отпуска и сколько дней положено в год (src/lib/vacations.ts). */
   vacations: Vacations;
+  /** «Фокус» коротко — для плитки на главной (в старом кэше нет). */
+  focus?: FocusBrief;
   /** Логин вошедшего (в next dev с LD_DEV_USER — null). */
   login?: string | null;
   /** Подключён ли ИИ (src/server/ai.ts) — иначе ИИ-кнопок не показываем. */

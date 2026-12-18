@@ -17,6 +17,8 @@ import { shortDate } from '@/lib/tasks';
 import { timeline, leftToday, lateNow, type Row } from '@/lib/timeline';
 import { temp } from '@/lib/weather';
 import { plannedFor } from '@/lib/workouts';
+import { cleanSec, fmtDur } from '@/lib/focus';
+import { arrange } from '@/lib/nav';
 import { enablePush, pushState, type PushState } from '@/lib/pushClient';
 import { AiButton } from './Ai';
 import { useApp } from './AppShell';
@@ -267,6 +269,8 @@ export default function Hub() {
         return <ListsTile wide={wide} />;
       case 'cook':
         return <CookTile wide={wide} />;
+      case 'focus':
+        return <FocusTile wide={wide} />;
     }
     if (!m) return null;
     switch (id) {
@@ -724,6 +728,35 @@ function GymTile({ wide, today }: { wide: boolean; today: string }) {
       <span className="hub-lbl">
         <Lbl icon="dumbbell" tone="blue">
           Тренировки
+        </Lbl>
+      </span>
+      <span className="hub-big small">{big}</span>
+      <span className="hub-sub">{sub}</span>
+    </Link>
+  );
+}
+
+/** «Фокус»: идёт ли сессия (с её временем), иначе чистые часы сегодня и за неделю. Раздел выключен — плитки нет. */
+function FocusTile({ wide }: { wide: boolean }) {
+  const { data, now } = useApp();
+  const f = data.focus;
+  if (!f || !arrange(data.settings.nav).visible.some((s) => s.href === '/focus')) return null;
+  const r = f.running;
+  const big = r ? fmtDur(cleanSec({ ...r, ended_at: null }, now.getTime())) : f.today_sec ? fmtDur(f.today_sec) : f.week_sec ? fmtDur(f.week_sec) : 'Начать';
+  const sub = r
+    ? `${r.paused_at ? 'на паузе' : 'идёт'}${r.topic ? ` · ${r.topic}` : ''}`
+    : f.today_sec
+      ? `сегодня · за неделю ${fmtDur(f.week_sec)}`
+      : f.week_sec
+        ? 'за неделю'
+        : f.open_questions
+          ? `не понимаю — ${f.open_questions}`
+          : 'сессия чистого времени';
+  return (
+    <Link className={cls(wide)} href="/focus">
+      <span className="hub-lbl">
+        <Lbl icon="timer" tone="blue">
+          Фокус
         </Lbl>
       </span>
       <span className="hub-big small">{big}</span>

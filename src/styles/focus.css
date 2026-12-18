@@ -1,0 +1,55 @@
+/* «Фокус» (src/components/Focus.tsx): таймер чистого времени, неделя, «не понимаю». */
+.fc-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.fc-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (min-width: 1100px) { .fc-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+
+.fc-hero { display: flex; flex-direction: column; gap: 14px; }
+.fc-hero.on { border: 2px solid var(--sec-focus); }
+.fc-topic { margin: 0; font-size: 17px; font-weight: 700; }
+.fc-clock { font-size: clamp(48px, 14vw, 72px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--sec-focus); letter-spacing: -0.02em; }
+.fc-state { margin: 0; color: var(--muted); font-size: 14px; }
+.fc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.fc-btns > .btn { flex: 1 1 140px; justify-content: center; min-height: 44px; }
+.fc-start { width: 100%; justify-content: center; min-height: 48px; font-size: 16px; }
+.fc-retro { align-self: center; }
+.fc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fc-hint { margin: 0 0 8px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.fc-fix p { margin: 0 0 12px; display: flex; gap: 8px; align-items: flex-start; line-height: 1.4; }
+
+.fc-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 12px; }
+.fc-total b { font-size: 28px; }
+.fc-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 120px; align-items: end; }
+.fc-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+.fc-bar i { display: block; width: 100%; max-width: 28px; border-radius: 6px; background: color-mix(in oklch, var(--sec-focus) 35%, transparent); }
+.fc-bar.today i { background: var(--sec-focus); }
+.fc-bar small { color: var(--muted); font-size: 12px; }
+.fc-bar.today small { color: var(--ink); font-weight: 700; }
+.fc-per { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fc-per li { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+
+.fc-list { list-style: none; margin: 0; padding: 0; }
+.fc-list > li + li { border-top: 1px solid var(--line); }
+.fc-row { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; cursor: pointer; }
+.fc-row:focus-visible { outline: 2px solid var(--sec-focus); outline-offset: 2px; border-radius: 8px; }
+.fc-row-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.fc-row-main b, .fc-row-main s { overflow-wrap: anywhere; font-weight: 600; }
+.fc-row-main small { font-size: 13px; }
+.fc-row-val { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.fc-q { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.fc-sm { min-height: 36px; padding-inline: 12px; }
+.fc-add { display: flex; gap: 8px; margin-bottom: 8px; }
+.fc-add .field { flex: 1; min-width: 0; }
+.fc-closed { margin-top: 8px; }
+.fc-closed summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 6px 0; }
+.fc-form { display: flex; flex-direction: column; gap: 12px; }
+.fc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fc-qtext { margin: 0; font-weight: 600; font-size: 16px; }
+
+/* Тёмная тема: цвет раздела как текст на тёмной карточке тусклый — светлее. */
+:root[data-theme='dark'] .fc-clock { color: color-mix(in oklch, var(--sec-focus) 55%, white); }
+:root[data-theme='dark'] .fc-bar i { background: color-mix(in oklch, var(--sec-focus) 55%, transparent); }
+:root[data-theme='dark'] .fc-bar.today i { background: color-mix(in oklch, var(--sec-focus) 60%, white); }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] .fc-clock { color: color-mix(in oklch, var(--sec-focus) 55%, white); }
+  :root[data-theme='system'] .fc-bar.today i { background: color-mix(in oklch, var(--sec-focus) 60%, white); }
+}

@@ -119,6 +119,7 @@ export const SECTIONS: [string, string][] = [
   ['/lists', 'lists'],
   ['/notes', 'notes'],
   ['/vacations', 'vacations'],
+  ['/focus', 'focus'],
   // Итоги недели и разбор — про дела: синие, но с цветной шапкой.
   ['/week', 'week'],
   ['/review', 'week'],

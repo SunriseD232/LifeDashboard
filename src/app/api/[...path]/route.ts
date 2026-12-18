@@ -28,6 +28,7 @@ import { HttpError, type Ctx } from '@/server/http';
 import { readSmsBody, smsIncoming } from '@/server/moneySms';
 import { hub } from '@/server/api/hub';
 import { widget } from '@/server/api/widget';
+import { focus, focusQuestions, focusSessions, focusTopics } from '@/server/api/focus';
 import { widgetFeed } from '@/server/widget';
 import { notify } from '@/server/api/notify';
 import { week } from '@/server/api/week';
@@ -66,6 +67,10 @@ const ROUTES: Record<string, (ctx: Ctx) => unknown | Promise<unknown>> = {
   vacations,
   holidays,
   widget,
+  focus,
+  'focus-topics': focusTopics,
+  'focus-sessions': (c) => focusSessions(c),
+  'focus-questions': (c) => focusQuestions(c),
   'workout-exercises': workoutExercises,
   'workout-sets': workoutSets,
   'workout-templates': workoutTemplates,

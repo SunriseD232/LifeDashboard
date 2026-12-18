@@ -14,6 +14,8 @@ export interface Section {
   phone?: boolean;
   /** Заголовок группы над разделом (только в порядке по умолчанию). */
   group?: string;
+  /** Новый раздел скрыт, пока человек сам его не включит («Разделы меню»). */
+  defaultOff?: boolean;
 }
 
 export interface NavPref {
@@ -30,6 +32,7 @@ export const MOVABLE: Section[] = [
   { href: '/vacations', label: 'Отпуска', icon: 'suitcase' },
   { href: '/kitchen', label: 'Кухня', icon: 'pot', phone: true, group: 'Дом и спорт' },
   { href: '/workouts', label: 'Тренировки', icon: 'dumbbell', phone: true, short: 'Спорт' },
+  { href: '/focus', label: 'Фокус', icon: 'timer', defaultOff: true },
 ];
 
 /** Помощь — всегда в конце меню и в «Ещё». */
@@ -69,12 +72,13 @@ export interface Arranged {
 export function arrange(pref: NavPref[] | null | undefined): Arranged {
   const p = parseNav(pref);
   if (!p) {
-    const all = MOVABLE.map((s) => ({ ...s, hidden: false }));
-    return { all, visible: MOVABLE, phone: MOVABLE.filter((s) => s.phone), custom: false };
+    const all = MOVABLE.map((s) => ({ ...s, hidden: !!s.defaultOff }));
+    const visible = MOVABLE.filter((s) => !s.defaultOff);
+    return { all, visible, phone: visible.filter((s) => s.phone), custom: false };
   }
   const byHref = new Map(MOVABLE.map((s) => [s.href, s]));
   const listed = new Set(p.map((x) => x.href));
-  const all = [...p.map((x) => ({ ...byHref.get(x.href)!, hidden: !!x.hidden })), ...MOVABLE.filter((s) => !listed.has(s.href)).map((s) => ({ ...s, hidden: false }))];
+  const all = [...p.map((x) => ({ ...byHref.get(x.href)!, hidden: !!x.hidden })), ...MOVABLE.filter((s) => !listed.has(s.href)).map((s) => ({ ...s, hidden: !!s.defaultOff }))];
   const visible = all.filter((s) => !s.hidden);
   return { all, visible, phone: visible.slice(0, PHONE_SLOTS), custom: true };
 }

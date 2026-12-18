@@ -8,6 +8,8 @@ import { flow } from './moneyReport';
 import { moneyAllowed, readCategories, readMoneySettings } from './moneyStore';
 import { scopeOf } from './kitchenStore';
 import { readWorkouts } from './workoutStore';
+import { focusWeek } from './focusStore';
+import { fmtDur, fmtNum } from '@/lib/focus';
 
 /**
  * Итоги недели по всем разделам одним экраном (/task/week) и сообщением в
@@ -25,6 +27,7 @@ export interface WeekSummary {
   money: { spend: number; prev: number; change: number | null; top: string | null; top_minor: number; need_no: number; currency: string } | null;
   gym: { count: number; records: number; prev: number } | null;
   kitchen: { bought: number } | null;
+  focus: { sec: number; prev: number; sessions: number; results: { title: string; unit: string; sum: number }[]; closed: number } | null;
 }
 
 const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
@@ -89,6 +92,10 @@ export function weekSummary(d: DB, userId: string, day: string): WeekSummary {
 
   const bought = (d.prepare('select count(*) n from fridge_items where scope = ? and bought between ? and ?').get(scopeOf(d, userId), from, to) as { n: number }).n;
 
+  const fw = focusWeek(d, userId, from, to);
+  const fPrev = focusWeek(d, userId, prevFrom, prevTo).sec;
+  const focus = fw.sec || fw.closed || fPrev ? { sec: fw.sec, prev: fPrev, sessions: fw.sessions, results: fw.results, closed: fw.closed } : null;
+
   return {
     from,
     to,
@@ -97,6 +104,7 @@ export function weekSummary(d: DB, userId: string, day: string): WeekSummary {
     money: moneyPart,
     gym,
     kitchen: bought ? { bought } : null,
+    focus,
   };
 }
 
@@ -115,6 +123,11 @@ export function weekLines(s: WeekSummary): string[] {
     if (m.need_no) out.push(`«Можно было без»: ${money(m.need_no, m.currency, { whole: true })}.`);
   }
   if (s.gym) out.push(`Тренировки: ${s.gym.count}${s.gym.records ? `, рекордов — ${s.gym.records}` : ''}${s.gym.prev && s.gym.count !== s.gym.prev ? ` (на прошлой — ${s.gym.prev})` : ''}.`);
+  if (s.focus) {
+    const f = s.focus;
+    const res = f.results.map((r) => `${r.title} — ${fmtNum(r.sum)} ${r.unit}`).join(', ');
+    out.push(`Фокус: ${fmtDur(f.sec)} чистого времени${f.prev && f.prev !== f.sec ? ` (на прошлой — ${fmtDur(f.prev)})` : ''}${res ? `; ${res}` : ''}${f.closed ? `; понято вопросов — ${f.closed}` : ''}.`);
+  }
   if (s.kitchen) out.push(`Кухня: из чеков — ${plural(s.kitchen.bought, 'продукт', 'продукта', 'продуктов')}.`);
   return out;
 }

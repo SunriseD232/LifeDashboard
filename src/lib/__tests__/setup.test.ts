@@ -6,9 +6,9 @@ import { applySetup, defaultSetup, MONEY_ID, sameSetup, setupFrom } from '../set
 const off = (...ids: string[]) => defaultSetup().map((c) => (ids.includes(c.id) ? { ...c, on: false } : c));
 
 describe('«Что вам нужно?»', () => {
-  it('по умолчанию всё включено, «Деньги» — после задач', () => {
+  it('по умолчанию всё включено (кроме «Фокуса»), «Деньги» — после задач', () => {
     const d = defaultSetup();
-    expect(d.every((c) => c.on)).toBe(true);
+    expect(d.every((c) => c.on === (c.id !== '/focus'))).toBe(true);
     expect(d.slice(0, 2).map((c) => c.id)).toEqual(['/tasks', MONEY_ID]);
   });
 

@@ -8,6 +8,7 @@ import { localDay, plural } from '@/lib/dates';
 import { addDays, weekday } from '@/lib/recur';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
+import { fmtDur, fmtNum } from '@/lib/focus';
 
 interface Summary {
   from: string;
@@ -17,6 +18,7 @@ interface Summary {
   money: { spend: number; prev: number; change: number | null; top: string | null; top_minor: number; need_no: number; currency: string } | null;
   gym: { count: number; records: number; prev: number } | null;
   kitchen: { bought: number } | null;
+  focus?: { sec: number; prev: number; sessions: number; results: { title: string; unit: string; sum: number }[]; closed: number } | null;
 }
 
 const WD_IN = ['в воскресенье', 'в понедельник', 'во вторник', 'в среду', 'в четверг', 'в пятницу', 'в субботу'];
@@ -38,7 +40,7 @@ export default function Week() {
 
   const today = localDay();
   const current = s ? today >= s.from && today <= s.to : true;
-  const empty = s && !s.tasks && !s.money && !s.gym && !s.kitchen;
+  const empty = s && !s.tasks && !s.money && !s.gym && !s.kitchen && !s.focus;
   const big = { fontSize: 'calc(28px * var(--fs))', fontWeight: 800, lineHeight: 1.1 } as const;
   const sub = { margin: 0, color: 'var(--muted)', fontSize: 'calc(14px * var(--fs))' } as const;
 
@@ -98,6 +100,22 @@ export default function Week() {
               {s.gym.records ? plural(s.gym.records, 'рекорд', 'рекорда', 'рекордов') : 'без новых рекордов'}
               {s.gym.prev !== s.gym.count && ` · на прошлой неделе — ${s.gym.prev}`}
             </p>
+          </section>
+        )}
+        {s?.focus && (
+          <section className="card">
+            <h2 className="card-title display">
+              <Icon name="timer" /> Фокус
+            </h2>
+            <div style={big}>{fmtDur(s.focus.sec)}</div>
+            <p style={sub}>
+              чистого времени{s.focus.prev !== s.focus.sec && ` · на прошлой неделе — ${fmtDur(s.focus.prev)}`}
+              {s.focus.results.map((r) => ` · ${r.title}: ${fmtNum(r.sum)} ${r.unit}`).join('')}
+              {s.focus.closed > 0 && ` · понято вопросов — ${s.focus.closed}`}
+            </p>
+            <Link className="card-link" href="/focus" style={{ marginLeft: 0 }}>
+              Фокус <Icon name="arrow" size={16} />
+            </Link>
           </section>
         )}
         {s?.kitchen && (

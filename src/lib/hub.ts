@@ -33,6 +33,7 @@ export const TILES: TileDef[] = [
   { id: 'lists', label: 'Чек-листы', hint: 'Начатые чек-листы', icon: 'list', size: 's', on: false },
   { id: 'cook', label: 'Что приготовить', hint: 'Рецепты из того, что дома', icon: 'pot', size: 's', on: false },
   { id: 'debts', label: 'Долги', hint: 'Кто кому должен', icon: 'users', size: 's', money: true, on: false },
+  { id: 'focus', label: 'Фокус', hint: 'Идёт ли сессия, чистые часы сегодня и за неделю (когда раздел включён)', icon: 'timer', size: 's', on: true },
   { id: 'rates', label: 'Курсы ЦБ', hint: 'Курсы ваших валют на сегодня', icon: 'exchange', size: 's', money: true, on: false },
 ];
 

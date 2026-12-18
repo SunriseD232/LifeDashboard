@@ -5043,6 +5043,7 @@ a.hub-tile:hover {
 :root[data-section='lists'] { --sec: var(--sec-lists); }
 :root[data-section='notes'] { --sec: var(--sec-notes); }
 :root[data-section='vacations'] { --sec: var(--sec-vacations); }
+:root[data-section='focus'] { --sec: var(--sec-focus); }
 :root[data-section='more'] { --sec: var(--sec-more); }
 :root[data-section='week'] { --sec: var(--sec-tasks); }
 
@@ -5059,6 +5060,7 @@ a.hub-tile:hover {
   --sec-lists: #2f7d32;
   --sec-notes: #a133a9;
   --sec-vacations: #c0306a;
+  --sec-focus: #0a6e9e;
   --sec-more: #3f4a56;
   --sec-home: var(--sec-tasks);
 }
@@ -5071,6 +5073,7 @@ a.hub-tile:hover {
   --sec-lists: #498149;
   --sec-notes: #9c4ea1;
   --sec-vacations: #ac4d6d;
+  --sec-focus: #4a7590;
   --sec-more: #59626e;
   --sec-home: var(--sec-tasks);
 }
@@ -5082,6 +5085,7 @@ a.hub-tile:hover {
   --sec-lists: #465645;
   --sec-notes: #5b4b5c;
   --sec-vacations: #624950;
+  --sec-focus: #485560;
   --sec-more: #4a4f57;
   --sec-home: var(--sec-tasks);
 }

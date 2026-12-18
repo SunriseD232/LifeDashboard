@@ -1211,6 +1211,50 @@ export const MIGRATIONS: Migration[] = [
     );
     `),
   },
+  {
+    version: 29,
+    name: 'Фокус: направления, сессии чистого времени, список «не понимаю»',
+    up: (db) =>
+      db.exec(`
+    create table focus_topics (
+      id text primary key,
+      user_id text not null references users(id) on delete cascade,
+      title text not null,
+      unit text not null default '',
+      archived integer not null default 0,
+      position integer not null default 0,
+      created_at text not null default (datetime('now'))
+    );
+    create index focus_topics_user_idx on focus_topics (user_id, position);
+    -- Время — ISO (UTC, с мс). Чистое время = конец − начало − паузы.
+    create table focus_sessions (
+      id text primary key,
+      user_id text not null references users(id) on delete cascade,
+      topic_id text references focus_topics(id) on delete set null,
+      started_at text not null,
+      ended_at text,
+      paused_at text,
+      paused_sec integer not null default 0,
+      distractions integer not null default 0,
+      result real,
+      note_id text references notes(id) on delete set null,
+      auto_closed integer not null default 0,
+      created_at text not null default (datetime('now'))
+    );
+    create index focus_sessions_user_idx on focus_sessions (user_id, started_at);
+    create unique index focus_sessions_running on focus_sessions (user_id) where ended_at is null;
+    create table focus_questions (
+      id text primary key,
+      user_id text not null references users(id) on delete cascade,
+      topic_id text references focus_topics(id) on delete set null,
+      text text not null,
+      created_at text not null default (datetime('now')),
+      closed_at text,
+      note_id text references notes(id) on delete set null
+    );
+    create index focus_questions_user_idx on focus_questions (user_id, closed_at);
+    `),
+  },
 ];
 
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
