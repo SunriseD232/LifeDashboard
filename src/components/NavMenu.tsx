@@ -46,6 +46,14 @@ export default function NavMenu({
   }, []);
   const path = usePathname();
   const search = useSearchParams()?.toString() ?? '';
+  // Главная и настройки — без цветной шапки: кнопка светлая.
+  const plain = path === '/' || path === '/settings' || path.startsWith('/settings/') || path.startsWith('/kitchen/');
+  // Экраны без цветной шапки: под часами — фон страницы, а не цвет раздела.
+  useEffect(() => {
+    const h = document.documentElement;
+    h.classList.toggle('plain-head', plain && path !== '/');
+    return () => h.classList.remove('plain-head');
+  }, [plain, path]);
   // Пока меню открыто, полоса под часами — цвета меню, а не шапки раздела.
   useEffect(() => {
     const h = document.documentElement;
@@ -54,8 +62,6 @@ export default function NavMenu({
   }, [phase]);
   // Перешли (в том числе на другую вкладку того же экрана) — меню закрываем.
   useEffect(() => close(), [path, search]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Главная и настройки — без цветной шапки: кнопка светлая.
-  const plain = path === '/' || path === '/settings' || path.startsWith('/settings/') || path.startsWith('/kitchen/');
   const btn = useRef<HTMLButtonElement>(null);
   useHeadAlign(btn, path);
   return (
@@ -87,9 +93,11 @@ function useHeadAlign(btn: RefObject<HTMLButtonElement>, path: string) {
     const place = () => {
       raf = 0;
       if (getComputedStyle(el).display === 'none') return;
-      const head = [...document.querySelectorAll<HTMLElement>('.settings-head .set-avatar, main h1, .page h1, .m-app h1')].find(
-        (h) => h.offsetParent && !h.closest('.drawer, .sheet, .dialog, [role="dialog"]'),
-      );
+      // По порядку: аватар настроек, ссылка «назад» (на подстраницах и рецептах
+      // первая строка — она, заголовок ниже и без отступа под «☰»), заголовок.
+      const head = ['.settings-head .set-avatar', '.page > .back-link:first-of-type', 'main h1, .page h1, .m-app h1']
+        .map((q) => [...document.querySelectorAll<HTMLElement>(q)].find((h) => h.offsetParent && !h.closest('.drawer, .sheet, .dialog, [role="dialog"]')))
+        .find(Boolean);
       if (!head) {
         el.style.top = '';
         return;

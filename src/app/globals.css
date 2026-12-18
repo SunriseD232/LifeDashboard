@@ -5544,7 +5544,7 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: calc(14px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
+    padding: calc(var(--head-top) - 2px) 14px calc(16px + env(safe-area-inset-bottom));
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--ground);
@@ -5747,6 +5747,8 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
    до края по высоте, без цветной полоски шапки над ней. Фон body — тоже:
    с экрана «Домой» iOS красит место под часами им. */
 @media (max-width: 860px) {
+  :root.plain-head body,
   :root.drawer-open body { background-color: var(--ground); }
+  :root.plain-head body::before { background: var(--ground); }
   :root.drawer-open body::before { z-index: 110; background: var(--ground); }
 }

@@ -192,19 +192,20 @@
     font-size: max(16px, calc(15px * var(--fs)));
     outline: none;
   }
-  /* Все пять фильтров — в одну строку без прокрутки: делят ширину между собой. */
-  .m-hchips { display: flex; gap: 4px; overflow: visible; }
+  /* Фильтры — без прокрутки: делят ширину строки между собой. Если не влезают
+     (узкий экран, крупный текст, «Моё / Семья»), лишние переносятся на вторую
+     строку и тоже растягиваются — видно всё сразу. */
+  .m-hchips { display: flex; flex-wrap: wrap; gap: 4px; overflow: visible; }
   .m-hchips::-webkit-scrollbar { display: none; }
   .m-head .m-hchips .chip {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 1 0 auto;
     justify-content: center;
     min-height: 34px;
-    padding: 6px 4px;
+    padding: 6px 5px;
     border: 0;
     background: rgb(255 255 255 / 0.18);
     color: #fff;
-    font-size: min(calc(13px * var(--fs)), 3.5vw);
+    font-size: calc(13px * var(--fs));
     white-space: nowrap;
     font-weight: 700;
   }
