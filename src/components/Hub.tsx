@@ -742,12 +742,15 @@ function FocusTile({ wide }: { wide: boolean }) {
   const f = data.focus;
   if (!f || !arrange(data.settings.nav).visible.some((s) => s.href === '/focus')) return null;
   const r = f.running;
-  const big = r ? fmtDur(cleanSec({ ...r, ended_at: null }, now.getTime())) : f.today_sec ? fmtDur(f.today_sec) : f.week_sec ? fmtDur(f.week_sec) : 'Начать';
+  // Меньше минуты — как ничего: «0 мин» на плитке выглядит сломанным.
+  const todaySec = f.today_sec >= 60 ? f.today_sec : 0;
+  const weekSec = f.week_sec >= 60 ? f.week_sec : 0;
+  const big = r ? fmtDur(cleanSec({ ...r, ended_at: null }, now.getTime())) : todaySec ? fmtDur(todaySec) : weekSec ? fmtDur(weekSec) : 'Начать';
   const sub = r
     ? `${r.paused_at ? 'на паузе' : 'идёт'}${r.topic ? ` · ${r.topic}` : ''}`
-    : f.today_sec
-      ? `сегодня · за неделю ${fmtDur(f.week_sec)}`
-      : f.week_sec
+    : todaySec
+      ? `сегодня · за неделю ${fmtDur(weekSec)}`
+      : weekSec
         ? 'за неделю'
         : f.open_questions
           ? `не понимаю — ${f.open_questions}`

@@ -143,7 +143,7 @@ export default function Focus() {
             ) : (
               <>
                 <h2 id="fc-now" className="fc-topic">
-                  {todaySec ? `Сегодня ${fmtDur(todaySec)} чистого времени` : 'Чистое время'}
+                  {todaySec >= 60 ? `Сегодня ${fmtDur(todaySec)} чистого времени` : 'Чистое время'}
                 </h2>
                 {active.length ? (
                   <div className="fc-chips" role="radiogroup" aria-label="Направление">
