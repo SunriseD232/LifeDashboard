@@ -178,11 +178,17 @@ let hubEntered = false;
 
 export default function Hub() {
   // Плитки лесенкой — только при первом открытии главной за запуск, не при каждом возврате.
-  const [enter] = useState(() => {
+  const [enter, setEnter] = useState(() => {
     const first = !hubEntered;
     hubEntered = true;
     return first;
   });
+  // Лесенка отыграла — класс снимаем: иначе переставленная плитка снова «всплывала» бы.
+  useEffect(() => {
+    if (!enter) return;
+    const t = window.setTimeout(() => setEnter(false), 1400);
+    return () => window.clearTimeout(t);
+  }, [enter]);
   const { data, now, toast, openSearch, mutate } = useApp();
   const router = useRouter();
   const m = useMoneyState();

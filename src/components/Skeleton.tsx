@@ -6,7 +6,7 @@
 export default function Skeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div className="skel" role="status" aria-busy="true" aria-label="Загружаем">
-      <div className="page-head">
+      <div className="page-head skel-head">
         <span className="skel-bar skel-title" />
       </div>
       <div className="skel-list">

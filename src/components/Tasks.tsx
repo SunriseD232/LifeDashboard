@@ -752,8 +752,9 @@ export default function Tasks() {
   const moves = useDateMoves();
   const overdueRems = [...new Map((groups.find((g) => g.id === 'overdue')?.rows ?? []).flatMap((r) => (r.kind === 'rem' ? [[r.occ.reminder.id, r.occ.reminder] as const] : []))).values()];
   const filtered = !!tag || prio > 0 || mine;
-  const leftNow = leftToday(groups);
-  useDayClosed(leftNow, leftNow + doneCount, () => document.querySelector('.tasks-head'));
+  // Праздник «день закрыт» — по всем делам дня, а не по отфильтрованным.
+  const leftAll = leftToday(timeline(data.tasks, data.reminders, today, doneSet, data.snoozed));
+  useDayClosed(leftAll, leftAll + data.done.length + data.tasksDoneToday.length, () => document.querySelector('.tasks-head'));
 
   const open = (r: Reminder) => setDialog({ reminder: r });
   const row = (r: Row, overdue = false, hideDate = false) =>

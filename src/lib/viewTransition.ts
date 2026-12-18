@@ -23,7 +23,8 @@ import { calm } from './motion';
  */
 
 const HERO = 'vt-hero';
-const HEADS = '.page-head, .m-head';
+// Шапка заготовки загрузки (Skeleton) — не цель: ждём настоящую.
+const HEADS = '.page-head:not(.skel-head), .m-head';
 
 type Doc = Document & { startViewTransition?: (cb: () => Promise<void> | void) => { finished: Promise<void>; ready: Promise<void> } };
 
