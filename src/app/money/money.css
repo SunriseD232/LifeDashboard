@@ -1442,7 +1442,7 @@ a.m-acc {
 @media (max-width: 860px) {
   .m-app { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .m-head {
-    padding: max(16px, env(safe-area-inset-top)) 16px 20px;
+    padding: var(--head-top) 16px 20px;
     margin-bottom: 8px;
     border-radius: 0 0 30px 30px;
     background: var(--sec-money);

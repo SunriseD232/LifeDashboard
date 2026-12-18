@@ -119,6 +119,13 @@
     border-radius: 0;
     background: var(--ground);
   }
+  /* Клавиатура открыта: окно — ровно видимая над ней часть экрана. Иначе окно
+     в 100dvh вылезало вверх за край, шапка с полем уезжала, и на экране
+     оставались пустота и кнопка «Добавить». */
+  html.kb-open:root .sheet:has(.td-phone) {
+    height: var(--vvh, 100dvh);
+    max-height: var(--vvh, 100dvh);
+  }
   .sheet:has(.td-phone)::before,
   .sheet:has(.td-phone) > .sheet-head { display: none; }
   .td-phone { gap: 0; min-height: 100%; }
@@ -126,7 +133,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: calc(14px + env(safe-area-inset-top)) 16px 18px;
+    padding: calc(var(--head-top) - 2px) 16px 18px;
     border-radius: 0 0 30px 30px;
     background: var(--sec);
     color: #fff;
@@ -169,15 +176,19 @@
 
   /* название — крупно на цвете */
   .td-head .fld > .label { position: absolute; left: -9999px; }
+  /* Поле — заметной полупрозрачной плашкой с отступами: подсказка не липнет
+     к краю и не упирается в кнопку «Разобрать». */
   .td-head .field#td-title {
-    padding: 0;
+    padding: 0 14px;
     border: 0;
-    background: transparent;
+    border-radius: 14px;
+    background: rgb(255 255 255 / 0.16);
     color: #fff;
     font-size: calc(28px * var(--fs));
     font-weight: 800;
     box-shadow: none;
-    min-height: 0;
+    min-height: 48px;
+    text-overflow: ellipsis;
   }
   .td-head .field#td-title::placeholder { color: rgb(255 255 255 / 0.6); }
   .td-head .field-err { color: #fff; }

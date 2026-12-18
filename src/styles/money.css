@@ -40,7 +40,7 @@
     flex-wrap: wrap;
     row-gap: 10px;
     margin-bottom: 0;
-    padding: max(16px, env(safe-area-inset-top)) 20px 20px;
+    padding: var(--head-top) 20px 20px;
     border-radius: 0 0 30px 30px;
     background: var(--sec, var(--sec-money));
     color: #fff;
@@ -192,16 +192,20 @@
     font-size: max(16px, calc(15px * var(--fs)));
     outline: none;
   }
-  .m-hchips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  /* Все пять фильтров — в одну строку без прокрутки: делят ширину между собой. */
+  .m-hchips { display: flex; gap: 4px; overflow: visible; }
   .m-hchips::-webkit-scrollbar { display: none; }
   .m-head .m-hchips .chip {
-    flex: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: center;
     min-height: 34px;
-    padding: 6px 12px;
+    padding: 6px 4px;
     border: 0;
     background: rgb(255 255 255 / 0.18);
     color: #fff;
-    font-size: calc(13px * var(--fs));
+    font-size: min(calc(13px * var(--fs)), 3.5vw);
+    white-space: nowrap;
     font-weight: 700;
   }
   .m-head .m-hchips .chip[aria-pressed='true'] { background: #fff; color: var(--sec, var(--sec-money)); font-weight: 800; }

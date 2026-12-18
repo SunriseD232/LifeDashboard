@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import { arrange, HELP, HOME, type NavPref, type Section } from '@/lib/nav';
 import { activeIndex, GYM_BAR, KITCHEN_BAR, MONEY_BAR, MONEY_HOME, type BarItem } from '@/lib/superapp';
 import { Icon } from './icons';
@@ -46,13 +46,21 @@ export default function NavMenu({
   }, []);
   const path = usePathname();
   const search = useSearchParams()?.toString() ?? '';
+  // Пока меню открыто, полоса под часами — цвета меню, а не шапки раздела.
+  useEffect(() => {
+    const h = document.documentElement;
+    h.classList.toggle('drawer-open', !!phase);
+    return () => h.classList.remove('drawer-open');
+  }, [phase]);
   // Перешли (в том числе на другую вкладку того же экрана) — меню закрываем.
   useEffect(() => close(), [path, search]); // eslint-disable-line react-hooks/exhaustive-deps
   // Главная и настройки — без цветной шапки: кнопка светлая.
   const plain = path === '/' || path === '/settings' || path.startsWith('/settings/') || path.startsWith('/kitchen/');
+  const btn = useRef<HTMLButtonElement>(null);
+  useHeadAlign(btn, path);
   return (
     <>
-      <button className={`menu-btn${plain ? ' plain' : ''}`} type="button" aria-label="Все разделы" aria-expanded={open} aria-haspopup="dialog" onClick={() => {
+      <button ref={btn} className={`menu-btn${plain ? ' plain' : ''}`} type="button" aria-label="Все разделы" aria-expanded={open} aria-haspopup="dialog" onClick={() => {
           if (timer.current) clearTimeout(timer.current);
           setPhase('open');
         }}>
@@ -61,6 +69,53 @@ export default function NavMenu({
       {phase && <Drawer closing={phase === 'closing'} nav={nav} noMoney={noMoney} badges={badges} onSearch={onSearch} path={path} search={search} onClose={close} />}
     </>
   );
+}
+
+/**
+ * «☰» — по центру заголовка экрана: у шапок разная высота (плашки, аватар,
+ * строка с датой), и общий отступ сверху ставил кнопку то выше, то ниже.
+ * На главной кнопка стоит вровень с кнопками справа — там правило из CSS.
+ */
+function useHeadAlign(btn: RefObject<HTMLButtonElement>, path: string) {
+  useEffect(() => {
+    const el = btn.current;
+    if (!el || path === '/') {
+      if (el) el.style.top = '';
+      return;
+    }
+    let raf = 0;
+    const place = () => {
+      raf = 0;
+      if (getComputedStyle(el).display === 'none') return;
+      const head = [...document.querySelectorAll<HTMLElement>('.settings-head .set-avatar, main h1, .page h1, .m-app h1')].find(
+        (h) => h.offsetParent && !h.closest('.drawer, .sheet, .dialog, [role="dialog"]'),
+      );
+      if (!head) {
+        el.style.top = '';
+        return;
+      }
+      const parent = (el.offsetParent as HTMLElement | null) ?? document.body;
+      const pr = parent === document.body ? { top: -window.scrollY } : parent.getBoundingClientRect();
+      const r = head.getBoundingClientRect();
+      const top = Math.round(r.top + r.height / 2 - el.offsetHeight / 2 - pr.top - (parent === document.body ? 0 : parent.clientTop));
+      if (el.style.top !== `${top}px`) el.style.top = `${top}px`;
+    };
+    const soon = () => {
+      if (!raf) raf = requestAnimationFrame(place);
+    };
+    place();
+    const ro = new ResizeObserver(soon);
+    ro.observe(document.body);
+    const mo = new MutationObserver(soon);
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', soon);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      ro.disconnect();
+      mo.disconnect();
+      window.removeEventListener('resize', soon);
+    };
+  }, [btn, path]);
 }
 
 function Drawer({

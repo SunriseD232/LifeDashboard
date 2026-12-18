@@ -5323,6 +5323,13 @@ a.hub-tile:is(.t-money, .t-kitchen, .t-gym):hover { filter: brightness(1.06); }
    (black-translucent в layout.tsx, текст статуса белый), поэтому место под
    часами и батареей заливаем сами: цветом раздела, на главной — цветом
    капсулы меню. В обычном браузере отступ 0 — полосы нет. */
+/* Отступ шапки от верха экрана. С экрана «Домой» iOS 26 размывает полосу
+   под часами, и она заходит на страницу: заголовок и кнопки начинаются ниже,
+   а в размытой зоне — только ровный цвет шапки. */
+:root { --head-top: calc(16px + env(safe-area-inset-top)); }
+@media (display-mode: standalone) and (max-width: 860px) {
+  :root { --head-top: calc(30px + env(safe-area-inset-top)); }
+}
 body::before {
   content: '';
   position: fixed;
@@ -5338,8 +5345,16 @@ body::before {
 }
 @media (max-width: 860px) {
   :root[data-section] body::before { background: var(--sec); }
+  /* Главная — без цветной шапки: под часами тот же фон, что у страницы,
+     без серой полосы (iOS 26 сам берёт тёмный или светлый цвет часов). */
+  :root:not([data-section]) body::before { background: var(--ground); }
+  /* С экрана «Домой» iOS 26 красит место под часами цветом фона body и
+     размывает его на страницу: пусть это будет цвет шапки раздела. Страница
+     под шапкой — на своём фоне. */
+  :root[data-section] body { background-color: var(--sec); }
+  :root[data-section] .shell { background: var(--ground); }
   /* На главной своей шапки нет — содержимое начинается под полосой статуса. */
-  :root:not([data-section]) .page { padding-top: calc(16px + env(safe-area-inset-top)); }
+  :root:not([data-section]) .page { padding-top: var(--head-top); }
   .search-overlay { padding-top: max(8px, env(safe-area-inset-top)); }
   .search-box { max-height: calc(100dvh - 8px - max(8px, env(safe-area-inset-top))); }
 }
@@ -5367,10 +5382,10 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
   .mtop { display: none; }
   /* Строки с датой нет — плашка «Нет сети» прилипает сразу под полосой статуса. */
   .offline-bar { top: env(safe-area-inset-top); }
-  .page { padding-top: calc(16px + env(safe-area-inset-top)); }
+  .page { padding-top: var(--head-top); }
   :root[data-section] .page .page-head:not([style]) {
-    margin-top: calc(-16px - env(safe-area-inset-top));
-    padding: calc(16px + env(safe-area-inset-top)) 20px 20px;
+    margin-top: calc(-1 * var(--head-top));
+    padding: var(--head-top) 20px 20px;
     gap: 10px;
   }
   :root[data-section] .page-head:not([style]) .h1 {
@@ -5466,7 +5481,7 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
     display: grid;
     place-items: center;
     position: absolute;
-    top: calc(16px + env(safe-area-inset-top));
+    top: var(--head-top);
     left: 14px;
     z-index: 25;
     width: 40px;
@@ -5533,7 +5548,7 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--ground);
-    border-radius: 0 24px 24px 0;
+    border-radius: 0 0 24px 0;
     box-shadow: 0 0 40px rgb(0 0 0 / 0.25);
     animation: drawer-in 0.22s ease-out;
   }
@@ -5636,7 +5651,7 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 }
 @media (max-width: 860px) {
   /* «Деньги»: шапка отступает max(16px, вырез) — и «☰» вровень с ней. */
-  .m-shell .menu-btn { top: max(16px, env(safe-area-inset-top)); }
+  .m-shell .menu-btn { top: var(--head-top); }
   .hub-slot a, .hub-slot img { -webkit-user-drag: none; }
 }
 .hub-slot a, .hub-slot img { -webkit-user-drag: none; }
@@ -5725,3 +5740,13 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 /* Бюджет почти исчерпан — по-прежнему оранжевый сигнал. */
 .hub-slot > .hub-tile .bar.warm > i { background: #d58a1c; }
 .hub-slot > .hub-tile .hub-ico.warm { background: color-mix(in oklab, #d58a1c 22%, var(--surface)); color: #b26a00; }
+
+/* ---------------------------------------------------------------- меню «☰» до самого верха
+   Полоса под часами (body::before) обычно выше всех окон. Пока меню открыто,
+   она уходит под затемнение, а сама — цвета меню: панель тянется от края
+   до края по высоте, без цветной полоски шапки над ней. Фон body — тоже:
+   с экрана «Домой» iOS красит место под часами им. */
+@media (max-width: 860px) {
+  :root.drawer-open body { background-color: var(--ground); }
+  :root.drawer-open body::before { z-index: 110; background: var(--ground); }
+}
