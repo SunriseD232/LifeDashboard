@@ -42,6 +42,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { id: 'theme', label: 'Оформление', also: 'тема тёмная светлая цвет шрифт размер текста настройки', icon: 'moon', href: '/settings/look' },
   { id: 'family', label: 'Семья', also: 'общие близкие настройки', icon: 'users', href: '/settings/family' },
   { id: 'widgets', label: 'Виджеты на телефоне', also: 'виджет экран домой iphone android scriptable kwgt настройки', icon: 'monitor', href: '/settings/widgets' },
+  { id: 'siri', label: 'Siri и «Команды»', also: 'siri сири команды shortcuts голос запиши трату дело фокус кнопка действия', icon: 'mic', href: '/settings/siri' },
   { id: 'hub', label: 'Настроить главную', also: 'плитки быстрые действия нижнее меню', icon: 'home', href: '/settings/home' },
   { id: 'menu', label: 'Разделы меню', also: 'порядок скрыть меню настройки', icon: 'list', href: '/settings/menu' },
   { id: 'guide', label: 'Как пользоваться', also: 'помощь справка инструкция', icon: 'help', href: '/guide' },

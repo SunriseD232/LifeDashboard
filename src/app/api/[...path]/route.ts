@@ -28,6 +28,8 @@ import { HttpError, type Ctx } from '@/server/http';
 import { readSmsBody, smsIncoming } from '@/server/moneySms';
 import { hub } from '@/server/api/hub';
 import { widget } from '@/server/api/widget';
+import { shortcuts } from '@/server/api/shortcuts';
+import { shortcutIncoming } from '@/server/shortcut';
 import { focus, focusQuestions, focusSessions, focusTopics } from '@/server/api/focus';
 import { widgetFeed } from '@/server/widget';
 import { notify } from '@/server/api/notify';
@@ -67,6 +69,7 @@ const ROUTES: Record<string, (ctx: Ctx) => unknown | Promise<unknown>> = {
   vacations,
   holidays,
   widget,
+  shortcuts,
   focus,
   'focus-topics': focusTopics,
   'focus-sessions': (c) => focusSessions(c),
@@ -115,6 +118,27 @@ async function route(req: NextRequest, { params }: { params: { path: string[] } 
     // Будильники для «Команд» iOS — без входа, по ключу в заголовке (src/server/alarms.ts).
     if (res === 'alarms' && req.method === 'GET') {
       return NextResponse.json(alarmFeed(db(), req.headers.get('authorization')), { headers: { 'Cache-Control': 'no-store' } });
+    }
+    // Siri и «Команды» iOS — без входа, по ключу в заголовке; ответ — строка для «Показать результат» (src/server/shortcut.ts).
+    if (res === 'shortcut' && req.method === 'POST') {
+      const raw = await req.text().catch(() => '');
+      let body: Record<string, unknown>;
+      try {
+        const j = JSON.parse(raw) as unknown;
+        body = j && typeof j === 'object' ? (j as Record<string, unknown>) : { text: String(j) };
+      } catch {
+        // «Команды» могут прислать просто текст — это и есть фраза.
+        body = { text: raw };
+      }
+      const plain = (t: string, status = 200) => new NextResponse(t, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+      try {
+        return plain(await shortcutIncoming(db(), req, req.headers.get('authorization'), body));
+      } catch (e) {
+        if (e instanceof HttpError) return plain(e.message, e.status);
+        const name = (e as Error)?.name;
+        if (name === 'TimeoutError' || name === 'AbortError') return plain('ИИ не ответил вовремя. Попробуйте ещё раз.', 504);
+        throw e;
+      }
     }
     // Виджеты на телефоне — без входа, по секрету в ссылке, только чтение (src/server/widget.ts).
     if (res === 'widget-feed' && req.method === 'GET' && file) {

@@ -187,6 +187,7 @@ export default function Settings() {
           </h2>
           <Row href="/settings/family" icon="users" color="var(--sec-vacations)" title="Семья" value={hh ? hh.name : 'нет'} />
           <Row href="/settings/widgets" icon="monitor" color="var(--sec-money)" title="Виджеты на телефоне" sub="дела и операции на экране iPhone или Android" />
+          <Row href="/settings/siri" icon="mic" color="var(--sec-tasks)" title="Siri и «Команды»" sub="трата, дело или фокус одной фразой" />
         </section>
 
         <section className="card set-group" aria-labelledby="set-account">

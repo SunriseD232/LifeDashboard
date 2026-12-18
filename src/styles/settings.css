@@ -279,3 +279,7 @@
   }
   .settings-col:not(.set-index) > * { margin-bottom: 0; }
 }
+
+/* Siri и «Команды» (src/components/SiriGuide.tsx): адрес и заголовок — с кнопкой «Скопировать». */
+.siri-copy { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+.siri-copy code { overflow-wrap: anywhere; word-break: break-all; padding: 4px 8px; border-radius: 8px; background: var(--soft); font-size: calc(13px * var(--fs)); }

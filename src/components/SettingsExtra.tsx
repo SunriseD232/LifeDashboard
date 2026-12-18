@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { countryName } from '@/lib/holidays';
 import { parseHub } from '@/lib/hub';
 import { arrange, MONEY_HREF, type NavPref } from '@/lib/nav';
+import { useTileDrag } from '@/lib/tileDrag';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 
@@ -42,6 +43,14 @@ export function NavEditor() {
       () => api('settings', 'PATCH', { hub: next }),
     );
   };
+  // Подержать строку ~0,4 с и перетащить (как плитки на главной); стрелки — для точного шага и для клавиатуры.
+  const listRef = useRef<HTMLOListElement>(null);
+  const drag = useTileDrag(
+    listRef,
+    rows.map((r) => r.href),
+    (order) => save(toPref(order.map((h) => rows.find((r) => r.href === h)!).filter(Boolean))),
+  );
+  const shown = drag.order ? drag.order.map((h) => rows.find((r) => r.href === h)!).filter(Boolean) : rows;
   const toggle = (i: number) => {
     if (rows[i].money) return setMoney(rows[i].hidden);
     const next = rows.map((s, j) => (j === i ? { ...s, hidden: !s.hidden } : s));
@@ -55,10 +64,15 @@ export function NavEditor() {
         <Icon name="list" />
         Разделы меню
       </h2>
-      <p style={{ margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' }}>Переставьте и скройте ненужное. Тот же порядок — в меню «☰» на телефоне.</p>
-      <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {rows.map((s, i) => (
-          <li key={s.href} className="nav-edit" data-hidden={s.hidden || undefined}>
+      <p style={{ margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' }}>Подержите строку и перетащите — или стрелками. Тот же порядок — в меню «☰» на телефоне.</p>
+      <ol ref={listRef} className="nav-edit-list" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+        {shown.map((s) => {
+          const i = rows.indexOf(s);
+          return (
+          <li key={s.href} className="nav-edit" data-tid={s.href} data-hidden={s.hidden || undefined}>
+            <span className="nav-grip" aria-hidden="true">
+              <Icon name="menu" size={16} />
+            </span>
             <Icon name={s.icon} size={18} />
             <span style={{ flex: 1, minWidth: 0 }}>
               {s.label}
@@ -74,7 +88,8 @@ export function NavEditor() {
               {s.hidden ? 'Показать' : 'Скрыть'}
             </button>
           </li>
-        ))}
+          );
+        })}
       </ol>
       {nav.custom && (
         <button className="btn btn-ghost" type="button" style={{ alignSelf: 'flex-start' }} onClick={() => save(null)}>

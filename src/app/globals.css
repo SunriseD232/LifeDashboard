@@ -1737,6 +1737,18 @@ mark {
 .nav-edit[data-hidden] {
   color: var(--muted);
 }
+/* Перетаскивание строк (src/lib/tileDrag.ts): ручка, поднятая строка, без выделения текста. */
+.nav-grip { display: inline-flex; color: var(--muted); cursor: grab; margin-right: -2px; }
+.nav-edit-list .nav-edit { -webkit-touch-callout: none; touch-action: pan-y; }
+.nav-edit-list.reordering { user-select: none; -webkit-user-select: none; }
+.nav-edit.dragging {
+  position: relative;
+  z-index: 40;
+  scale: 1.02;
+  background: var(--surface);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.18);
+  cursor: grabbing;
+}
 .nav-edit[data-hidden] .list-icon,
 .nav-edit[data-hidden] svg {
   opacity: 0.6;

@@ -1255,6 +1255,19 @@ export const MIGRATIONS: Migration[] = [
     create index focus_questions_user_idx on focus_questions (user_id, closed_at);
     `),
   },
+  {
+    version: 30,
+    name: 'Siri и «Команды»: ключ на запись (трата, дело, фокус)',
+    up: (db) =>
+      db.exec(`
+    create table shortcut_tokens (
+      user_id text primary key references users(id) on delete cascade,
+      token_hash text not null unique,
+      created_at text not null default (datetime('now')),
+      last_used text
+    );
+    `),
+  },
 ];
 
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
