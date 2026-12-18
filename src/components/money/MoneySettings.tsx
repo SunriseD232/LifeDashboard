@@ -10,6 +10,9 @@ import { Icon } from '../icons';
 import { SubHead } from './MoneyParts';
 import { useMoney } from './MoneyShell';
 
+/** Модули, которые можно включать: семейное — только в семье, ИИ — если он настроен. */
+const visibleModules = (d: ReturnType<typeof useMoney>['data']) => MODULES.filter((m) => (m.id === 'family' ? d.family : ['ai', 'voice', 'receipts'].includes(m.id) ? d.ai : true));
+
 /** Сохранить настройку «Денег» и перечитать. */
 function useMoneyPatch() {
   const { reload, toast } = useMoney();
@@ -35,7 +38,7 @@ export function ModulesSettings() {
       <SubHead title="Что показывать" />
       <main className="m-main">
         <div className="m-card" style={{ gap: 0, padding: '0 14px' }}>
-          {MODULES.filter((m) => (m.id === 'family' ? data.family : ['ai', 'voice', 'receipts'].includes(m.id) ? data.ai : true)).map((m) => (
+          {visibleModules(data).map((m) => (
             <label key={m.id} className="m-set">
               <span className="m-op-t">
                 <b>{m.label}</b>
@@ -48,7 +51,6 @@ export function ModulesSettings() {
         <p className="muted m-small" style={{ margin: 0 }}>
           Выключенное пропадает из меню и форм. Данные остаются — включите, и всё вернётся.
         </p>
-
       </main>
     </>
   );
@@ -95,7 +97,6 @@ export function NotifySettings() {
         <p className="muted m-small" style={{ margin: 0 }}>
           Приходят на телефоны, где включены уведомления LifeDashboard (Настройки LifeDashboard → Уведомления). В тихие часы — не беспокоим.
         </p>
-
       </main>
     </>
   );
@@ -165,7 +166,6 @@ export function CurrencySettings() {
             <UserRate key={c} code={c} />
           ))}
         </div>
-
       </main>
     </>
   );
@@ -182,7 +182,6 @@ export function CategoriesSettings() {
         <Categories kind="expense" list={data.categories.filter((c) => c.kind === 'expense')} />
         <h2 className="group-title">Категории доходов</h2>
         <Categories kind="income" list={data.categories.filter((c) => c.kind === 'income')} />
-
       </main>
     </>
   );
@@ -213,7 +212,7 @@ function SetLink({ href, icon, title, hint }: { href: string; icon: string; titl
 export default function MoneySettings() {
   const { data } = useMoney();
   const s = data.settings!;
-  const hidden = s.hidden.length;
+  const hidden = visibleModules(data).filter((m) => s.hidden.includes(m.id)).length;
   const pushes = [s.budget_push !== false ? 'бюджет' : '', s.evening_push ? `траты за день в ${s.evening_push}` : ''].filter(Boolean).join(' · ') || 'выключены';
   const exp = data.categories.filter((c) => c.kind === 'expense').length;
   const inc = data.categories.filter((c) => c.kind === 'income').length;
