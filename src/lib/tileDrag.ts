@@ -67,7 +67,7 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
     const el = grid.current;
     if (!el) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let start: { x: number; y: number; id: string; slot: HTMLElement; pid: number } | null = null;
+    let start: { x: number; y: number; id: string; slot: HTMLElement; pid: number; mouse: boolean } | null = null;
     let grab = { x: 0, y: 0 };
     let dragging = false;
     let moved = false;
@@ -96,10 +96,15 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       if (e.button !== 0 || !e.isPrimary || start) return;
       const slot = (e.target as HTMLElement).closest<HTMLElement>('[data-tid]');
       if (!slot || !el.contains(slot)) return;
-      start = { x: e.clientX, y: e.clientY, id: slot.dataset.tid!, slot, pid: e.pointerId };
+      start = { x: e.clientX, y: e.clientY, id: slot.dataset.tid!, slot, pid: e.pointerId, mouse: e.pointerType === 'mouse' };
       moved = false;
-      timer = setTimeout(() => {
-        if (!start) return;
+      timer = setTimeout(lift, HOLD_MS);
+    };
+    // Поднять плитку: пальцем — после удержания, мышью — сразу, как только её повели.
+    const lift = () => {
+        if (!start || dragging) return;
+        if (timer) clearTimeout(timer);
+        timer = null;
         dragging = true;
         const r = start.slot.getBoundingClientRect();
         grab = { x: start.x - r.left, y: start.y - r.top };
@@ -114,13 +119,14 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
           /* палец уже отпустили */
         }
         navigator.vibrate?.(12);
-      }, HOLD_MS);
     };
     const move = (e: PointerEvent) => {
       if (!start || e.pointerId !== start.pid) return;
       if (!dragging) {
-        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) reset();
-        return;
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) <= SLOP) return;
+        // Мышью страницу не прокручивают — повели плитку, значит тащат. Пальцем это прокрутка.
+        if (!start.mouse) return reset();
+        lift();
       }
       moved = true;
       follow(e.clientX, e.clientY);
@@ -131,7 +137,9 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       // Сосед, который ещё отъезжает после прошлой перестановки, — не цель: иначе
       // он под пальцем по старому месту, и плитка прыгает туда-обратно.
       const sliding = under?.getAnimations().some((a) => a.playState === 'running');
-      if (under && under !== start.slot && !sliding && el.contains(under) && live.current) {
+      const r = under?.getBoundingClientRect();
+      const inner = !!r && Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * 0.3 && Math.abs(e.clientY - (r.top + r.height / 2)) < r.height * 0.3;
+      if (under && under !== start.slot && !sliding && inner && el.contains(under) && live.current) {
         const next = moveId(live.current, start.id, under.dataset.tid!);
         if (next !== live.current) {
           held.current = start.slot;
