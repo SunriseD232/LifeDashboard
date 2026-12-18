@@ -90,7 +90,7 @@ export default function Review() {
         </ul>
       )}
       <p style={{ margin: '16px 0 0', fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
-        Время итога и тихие часы — в <Link href="/settings">Настройках</Link>.
+        Время итога и тихие часы — в <Link href="/settings/rhythm">Настройках</Link>.
       </p>
     </div>
   );

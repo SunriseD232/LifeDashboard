@@ -17,6 +17,8 @@ const { widgetFeed, widgetData } = await import('../widget');
 // 13:00 по Москве, 18 декабря.
 const NOW = new Date('2026-12-18T10:00:00Z');
 const TODAY = '2026-12-18';
+// Узкие и неразрывные пробелы сумм — обычными, чтобы сравнивать текстом.
+const sp = (t: string) => t.replace(/[\u00a0\u202f]/g, ' ');
 
 function setup() {
   const d = new Database(':memory:');
@@ -87,6 +89,9 @@ describe('данные', () => {
     expect(f.tasks.todo.map((t) => t.title)).toEqual(['В плане', 'Важное', 'Входящее']);
     expect(f.tasks.todo[0].planned).toBe(true);
     expect(f.tasks.overdue).toBe(1);
+    // Готовые строки для KWGT: впереди сегодня, потом дела.
+    expect(f.tasks.summary).toBe('Сегодня 2 · дел 3 · просрочено 1');
+    expect(f.tasks.lines).toEqual(['09:00 Утром', '20:00 Вечером', '☀ В плане', '○ Важное', '○ Входящее']);
     expect(JSON.stringify(f)).not.toContain('Чужое');
   });
 
@@ -103,6 +108,8 @@ describe('данные', () => {
       ['2026-12-17', 'expense', 45000, 'Пятёрочка', 'Карта'],
       ['2026-12-10', 'income', 5000000, '', 'Карта'],
     ]);
+    expect(f.money?.lines.map(sp)).toEqual(['−450 ₽ · Пятёрочка', '+50 000 ₽ · Карта']);
+    expect(sp(f.money?.summary ?? '')).toBe('Карта: 49 550 ₽');
     expect(f.money?.accounts).toEqual([{ name: 'Карта', balance_minor: 4955000, currency: 'RUB' }]);
     // Только чтение: отметки уведомлений и будильников не трогает.
     expect((d.prepare('select count(*) as n from push_sent').get() as { n: number }).n).toBe(sent);

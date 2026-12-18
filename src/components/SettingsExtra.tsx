@@ -154,9 +154,9 @@ export function WidgetCard() {
     <section className="card" aria-labelledby="set-widget">
       <h2 className="card-title display" id="set-widget">
         <Icon name="monitor" />
-        Виджеты на телефоне
+        Ссылка для виджета
       </h2>
-      <p style={muted}>Дела на сегодня и последние операции по счетам на экране «Домой» iPhone, через приложение Scriptable. Только чтение: по ссылке ничего не изменить.</p>
+      <p style={muted}>Дела на сегодня и последние операции по счетам на экране «Домой» iPhone или Android. Только чтение: по ссылке ничего не изменить.</p>
       {url ? (
         <>
           <input className="field mono" readOnly value={url} aria-label="Ссылка для виджетов" onFocus={(e) => e.target.select()} />

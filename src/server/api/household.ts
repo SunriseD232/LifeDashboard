@@ -84,7 +84,7 @@ export function household({ d, userId, method, body, id, action }: Ctx): unknown
       ).run(randomUUID(), hh, login, userId);
       const to = d.prepare('select id from users where login = ?').get(login) as { id: string } | undefined;
       const family = (d.prepare('select name from households where id = ?').get(hh) as { name: string }).name;
-      if (to) notifyUser(d, to.id, 'invite', `${loginOf(d, userId)} зовёт вас в семью «${family}»`, '/task/settings#set-family');
+      if (to) notifyUser(d, to.id, 'invite', `${loginOf(d, userId)} зовёт вас в семью «${family}»`, '/task/settings/family');
     }
     return { ok: true };
   }

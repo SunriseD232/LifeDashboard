@@ -257,7 +257,7 @@ export default function Vacations() {
             <p style={{ margin: 0, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>Нажмите свободный день — начнём отпуск с него. Отпуск на календаре — открыть его.</p>
             <p style={{ margin: 0, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
               {data.settings.holidays_on === false ? 'Праздники не показываются' : `Праздники: ${countryName(data.settings.holiday_country ?? 'RU')}`} ·{' '}
-              <Link href="/settings#set-holidays">настроить</Link>
+              <Link href="/settings/calendar">настроить</Link>
             </p>
           </section>
         </aside>

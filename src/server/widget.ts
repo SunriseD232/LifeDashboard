@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
+import { money as fmt } from '@/lib/currencies';
 import { minutesOf } from '@/lib/dates';
 import { localParts } from '@/lib/localTime';
 import { addDays } from '@/lib/recur';
@@ -58,11 +59,16 @@ export interface WidgetFeed {
     todo: { title: string; priority: number; planned: boolean }[];
     open: number;
     overdue: number;
+    /** Готовые строки для виджетов, которые не умеют форматировать (KWGT на Android). */
+    summary: string;
+    lines: string[];
   };
   /** null — раздел «Деньги» не открыт. */
   money: {
     accounts: { name: string; balance_minor: number; currency: string }[];
-    ops: { day: string; kind: string; amount_minor: number; currency: string; title: string; account: string; to_account: string | null }[];
+    ops: { day: string; kind: string; amount_minor: number; currency: string; title: string; account: string; to_account: string | null; text: string }[];
+    summary: string;
+    lines: string[];
   } | null;
 }
 
@@ -97,19 +103,35 @@ export function widgetData(d: DB, userId: string, now = new Date()): WidgetFeed 
       accounts: all.filter((a) => !a.archived).map((a) => ({ name: a.name, balance_minor: a.balance_minor, currency: a.currency })),
       ops: readOps(d, userId, addDays(today, -OPS_DAYS), today)
         .slice(0, MAX_ROWS)
-        .map((o) => ({
+        .map((o) => {
+          const to = o.to_account_id ? name.get(o.to_account_id) ?? null : null;
+          const title = (o.kind === 'transfer' || o.kind === 'exchange' ? o.payee || '' : o.payee || o.category_name || o.note || '').slice(0, 60);
+          const signed = o.kind === 'expense' ? -o.amount_minor : o.amount_minor;
+          const sum = fmt(signed, o.currency, { trim: true, sign: o.kind === 'income' });
+          const what = title || (to ? `${name.get(o.account_id) ?? ''} → ${to}` : name.get(o.account_id) ?? '');
+          return {
           day: o.day,
           kind: o.kind,
           amount_minor: o.amount_minor,
           currency: o.currency,
-          title: (o.kind === 'transfer' || o.kind === 'exchange' ? o.payee || '' : o.payee || o.category_name || o.note || '').slice(0, 60),
+          title,
           account: name.get(o.account_id) ?? '',
-          to_account: o.to_account_id ? name.get(o.to_account_id) ?? null : null,
-        })),
+          to_account: to,
+          text: `${sum} · ${what}`,
+          };
+        }),
+      summary: '',
+      lines: [],
     };
+    const main = money.accounts[0];
+    money.summary = main ? `${main.name}: ${fmt(main.balance_minor, main.currency, { trim: true })}` : '';
+    money.lines = money.ops.map((o) => o.text);
   }
 
-  return { at: now.toISOString(), today, tasks: { agenda, todo, open: active, overdue }, money };
+  const left = agenda.filter((a) => !a.done);
+  const summary = `Сегодня ${left.length} · дел ${active}${overdue ? ` · просрочено ${overdue}` : ''}`;
+  const lines = [...left.map((a) => `${a.time} ${a.title}`), ...todo.map((t) => `${t.planned ? '☀' : '○'} ${t.title}`)].slice(0, MAX_ROWS);
+  return { at: now.toISOString(), today, tasks: { agenda, todo, open: active, overdue, summary, lines }, money };
 }
 
 /** GET /task/api/widget-feed/<ключ>.json: без входа. null — нет такого ключа (404, как у календаря). */

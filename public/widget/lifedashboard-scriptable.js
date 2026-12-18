@@ -9,13 +9,20 @@ const KEY = 'lifedashboard_widget_url';
 const SITE = 'https://media-watch.ru/task';
 const CACHE = 'lifedashboard-widget.json';
 
+// Цвета приложения («Итог · Б», гамма «Яркая»): фон страницы, белые карточки, цвет раздела у шапки.
 const C = {
-  bg: Color.dynamic(new Color('#F4F5F8'), new Color('#16181D')),
-  ink: Color.dynamic(new Color('#14161A'), new Color('#F1F2F5')),
-  muted: Color.dynamic(new Color('#5E6573'), new Color('#9AA1AE')),
-  tasks: Color.dynamic(new Color('#2F5BD3'), new Color('#7FA2FF')),
-  money: Color.dynamic(new Color('#1E7B34'), new Color('#5FD07A')),
-  red: Color.dynamic(new Color('#C02D2D'), new Color('#FF7A7A')),
+  ground: Color.dynamic(new Color('#ECEEF2'), new Color('#0E1615')),
+  surface: Color.dynamic(new Color('#FFFFFF'), new Color('#16211F')),
+  ink: Color.dynamic(new Color('#14161B'), new Color('#E4EEEC')),
+  muted: Color.dynamic(new Color('#5A5F6B'), new Color('#9BB0AC')),
+  line: Color.dynamic(new Color('#E3E5EA'), new Color('#2A3B39')),
+  tasks: new Color('#2F6BD8'),
+  money: new Color('#0E7C7B'),
+  tasksInk: Color.dynamic(new Color('#2459B8'), new Color('#8DB0F5')),
+  moneyInk: Color.dynamic(new Color('#0B6564'), new Color('#6CCFCB')),
+  red: Color.dynamic(new Color('#B42318'), new Color('#FF8F82')),
+  white: new Color('#FFFFFF'),
+  white70: new Color('#FFFFFF', 0.78),
 };
 const CUR = { RUB: '₽', USD: '$', EUR: '€', GBP: '£', CNY: '¥', JPY: '¥', KZT: '₸', TRY: '₺', GEL: '₾', AMD: '֏' };
 
@@ -80,111 +87,145 @@ async function load() {
   }
 }
 
-function text(stack, s, size, color, weight) {
-  const t = stack.addText(s);
-  t.font = weight === 'bold' ? Font.boldSystemFont(size) : weight === 'semibold' ? Font.semiboldSystemFont(size) : Font.systemFont(size);
+function text(stack, s, size, color, weight, mono) {
+  const t = stack.addText(String(s));
+  const f = { bold: 'bold', heavy: 'heavy', semibold: 'semibold' }[weight] || 'regular';
+  if (mono) t.font = f === 'regular' ? Font.regularMonospacedSystemFont(size) : Font.semiboldMonospacedSystemFont(size);
+  else t.font = f === 'heavy' ? Font.heavySystemFont(size) : f === 'bold' ? Font.boldSystemFont(size) : f === 'semibold' ? Font.semiboldSystemFont(size) : Font.systemFont(size);
   t.textColor = color;
   t.lineLimit = 1;
   return t;
 }
 
-function header(w, title, color, right) {
-  const h = w.addStack();
-  h.centerAlignContent();
-  text(h, title, 15, color, 'bold');
-  h.addSpacer();
-  if (right) text(h, right, 13, C.muted);
+const SIZES = {
+  small: { rows: 3, big: 26 },
+  medium: { rows: 3, big: 26 },
+  large: { rows: 10, big: 30 },
+  extraLarge: { rows: 14, big: 30 },
+};
+const sizeOf = (family) => (family.startsWith('accessory') ? { rows: 2, big: 15, accessory: true } : SIZES[family] || SIZES.medium);
+
+/** Цветная шапка раздела, как полоса в приложении: название слева, главное число справа. */
+function band(w, color, title, big, under, family) {
+  const sz = sizeOf(family);
+  const b = w.addStack();
+  b.layoutHorizontally();
+  b.bottomAlignContent();
+  b.backgroundColor = color;
+  b.cornerRadius = 16;
+  b.setPadding(family === 'small' ? 8 : 10, 12, family === 'small' ? 8 : 10, 12);
+  const l = b.addStack();
+  l.layoutVertically();
+  text(l, title, 15, C.white, 'bold');
+  if (under) text(l, under, 12, C.white70, 'semibold');
+  b.addSpacer();
+  if (big !== null && big !== undefined) {
+    const n = text(b, big, sz.big, C.white, 'heavy');
+    n.minimumScaleFactor = 0.5;
+  }
   w.addSpacer(6);
 }
 
-function row(w, left, title, right, opts = {}) {
-  const r = w.addStack();
-  r.centerAlignContent();
-  r.spacing = 6;
-  if (left !== null) {
-    const l = text(r, left, 13, opts.leftColor || C.muted, 'semibold');
-    l.font = Font.semiboldMonospacedSystemFont(13);
-  }
-  const t = text(r, title, 13, opts.dim ? C.muted : C.ink);
-  t.lineLimit = 1;
-  r.addSpacer();
-  if (right) {
-    const x = text(r, right, 13, opts.rightColor || C.ink, 'semibold');
-    x.font = Font.semiboldMonospacedSystemFont(13);
-  }
-  w.addSpacer(3);
+/** Белая карточка со строками; растягивается до низа виджета. */
+function card(w) {
+  const c = w.addStack();
+  c.layoutVertically();
+  c.backgroundColor = C.surface;
+  c.cornerRadius = 16;
+  c.setPadding(8, 12, 8, 12);
+  return c;
 }
 
-function rowsFor(family) {
-  if (family.startsWith('accessory')) return 2;
-  return family === 'small' ? 4 : family === 'medium' ? 5 : family === 'extraLarge' ? 14 : 12;
+function row(c, lead, title, right, opts = {}) {
+  const r = c.addStack();
+  r.layoutHorizontally();
+  r.centerAlignContent();
+  r.spacing = 8;
+  if (lead !== null) {
+    text(r, lead, 13, opts.leadColor || C.muted, 'semibold', true);
+  }
+  const t = text(r, title, 14, opts.dim ? C.muted : C.ink, opts.dim ? 'regular' : 'semibold');
+  t.lineLimit = 1;
+  r.addSpacer();
+  if (right) text(r, right, 13, opts.rightColor || C.ink, 'semibold', true);
+  c.addSpacer(5);
+}
+
+function empty(c, s) {
+  text(c, s, 13, C.muted).lineLimit = 2;
 }
 
 function tasksWidget(w, d, family) {
   w.url = `${SITE}/tasks`;
   const t = d.tasks;
+  const sz = sizeOf(family);
   const left = t.agenda.filter((a) => !a.done).length;
-  header(w, 'Дела', C.tasks, family === 'small' ? `${left + t.open}` : `сегодня ${left} · дел ${t.open}`);
-  if (t.overdue) {
-    text(w, `Просрочено: ${t.overdue}`, 13, C.red, 'semibold');
-    w.addSpacer(3);
-  }
-  let n = rowsFor(family) - (t.overdue ? 1 : 0);
-  // Сначала то, что ещё впереди сегодня, потом сделанное — бледным.
-  const agenda = [...t.agenda.filter((a) => !a.done), ...t.agenda.filter((a) => a.done)];
-  for (const a of agenda) {
+  const under = t.overdue ? `просрочено ${t.overdue}` : family === 'small' ? 'на сегодня' : `на сегодня · дел ${t.open}`;
+  band(w, C.tasks, 'Дела', left, under, family);
+  const c = card(w);
+  let n = sz.rows;
+  // Сначала то, что ещё впереди сегодня, потом дела без времени, сделанное — в конце бледным.
+  const ahead = t.agenda.filter((a) => !a.done);
+  const done = t.agenda.filter((a) => a.done);
+  for (const a of ahead) {
     if (n-- <= 0) break;
-    row(w, a.time, a.done ? `✓ ${a.title}` : a.title, null, { dim: a.done, leftColor: a.done ? C.muted : C.tasks });
+    row(c, a.time, a.title, null, { leadColor: C.tasksInk });
   }
   for (const x of t.todo) {
     if (n-- <= 0) break;
-    row(w, family === 'small' ? null : x.planned ? '☀︎' : '○', x.title, x.priority >= 2 ? '!'.repeat(x.priority - 1) : null, { rightColor: C.red });
+    row(c, x.planned ? '☀︎' : '○', x.title, x.priority >= 2 ? '!'.repeat(x.priority - 1) : null, { leadColor: C.tasksInk, rightColor: C.red });
   }
-  if (!t.agenda.length && !t.todo.length) text(w, 'На сегодня ничего — свободный день', 13, C.muted);
+  for (const a of done) {
+    if (n-- <= 0) break;
+    row(c, '✓', a.title, null, { dim: true });
+  }
+  if (!t.agenda.length && !t.todo.length) empty(c, 'На сегодня ничего — свободный день');
+  return c;
 }
 
 function moneyWidget(w, d, family) {
   w.url = `${SITE}/money`;
   const m = d.money;
+  const sz = sizeOf(family);
   if (!m) {
-    header(w, 'Операции', C.money);
-    text(w, 'Раздел «Деньги» не открыт', 13, C.muted);
-    return;
+    band(w, C.money, 'Деньги', null, null, family);
+    const c = card(w);
+    empty(c, 'Раздел «Деньги» скрыт или не открыт');
+    return c;
   }
   const main = m.accounts[0];
-  header(w, 'Операции', C.money, main && family !== 'small' ? `${main.name}: ${money(main.balance_minor, main.currency, main.balance_minor < 0 ? '−' : '')}` : null);
-  if (family === 'small' && main) {
-    text(w, money(main.balance_minor, main.currency, main.balance_minor < 0 ? '−' : ''), 17, C.ink, 'bold');
-    w.addSpacer(4);
-  }
-  let n = rowsFor(family) - (family === 'small' ? 2 : 0);
+  band(w, C.money, family === 'small' ? 'Деньги' : 'Операции', main ? money(main.balance_minor, main.currency, main.balance_minor < 0 ? '−' : '') : null, main ? main.name : null, family);
+  const c = card(w);
+  let n = sz.rows;
   for (const o of m.ops) {
     if (n-- <= 0) break;
     const sign = o.kind === 'expense' ? '−' : o.kind === 'income' ? '+' : '';
     const title = o.title || (o.kind === 'transfer' || o.kind === 'exchange' ? `${o.account} → ${o.to_account || ''}` : o.account);
-    row(w, family === 'small' ? null : dayWord(o.day, d.today), title, money(o.amount_minor, o.currency, sign), {
-      rightColor: o.kind === 'income' ? C.money : C.ink,
+    row(c, family === 'small' ? null : dayWord(o.day, d.today), title, money(o.amount_minor, o.currency, sign), {
+      rightColor: o.kind === 'income' ? C.moneyInk : C.ink,
     });
   }
-  if (!m.ops.length) text(w, 'Операций пока нет', 13, C.muted);
+  if (!m.ops.length) empty(c, 'Операций пока нет');
+  return c;
 }
 
 async function build(mode, family) {
   const w = new ListWidget();
-  w.backgroundColor = C.bg;
-  w.setPadding(14, 16, 14, 16);
+  w.backgroundColor = C.ground;
+  w.setPadding(8, 8, 8, 8);
   w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
   const r = await load();
   if (r.error) {
-    header(w, mode === 'money' ? 'Операции' : 'Дела', mode === 'money' ? C.money : C.tasks);
-    text(w, r.error, 13, C.muted).lineLimit = 3;
-    w.url = `${SITE}/settings`;
+    band(w, mode === 'money' ? C.money : C.tasks, mode === 'money' ? 'Деньги' : 'Дела', null, null, family);
+    const c = card(w);
+    text(c, r.error, 13, C.muted).lineLimit = 3;
+    c.addSpacer();
+    w.url = `${SITE}/settings/widgets`;
     return w;
   }
-  if (mode === 'money') moneyWidget(w, r.data, family);
-  else tasksWidget(w, r.data, family);
-  w.addSpacer();
-  if (r.stale) text(w, `нет связи · данные ${new Date(r.data.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`, 11, C.muted);
+  const c = mode === 'money' ? moneyWidget(w, r.data, family) : tasksWidget(w, r.data, family);
+  c.addSpacer();
+  if (r.stale) text(c, `нет связи · данные ${new Date(r.data.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`, 11, C.muted);
   return w;
 }
 

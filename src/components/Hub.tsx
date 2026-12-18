@@ -123,7 +123,7 @@ function PushNudge({ toast }: { toast: (m: string) => void }) {
           {busy ? 'Включаю…' : 'Включить'}
         </button>
       ) : (
-        <Link className="btn btn-ghost hub-nudge-go" href="/settings">
+        <Link className="btn btn-ghost hub-nudge-go" href="/settings/notify">
           Как включить
         </Link>
       )}

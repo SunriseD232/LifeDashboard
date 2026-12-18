@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useApp } from './AppShell';
-import FamilyCard from './Family';
 import PushPanel from './PushPanel';
 import NotifyChannels from './NotifyChannels';
 import { Icon } from './icons';
@@ -12,11 +11,19 @@ import { CityPicker } from './Weather';
 import { AppearancePicker } from './ThemeToggle';
 import { parseHub } from '@/lib/hub';
 import { api } from '@/lib/api';
-import { CalendarCard, HolidaysCard, RhythmCard, WidgetCard } from './SettingsExtra';
 
-// Старые ссылки на вкладки (?tab=…): «Главная» и «Меню» переехали на свои
-// страницы, остальное — разделы этой.
-const OLD_TABS: Record<string, string> = { home: '/settings/home', menu: '/settings/menu', family: '/settings#set-family', account: '/settings#set-account' };
+// Старые ссылки на вкладки (?tab=…) и якоря (#set-…) — теперь отдельные экраны.
+const OLD_TABS: Record<string, string> = { home: '/settings/home', menu: '/settings/menu', family: '/settings/family', account: '/settings' };
+const OLD_HASH: Record<string, string> = {
+  'set-push': '/settings/notify',
+  'set-rhythm': '/settings/rhythm',
+  'set-weather': '/settings/weather',
+  'set-theme': '/settings/look',
+  'set-family': '/settings/family',
+  'set-holidays': '/settings/calendar',
+  'set-cal': '/settings/calendar',
+  'set-widget': '/settings/widgets',
+};
 
 const plural = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'человек' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'человека' : 'человек');
 
@@ -26,15 +33,96 @@ const plural = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'человек'
  * разделы меню — в «Ещё» (/settings/menu), время по умолчанию можно
  * поставить и прямо в окне задачи.
  */
-export default function Settings() {
-  const { data, toast, logout, replayOnboarding, mutate } = useApp();
+/** Уведомления: push, Telegram, будильники. */
+export function NotifyCard() {
+  const { toast } = useApp();
+  return (
+    <section className="card" aria-labelledby="set-push">
+      <h2 className="card-title display" id="set-push">
+        <Icon name="bell" />
+        Уведомления
+      </h2>
+      <PushPanel toast={toast} />
+      <NotifyChannels toast={toast} />
+    </section>
+  );
+}
+
+export function WeatherCard() {
+  const { data } = useApp();
   const s = data.settings;
   const [changingCity, setChangingCity] = useState(!s.city);
+  return (
+    <section className="card" aria-labelledby="set-weather">
+      <h2 className="card-title display" id="set-weather">
+        <Icon name="partly" />
+        Погода
+      </h2>
+      {s.city && !changingCity ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <span style={{ flex: 1 }}>
+            Город: <b>{s.city}</b>
+          </span>
+          <button className="btn btn-ghost" type="button" onClick={() => setChangingCity(true)}>
+            Сменить
+          </button>
+        </div>
+      ) : (
+        <CityPicker onPicked={() => setChangingCity(false)} />
+      )}
+    </section>
+  );
+}
+
+export function ThemeCard() {
+  return (
+    <section className="card" aria-labelledby="set-theme">
+      <h2 className="card-title display" id="set-theme">
+        <Icon name="moon" />
+        Оформление
+      </h2>
+      <p className="set-hint" style={{ margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' }}>
+        Только на этом устройстве: на телефоне и компьютере можно по-разному.
+      </p>
+      <AppearancePicker />
+    </section>
+  );
+}
+
+/** Строка списка настроек: цветной значок, название, текущее значение, стрелка. */
+function Row({ href, icon, color, title, sub, value }: { href: string; icon: string; color: string; title: string; sub?: string; value?: string }) {
+  return (
+    <Link className="set-item" href={href}>
+      <span className="nrow-ic" style={{ background: color }} aria-hidden="true">
+        <Icon name={icon} size={18} />
+      </span>
+      <span className="set-item-t">
+        <b>{title}</b>
+        {sub && <small>{sub}</small>}
+      </span>
+      {value && <span className="set-item-v">{value}</span>}
+      <span className="set-item-go" aria-hidden="true">
+        ›
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * Настройки — список разделов, каждый на своём экране (/settings/<раздел>):
+ * раньше всё было одной длинной страницей. Здесь — только переключатель
+ * «под время суток» и аккаунт.
+ */
+export default function Settings() {
+  const { data, logout, replayOnboarding, mutate } = useApp();
+  const s = data.settings;
   const params = useSearchParams();
   const router = useRouter();
   const old = params.get('tab');
   useEffect(() => {
     if (old && OLD_TABS[old]) router.replace(OLD_TABS[old]);
+    const hash = typeof window !== 'undefined' ? window.location.hash.slice(1) : '';
+    if (OLD_HASH[hash]) router.replace(OLD_HASH[hash]);
   }, [old, router]);
 
   const hub = parseHub(data.settings.hub);
@@ -47,8 +135,7 @@ export default function Settings() {
   };
   const hh = data.household;
   const sub = hh ? `семья «${hh.name}» · ${hh.members.length} ${plural(hh.members.length)}` : '';
-
-  const hint = { margin: 0, fontSize: 'calc(14px * var(--fs))', color: 'var(--muted)' } as const;
+  const quiet = s.quiet_from && s.quiet_to ? `тихо ${s.quiet_from}–${s.quiet_to}` : undefined;
 
   return (
     <>
@@ -62,139 +149,79 @@ export default function Settings() {
         </div>
       </div>
 
-      <div className="settings-col">
-        <section className="card" aria-labelledby="set-push">
-          <h2 className="card-title display" id="set-push">
-            <Icon name="bell" />
-            Уведомления
+      <div className="settings-col set-index">
+        <section className="card set-group" aria-labelledby="set-g-day">
+          <h2 className="card-title display" id="set-g-day">
+            День
           </h2>
-          <PushPanel toast={toast} />
-          <NotifyChannels toast={toast} />
+          <Row href="/settings/notify" icon="bell" color="var(--sec-tasks)" title="Уведомления" sub="push, Telegram, будильники" />
+          <Row href="/settings/rhythm" icon="clock" color="var(--sec-gym)" title="Ритм дня" sub="время по умолчанию, сводка, тихие часы" value={quiet} />
+          <Row href="/settings/weather" icon="partly" color="var(--sec-kitchen)" title="Погода" value={s.city ?? 'город не выбран'} />
+          <Row href="/settings/calendar" icon="calendar" color="var(--sec-vacations)" title="Календарь и праздники" sub="подписка для Календаря, выходные" />
         </section>
 
-        {/* Макет телефона: «Главная и разделы» — короткие строки; на компьютере то же в «Настраивается на месте» */}
-        <section className="card set-phone-group" aria-labelledby="set-main">
-          <h2 className="card-title display" id="set-main">
+        <section className="card set-group" aria-labelledby="set-g-home">
+          <h2 className="card-title display" id="set-g-home">
             Главная и разделы
           </h2>
-          <label className="set-row set-switch">
-            <span className="set-row-t">
+          <label className="set-item set-switch">
+            <span className="nrow-ic" style={{ background: 'var(--sec-home)' }} aria-hidden="true">
+              <Icon name="sun" size={18} />
+            </span>
+            <span className="set-item-t">
               <b>Подстраивать под время суток</b>
               <small>утром дела и зал, вечером ужин</small>
             </span>
             <input type="checkbox" role="switch" checked={hub.byTime} onChange={(e) => setByTime(e.target.checked)} />
             <span className="set-sw" aria-hidden="true" />
           </label>
-          <Link className="set-row" href="/settings/home">
-            <b>Плитки и быстрые действия</b>
-            <span className="set-val">›</span>
-          </Link>
-          <Link className="set-row" href="/settings/menu">
-            <b>Разделы меню</b>
-            <span className="set-val">›</span>
-          </Link>
-          <Link className="set-row" href="/money/settings">
-            <b>Деньги</b>
-            <span className="set-val">настройки ›</span>
-          </Link>
-          <a className="set-row" href="#set-rhythm">
-            <b>Тихие часы</b>
-            <span className="set-val mono">{s.quiet_from && s.quiet_to ? `${s.quiet_from}–${s.quiet_to} ›` : 'выкл ›'}</span>
-          </a>
+          <Row href="/settings/home" icon="home" color="var(--sec-tasks)" title="Плитки и быстрые действия" />
+          <Row href="/settings/menu" icon="list" color="var(--sec-lists)" title="Разделы меню" sub="порядок и скрытые" />
+          <Row href="/money/settings" icon="wallet" color="var(--sec-money)" title="Деньги" sub="валюты, категории, что показывать" />
+          <Row href="/settings/look" icon="moon" color="var(--sec-notes)" title="Оформление" sub="тема, гамма, размер текста" />
         </section>
 
-        <RhythmCard />
-
-        <section className="card" aria-labelledby="set-weather">
-          <h2 className="card-title display" id="set-weather">
-            <Icon name="partly" />
-            Погода
+        <section className="card set-group" aria-labelledby="set-g-out">
+          <h2 className="card-title display" id="set-g-out">
+            Вместе и на телефоне
           </h2>
-          {s.city && !changingCity ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <span style={{ flex: 1 }}>
-                Город: <b>{s.city}</b>
-              </span>
-              <button className="btn btn-ghost" type="button" onClick={() => setChangingCity(true)}>
-                Сменить
-              </button>
-            </div>
-          ) : (
-            <CityPicker onPicked={() => setChangingCity(false)} />
-          )}
+          <Row href="/settings/family" icon="users" color="var(--sec-vacations)" title="Семья" value={hh ? hh.name : 'нет'} />
+          <Row href="/settings/widgets" icon="monitor" color="var(--sec-money)" title="Виджеты на телефоне" sub="дела и операции на экране iPhone или Android" />
         </section>
 
-        <section className="card" aria-labelledby="set-theme">
-          <h2 className="card-title display" id="set-theme">
-            <Icon name="moon" />
-            Оформление
-          </h2>
-          <p className="set-hint" style={hint}>Только на этом устройстве: на телефоне и компьютере можно по-разному.</p>
-          <AppearancePicker />
-        </section>
-
-        <FamilyCard />
-
-        <HolidaysCard />
-
-        <CalendarCard />
-
-        <WidgetCard />
-
-        <section className="card hide-phone" aria-labelledby="set-elsewhere">
-          <h2 className="card-title display" id="set-elsewhere">
-            <Icon name="settings" />
-            Настраивается на месте
-          </h2>
-          <nav aria-label="Другие настройки" className="set-links">
-            <Link href="/settings/home">
-              <span>
-                <b>Главная</b>
-                <small>плитки и быстрые действия; плитки можно переставить и на самой главной</small>
-              </span>
-              <Icon name="arrow" size={18} />
-            </Link>
-            <Link href="/settings/menu">
-              <span>
-                <b>Разделы меню</b>
-                <small>порядок и скрытые — в боковом меню и в «☰» на телефоне</small>
-              </span>
-              <Icon name="arrow" size={18} />
-            </Link>
-            <Link href="/money/settings">
-              <span>
-                <b>Деньги</b>
-                <small>валюты, категории, что показывать</small>
-              </span>
-              <Icon name="arrow" size={18} />
-            </Link>
-          </nav>
-        </section>
-
-        <section className="card" aria-labelledby="set-account">
+        <section className="card set-group" aria-labelledby="set-account">
           <h2 className="card-title display" id="set-account">
-            <Icon name="users" />
             Аккаунт и помощь
           </h2>
-          <span style={{ overflowWrap: 'anywhere' }}>
-            Вы вошли как <b>{data.login}</b>
-          </span>
-          <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-            <Link href="/guide">Как пользоваться</Link>
-            <button className="btn btn-ghost" type="button" onClick={replayOnboarding}>
-              <Icon name="reset" size={18} />
-              Пройти знакомство заново
-            </button>
-            <Link href="/support">Написать в поддержку</Link>
-            <span style={{ flex: 1 }} />
-            <button className="btn btn-ghost" type="button" onClick={logout}>
-              <Icon name="logout" size={18} />
-              Выйти
-            </button>
+          <div className="set-item set-item-static">
+            <span className="nrow-ic" style={{ background: 'var(--sec-more)' }} aria-hidden="true">
+              {(data.login || '?').charAt(0).toUpperCase()}
+            </span>
+            <span className="set-item-t">
+              <b style={{ overflowWrap: 'anywhere' }}>{data.login}</b>
+              <small>вы вошли</small>
+            </span>
           </div>
+          <Row href="/guide" icon="help" color="var(--sec-more)" title="Как пользоваться" />
+          <Row href="/support" icon="chat" color="var(--sec-more)" title="Написать в поддержку" />
+          <button className="set-item" type="button" onClick={replayOnboarding}>
+            <span className="nrow-ic" style={{ background: 'var(--sec-more)' }} aria-hidden="true">
+              <Icon name="reset" size={18} />
+            </span>
+            <span className="set-item-t">
+              <b>Пройти знакомство заново</b>
+            </span>
+          </button>
+          <button className="set-item set-item-danger" type="button" onClick={logout}>
+            <span className="nrow-ic" style={{ background: 'var(--danger)' }} aria-hidden="true">
+              <Icon name="logout" size={18} />
+            </span>
+            <span className="set-item-t">
+              <b>Выйти</b>
+            </span>
+          </button>
         </section>
       </div>
-
     </>
   );
 }

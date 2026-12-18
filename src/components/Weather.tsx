@@ -143,7 +143,7 @@ export function WeatherLine() {
   const [open, setOpen] = useState(false);
   if (!city) {
     return (
-      <Link href="/settings" className="weather-line" style={{ color: 'var(--muted)' }}>
+      <Link href="/settings/weather" className="weather-line" style={{ color: 'var(--muted)' }}>
         <Icon name="partly" size={20} />
         Укажите город — покажу погоду
       </Link>
@@ -187,7 +187,7 @@ export function WeatherCard() {
           Погода
         </h2>
         {city && (
-          <Link className="card-link" href="/settings" style={{ color: 'var(--muted)', fontWeight: 500 }}>
+          <Link className="card-link" href="/settings/weather" style={{ color: 'var(--muted)', fontWeight: 500 }}>
             {city}
           </Link>
         )}
