@@ -7,15 +7,13 @@ import { plural } from '@/lib/dates';
 import { CURRENCIES, currency } from '@/lib/currencies';
 import { MODULES, type MoneyCategory } from '@/lib/money';
 import { Icon } from '../icons';
+import { SubHead } from './MoneyParts';
 import { useMoney } from './MoneyShell';
 
-/** «Ещё»: что показывать, валюты и курсы, категории. */
-export default function MoneySettings() {
-  const { data, reload, toast } = useMoney();
-  const s = data.settings!;
-  const [adding, setAdding] = useState('');
-
-  async function patch(body: Record<string, unknown>, done?: string) {
+/** Сохранить настройку «Денег» и перечитать. */
+function useMoneyPatch() {
+  const { reload, toast } = useMoney();
+  return async (body: Record<string, unknown>, done?: string) => {
     try {
       await api('money/settings', 'PATCH', body);
       await reload();
@@ -23,22 +21,19 @@ export default function MoneySettings() {
     } catch (e) {
       toast((e as Error).message);
     }
-  }
+  };
+}
 
+/** Что показывать: модули «Денег» (/money/settings/modules). */
+export function ModulesSettings() {
+  const { data } = useMoney();
+  const s = data.settings!;
+  const patch = useMoneyPatch();
   const toggle = (id: string, on: boolean) => patch({ hidden: on ? s.hidden.filter((h) => h !== id) : [...s.hidden, id] });
-  const all = [s.base_currency, ...s.currencies];
-  const noCbr = all.filter((c) => c !== 'RUB' && !data.rates[c]);
-
   return (
     <>
-      <header className="m-head">
-        <h1 className="display m-h1" style={{ flex: 1 }}>
-          Ещё
-        </h1>
-      </header>
+      <SubHead title="Что показывать" />
       <main className="m-main">
-        <Hub />
-        <h2 className="group-title">Что показывать</h2>
         <div className="m-card" style={{ gap: 0, padding: '0 14px' }}>
           {MODULES.filter((m) => (m.id === 'family' ? data.family : ['ai', 'voice', 'receipts'].includes(m.id) ? data.ai : true)).map((m) => (
             <label key={m.id} className="m-set">
@@ -54,7 +49,20 @@ export default function MoneySettings() {
           Выключенное пропадает из меню и форм. Данные остаются — включите, и всё вернётся.
         </p>
 
-        <h2 className="group-title">Уведомления</h2>
+      </main>
+    </>
+  );
+}
+
+/** Уведомления «Денег» (/money/settings/notify). */
+export function NotifySettings() {
+  const { data } = useMoney();
+  const s = data.settings!;
+  const patch = useMoneyPatch();
+  return (
+    <>
+      <SubHead title="Уведомления" />
+      <main className="m-main">
         <div className="m-card" style={{ gap: 0, padding: '0 14px' }}>
           <label className="m-set">
             <span className="m-op-t">
@@ -88,7 +96,23 @@ export default function MoneySettings() {
           Приходят на телефоны, где включены уведомления LifeDashboard (Настройки LifeDashboard → Уведомления). В тихие часы — не беспокоим.
         </p>
 
-        <h2 className="group-title">Валюты</h2>
+      </main>
+    </>
+  );
+}
+
+/** Валюты и свои курсы (/money/settings/currencies). */
+export function CurrencySettings() {
+  const { data } = useMoney();
+  const s = data.settings!;
+  const patch = useMoneyPatch();
+  const [adding, setAdding] = useState('');
+  const all = [s.base_currency, ...s.currencies];
+  const noCbr = all.filter((c) => c !== 'RUB' && !data.rates[c]);
+  return (
+    <>
+      <SubHead title="Валюты" />
+      <main className="m-main">
         <div className="m-card" style={{ gap: 12 }}>
           <label className="m-field">
             <span className="label">Основная — в ней итоги</span>
@@ -142,10 +166,74 @@ export default function MoneySettings() {
           ))}
         </div>
 
+      </main>
+    </>
+  );
+}
+
+/** Категории расходов и доходов (/money/settings/categories). */
+export function CategoriesSettings() {
+  const { data } = useMoney();
+  return (
+    <>
+      <SubHead title="Категории" />
+      <main className="m-main">
         <h2 className="group-title">Категории расходов</h2>
         <Categories kind="expense" list={data.categories.filter((c) => c.kind === 'expense')} />
         <h2 className="group-title">Категории доходов</h2>
         <Categories kind="income" list={data.categories.filter((c) => c.kind === 'income')} />
+
+      </main>
+    </>
+  );
+}
+
+/** Строка-ссылка на экран настройки — как строки разделов выше. */
+function SetLink({ href, icon, title, hint }: { href: string; icon: string; title: string; hint: string }) {
+  return (
+    <Link className="m-op" href={href}>
+      <span className="m-op-ic">
+        <Icon name={icon} />
+      </span>
+      <span className="m-op-t">
+        <b>{title}</b>
+        <small>{hint}</small>
+      </span>
+      <span className="muted m-flip" aria-hidden="true">
+        <Icon name="back" size={18} />
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * «Ещё»: разделы «Денег», которых нет в нижнем меню, и настройки — каждая на
+ * своём экране (/money/settings/<что>), как в Настройках LifeDashboard.
+ */
+export default function MoneySettings() {
+  const { data } = useMoney();
+  const s = data.settings!;
+  const hidden = s.hidden.length;
+  const pushes = [s.budget_push !== false ? 'бюджет' : '', s.evening_push ? `траты за день в ${s.evening_push}` : ''].filter(Boolean).join(' · ') || 'выключены';
+  const exp = data.categories.filter((c) => c.kind === 'expense').length;
+  const inc = data.categories.filter((c) => c.kind === 'income').length;
+
+  return (
+    <>
+      <header className="m-head">
+        <h1 className="display m-h1" style={{ flex: 1 }}>
+          Ещё
+        </h1>
+      </header>
+      <main className="m-main">
+        <Hub />
+        <h2 className="group-title">Настройки</h2>
+        <div className="m-card" style={{ gap: 0, padding: '2px 14px' }}>
+          <SetLink href="/money/settings/modules" icon="dots" title="Что показывать" hint={hidden ? `скрыто: ${hidden}` : 'всё включено'} />
+          <SetLink href="/money/settings/notify" icon="bell" title="Уведомления" hint={pushes} />
+          <SetLink href="/money/settings/currencies" icon="wallet" title="Валюты" hint={[s.base_currency, ...s.currencies].join(', ')} />
+          <SetLink href="/money/settings/categories" icon="tag" title="Категории" hint={`расходов ${exp} · доходов ${inc}`} />
+        </div>
 
         <div className="m-card" style={{ gap: 8 }}>
           {data.login && <span className="muted m-small">Вы вошли как {data.login} — тот же вход, что в LifeDashboard.</span>}

@@ -130,7 +130,7 @@ export default function MoneyHome() {
         </div>
         {noRate.size > 0 && (
           <div className="m-small m-ph" style={{ color: 'var(--warm)' }}>
-            Без {[...noRate].join(', ')}: нет курса. <Link href="/money/settings">Указать</Link>
+            Без {[...noRate].join(', ')}: нет курса. <Link href="/money/settings/currencies">Указать</Link>
           </div>
         )}
         <section className="m-card m-dt-card" style={{ gap: 2 }}>
@@ -151,7 +151,7 @@ export default function MoneyHome() {
           {noRate.size > 0 && (
             <div className="m-small" style={{ color: 'var(--warm)' }}>
               Без {[...noRate].join(', ')}: нет курса.{' '}
-              <Link href="/money/settings">Указать</Link>
+              <Link href="/money/settings/currencies">Указать</Link>
             </div>
           )}
         </section>
