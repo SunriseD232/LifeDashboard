@@ -1,6 +1,6 @@
 /**
  * Старт сервера — запускаем рассылку push-напоминаний (src/lib/push.ts) и
- * ночные копии базы (src/lib/backup.ts).
+ * ночные копии базы (src/lib/backup.ts) и их отправку в Telegram (src/server/backupTelegram.ts).
  *
  * Условие именно такой формы — `if (process.env.NEXT_RUNTIME === 'nodejs')`
  * с импортом внутри: Next собирает этот файл ещё и для edge-рантайма и
@@ -16,6 +16,8 @@ export async function register() {
       const { startBackups } = await import('./lib/backup');
       const { db } = await import('./lib/db');
       startBackups(db);
+      const { startBackupTelegram } = await import('./server/backupTelegram');
+      startBackupTelegram(db);
     }
   }
 }

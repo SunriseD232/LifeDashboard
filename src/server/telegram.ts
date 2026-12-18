@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { fetch as undiciFetch, ProxyAgent } from 'undici';
+import { fetch as undiciFetch, FormData, ProxyAgent } from 'undici';
 import { db } from '@/lib/db';
 import { hm, localParts, validTz } from '@/lib/localTime';
 import { findReminder } from './reminderStore';
@@ -71,6 +71,31 @@ async function call<T>(method: string, params: Record<string, unknown>, timeoutM
   const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string; error_code?: number } | null;
   if (!json?.ok) throw new TgError(method, json?.error_code ?? res.status, json?.description ?? 'ошибка');
   return json.result as T;
+}
+
+/** Файл в чат (sendDocument, multipart): ночная копия базы. Лимит Telegram для бота — 50 МБ. */
+export async function tgSendDocument(chatId: string, filename: string, bytes: Uint8Array, caption: string): Promise<void> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) throw new TgError('sendDocument', 0, 'нет токена');
+  const form = new FormData();
+  form.set('chat_id', chatId);
+  form.set('caption', caption);
+  form.set('disable_notification', 'true');
+  form.set('document', new Blob([new Uint8Array(bytes)]), filename);
+  let res: Awaited<ReturnType<typeof undiciFetch>>;
+  try {
+    res = await undiciFetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+      method: 'POST',
+      body: form,
+      dispatcher: dispatcher(),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch (e) {
+    const err = e as Error & { cause?: { code?: string } };
+    throw new TgError('sendDocument', 0, err.name === 'TimeoutError' ? 'нет ответа' : err.cause?.code || err.name || 'сеть');
+  }
+  const json = (await res.json().catch(() => null)) as { ok?: boolean; description?: string; error_code?: number } | null;
+  if (!json?.ok) throw new TgError('sendDocument', json?.error_code ?? res.status, json?.description ?? 'ошибка');
 }
 
 // ---------------------------------------------------------------- привязка
