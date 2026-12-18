@@ -107,6 +107,12 @@ describe('данные', () => {
     // Только чтение: отметки уведомлений и будильников не трогает.
     expect((d.prepare('select count(*) as n from push_sent').get() as { n: number }).n).toBe(sent);
 
+    // Скрыли «Деньги» на Главной — и в виджете их нет.
+    d.prepare("insert into user_settings (user_id, hub) values ('me', ?) on conflict (user_id) do update set hub = excluded.hub").run(JSON.stringify({ noMoney: true }));
+    expect(widgetData(d, 'me', NOW).money).toBeNull();
+    d.prepare("update user_settings set hub = null where user_id = 'me'").run();
+    expect(widgetData(d, 'me', NOW).money).not.toBeNull();
+
     expect(widgetData(d, 'other', NOW).money).toBeNull();
     process.env.MONEY_USERS = '';
     expect(widgetData(d, 'me', NOW).money).toBeNull();

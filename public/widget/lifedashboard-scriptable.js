@@ -66,7 +66,10 @@ async function load() {
     const r = new Request(Keychain.get(KEY));
     r.timeoutInterval = 10;
     const data = await r.loadJSON();
-    if (r.response && r.response.statusCode === 404) return { error: 'Ссылка отключена — создайте новую в Настройках' };
+    if (r.response && r.response.statusCode === 404) {
+      if (fm.fileExists(path)) fm.remove(path);
+      return { error: 'Ссылка отключена — создайте новую в Настройках' };
+    }
     if (!data || !data.tasks) throw new Error('bad');
     fm.writeString(path, JSON.stringify(data));
     return { data };
@@ -113,6 +116,7 @@ function row(w, left, title, right, opts = {}) {
 }
 
 function rowsFor(family) {
+  if (family.startsWith('accessory')) return 2;
   return family === 'small' ? 4 : family === 'medium' ? 5 : family === 'extraLarge' ? 14 : 12;
 }
 
@@ -120,7 +124,7 @@ function tasksWidget(w, d, family) {
   w.url = `${SITE}/tasks`;
   const t = d.tasks;
   const left = t.agenda.filter((a) => !a.done).length;
-  header(w, 'Дела', C.tasks, family === 'small' ? `${left + t.todo.length}` : `сегодня ${left} · всего ${t.open}`);
+  header(w, 'Дела', C.tasks, family === 'small' ? `${left + t.open}` : `сегодня ${left} · дел ${t.open}`);
   if (t.overdue) {
     text(w, `Просрочено: ${t.overdue}`, 13, C.red, 'semibold');
     w.addSpacer(3);

@@ -10,6 +10,7 @@ import { pausedOn } from '@/lib/vacations';
 import { userTz } from './alarms';
 import { moneyAllowed, readAccounts, readMoneySettings, readOps } from './moneyStore';
 import { doneKeys, readReminders, snoozesOn } from './reminderStore';
+import { readSettings } from './settings';
 import { readTasks } from './taskStore';
 import { readVacationList } from './vacationStore';
 
@@ -82,12 +83,14 @@ export function widgetData(d: DB, userId: string, now = new Date()): WidgetFeed 
   const open = readTasks(d, userId, today).tasks.filter((t) => !t.done_at && isMine(t, me));
   const planned = open.filter((t) => t.plan === today);
   const inbox = sortTasks(open.filter((t) => t.plan !== today && !t.someday));
+  const active = planned.length + inbox.length;
   const todo = [...sortTasks(planned), ...inbox]
     .slice(0, MAX_ROWS)
     .map((t) => ({ title: t.title.slice(0, 80), priority: t.priority, planned: t.plan === today }));
 
   let money: WidgetFeed['money'] = null;
-  if (moneyAllowed(userId, me) && readMoneySettings(d, userId)) {
+  // «Деньги» скрыты в настройках Главной — и в виджете их нет.
+  if (moneyAllowed(userId, me) && readMoneySettings(d, userId) && !readSettings(d, userId).hub.noMoney) {
     const all = readAccounts(d, userId);
     const name = new Map(all.map((a) => [a.id, a.name]));
     money = {
@@ -99,14 +102,14 @@ export function widgetData(d: DB, userId: string, now = new Date()): WidgetFeed 
           kind: o.kind,
           amount_minor: o.amount_minor,
           currency: o.currency,
-          title: (o.payee || o.category_name || o.note || '').slice(0, 60),
+          title: (o.kind === 'transfer' || o.kind === 'exchange' ? o.payee || '' : o.payee || o.category_name || o.note || '').slice(0, 60),
           account: name.get(o.account_id) ?? '',
           to_account: o.to_account_id ? name.get(o.to_account_id) ?? null : null,
         })),
     };
   }
 
-  return { at: now.toISOString(), today, tasks: { agenda, todo, open: open.length, overdue }, money };
+  return { at: now.toISOString(), today, tasks: { agenda, todo, open: active, overdue }, money };
 }
 
 /** GET /task/api/widget-feed/<ключ>.json: без входа. null — нет такого ключа (404, как у календаря). */

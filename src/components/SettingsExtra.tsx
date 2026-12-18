@@ -182,7 +182,7 @@ export function WidgetCard() {
           </button>
         ) : (
           <>
-            <button className="btn btn-ghost" type="button" disabled={busy} onClick={create}>
+            <button className="btn btn-ghost" type="button" disabled={busy} onClick={() => window.confirm('Старая ссылка перестанет работать — в виджет нужно будет вставить новую. Перевыпустить?') && create()}>
               <Icon name="reset" size={16} />
               Перевыпустить
             </button>
