@@ -174,7 +174,15 @@ function useMoneyState(): MoneyState | null {
   return s;
 }
 
+let hubEntered = false;
+
 export default function Hub() {
+  // Плитки лесенкой — только при первом открытии главной за запуск, не при каждом возврате.
+  const [enter] = useState(() => {
+    const first = !hubEntered;
+    hubEntered = true;
+    return first;
+  });
   const { data, now, toast, openSearch, mutate } = useApp();
   const router = useRouter();
   const m = useMoneyState();
@@ -275,7 +283,7 @@ export default function Hub() {
   };
 
   return (
-    <div className="hub">
+    <div className={`hub${enter ? ' hub-enter' : ''}`}>
       <input
         ref={photo}
         type="file"

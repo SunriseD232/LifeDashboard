@@ -13,6 +13,12 @@ import { useEffect, useRef } from 'react';
  * - initMotion(): один раз при запуске — :active на iPhone и т. п.
  */
 
+/** Пружина для element.animate() (та же, что --spring в motion.css); старый Safari — запасная кривая. */
+export const SPRING: string =
+  typeof CSS !== 'undefined' && CSS.supports?.('transition-timing-function', 'linear(0, 1)')
+    ? 'linear(0, 0.082, 0.249, 0.445, 0.634, 0.784, 0.91, 0.997, 1.049, 1.075, 1.081, 1.074, 1.06, 1.044, 1.029, 1.017, 1.007, 1, 0.996, 0.994, 0.994, 0.994, 0.995, 0.996, 0.998, 0.999, 0.999, 1, 1)'
+    : 'cubic-bezier(0.34, 1.4, 0.5, 1)';
+
 export function calm(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

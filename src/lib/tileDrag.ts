@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { calm, SPRING } from './motion';
 
 /** Новый порядок: id перенесли на место target (до него, если тянули вверх, после — если вниз). */
 export function moveId(order: string[], id: string, target: string): string[] {
@@ -40,6 +41,27 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
   idsRef.current = ids;
   const drop = useRef(onDrop);
   drop.current = onDrop;
+  // Где стояли плитки до перестановки — соседи плавно переезжают на новые места.
+  const before = useRef<Map<HTMLElement, DOMRect> | null>(null);
+  const held = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = null;
+    if (!was || calm()) return;
+    was.forEach((r, slot) => {
+      if (slot === held.current || !slot.isConnected) return;
+      const now = slot.getBoundingClientRect();
+      const dx = r.left - now.left;
+      const dy = r.top - now.top;
+      if (!dx && !dy) return;
+      slot.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 420, easing: SPRING });
+    });
+  }, [order]);
+  const snapshot = (el: HTMLElement) => {
+    const m = new Map<HTMLElement, DOMRect>();
+    el.querySelectorAll<HTMLElement>('[data-tid]').forEach((s) => m.set(s, s.getBoundingClientRect()));
+    before.current = m;
+  };
 
   useEffect(() => {
     const el = grid.current;
@@ -109,6 +131,8 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       if (under && under !== start.slot && el.contains(under) && live.current) {
         const next = moveId(live.current, start.id, under.dataset.tid!);
         if (next !== live.current) {
+          held.current = start.slot;
+          snapshot(el);
           live.current = next;
           setOrder(next);
           // После перестановки плитка встала в другое место сетки — догоняем палец.
@@ -121,8 +145,20 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       if (!start || e.pointerId !== start.pid) return;
       const was = dragging;
       const final = live.current;
+      const slot = start.slot;
+      const from = was ? slot.getBoundingClientRect() : null;
       reset();
       if (!was) return;
+      // Отпущенная плитка мягко «садится» на своё место.
+      if (from && !calm()) {
+        requestAnimationFrame(() => {
+          const to = slot.getBoundingClientRect();
+          slot.animate(
+            [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(1.03)` }, { transform: 'none' }],
+            { duration: 520, easing: SPRING },
+          );
+        });
+      }
       // Отпустили после перетаскивания — это не нажатие на плитку.
       const eat = (c: Event) => {
         c.preventDefault();
