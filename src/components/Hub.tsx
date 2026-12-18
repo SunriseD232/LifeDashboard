@@ -402,7 +402,7 @@ export default function Hub() {
       </div>
 
       {/* Телефон: шестерёнка из шапки переехала вниз. */}
-      <p className="hub-hint">Подержите плитку и перетащите, чтобы поменять порядок.</p>
+      <p className="hub-hint">Перетащите плитку, чтобы поменять порядок (на телефоне — сначала подержите).</p>
       <Link className="hub-cfg hub-m" href="/settings/home">
         Настроить главную
       </Link>
