@@ -155,6 +155,15 @@ export function focusSessions({ d, userId, method, body: b, id }: Ctx, now = Dat
     }
     const topic = b.topic_id !== undefined ? topicOf(d, userId, b.topic_id) : topicOf(d, userId, s.topic_id);
     if (b.act === 'stop') {
+      // Закрылась сама (дольше 3 часов) — итог всё равно сохраняем, время человек поправит.
+      if (s.ended_at && s.auto_closed && s.result === null && !s.note_id) {
+        const r = result(b.result);
+        d.transaction(() => {
+          d.prepare('update focus_sessions set result = ?, topic_id = ? where id = ?').run(r, topic?.id ?? null, s.id);
+          finishExtras(d, userId, s.id, topic, b, resultLine(r, topic?.unit ?? ''));
+        })();
+        return { ok: true, auto_closed: true };
+      }
       if (s.ended_at) throw new HttpError(409, s.auto_closed ? stale : 'Сессия уже закончена.');
       const r = result(b.result);
       d.transaction(() => {

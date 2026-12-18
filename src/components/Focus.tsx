@@ -29,7 +29,7 @@ export default function Focus() {
   const [skew, setSkew] = useState(0);
   const [tick, setTick] = useState(() => Date.now());
   const [topicId, setTopicId] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<null | { kind: 'finish' } | { kind: 'retro' } | { kind: 'explain'; q: FocusQuestion } | { kind: 'edit'; s: FocusSession } | { kind: 'topics' }>(null);
+  const [sheet, setSheet] = useState<null | { kind: 'finish'; s?: FocusSession } | { kind: 'retro' } | { kind: 'explain'; q: FocusQuestion } | { kind: 'edit'; s: FocusSession } | { kind: 'topics' }>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -88,7 +88,7 @@ export default function Focus() {
 
   // Телефон: «+» посередине меню — главное действие экрана.
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  Fab({ label: running ? 'Закончить сессию' : 'Начать фокус', onClick: () => (running ? setSheet({ kind: 'finish' }) : start()) });
+  Fab({ label: running ? 'Закончить сессию' : 'Начать фокус', onClick: () => (running ? setSheet({ kind: 'finish', s: running }) : start()) });
 
   if (!f) {
     return (
@@ -135,7 +135,7 @@ export default function Focus() {
                       <Icon name="wave" size={18} /> Отвлёкся
                     </button>
                   )}
-                  <button className="btn btn-primary" type="button" disabled={busy} onClick={() => setSheet({ kind: 'finish' })}>
+                  <button className="btn btn-primary" type="button" disabled={busy} onClick={() => setSheet({ kind: 'finish', s: running })}>
                     <Icon name="check" size={18} /> Закончить
                   </button>
                 </div>
@@ -146,13 +146,13 @@ export default function Focus() {
                   {todaySec >= 60 ? `Сегодня ${fmtDur(todaySec)} чистого времени` : 'Чистое время'}
                 </h2>
                 {active.length ? (
-                  <div className="fc-chips" role="radiogroup" aria-label="Направление">
+                  <div className="fc-chips" role="group" aria-label="Направление">
                     {active.map((t) => (
-                      <button key={t.id} type="button" className="chip" role="radio" aria-checked={topicId === t.id} onClick={() => setTopicId(t.id)}>
+                      <button key={t.id} type="button" className="chip" aria-pressed={topicId === t.id} onClick={() => setTopicId(t.id)}>
                         {t.title}
                       </button>
                     ))}
-                    <button type="button" className="chip" role="radio" aria-checked={topicId === null} onClick={() => setTopicId(null)}>
+                    <button type="button" className="chip" aria-pressed={topicId === null} onClick={() => setTopicId(null)}>
                       Без направления
                     </button>
                   </div>
@@ -211,13 +211,24 @@ export default function Focus() {
         </div>
       </div>
 
-      {sheet?.kind === 'finish' && running && (
+      {sheet?.kind === 'finish' && (running || sheet.s) && (
         <FinishSheet
-          topic={running.topic_id ? (byId.get(running.topic_id) ?? null) : null}
+          topic={(running ?? sheet.s)!.topic_id ? (byId.get((running ?? sheet.s)!.topic_id!) ?? null) : null}
           busy={busy}
           onClose={() => setSheet(null)}
           onSave={async (b) => {
-            if (await act(() => api(`focus-sessions/${running.id}`, 'PATCH', { act: 'stop', ...b }), b.understood ? 'Сохранено. «Что понял» — в заметках' : 'Сессия сохранена', true)) setSheet(null);
+            let auto = false;
+            const ok = await act(
+              async () => {
+                auto = !!(await api<{ auto_closed?: boolean }>(`focus-sessions/${(running ?? sheet.s)!.id}`, 'PATCH', { act: 'stop', ...b })).auto_closed;
+              },
+              undefined,
+              true,
+            );
+            if (ok) {
+              toast(auto ? 'Сессия закрылась сама через 3 ч — итог сохранён, время можно поправить' : b.understood ? 'Сохранено. «Что понял» — в заметках' : 'Сессия сохранена');
+              setSheet(null);
+            }
           }}
         />
       )}

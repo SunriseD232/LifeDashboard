@@ -112,8 +112,13 @@ describe('Фокус: края', () => {
   it('«Закончить» на вчерашнем экране — 3 часа, а не 6; будущий и кривой день — ошибка', () => {
     const d = setup();
     const { id } = focusSessions(ctx(d, 'POST', {}), T0) as { id: string };
-    expect(() => focusSessions(ctx(d, 'PATCH', { act: 'stop' }, id), T0 + min(360))).toThrow('закрылась сама');
-    expect(readFocus(d, 'me', T0 + min(361)).sessions[0].clean_sec).toBe(3 * 3600);
+    expect(focusSessions(ctx(d, 'PATCH', { act: 'stop', understood: 'длинный заход' }, id), T0 + min(360))).toMatchObject({ auto_closed: true });
+    const s = readFocus(d, 'me', T0 + min(361)).sessions[0];
+    expect(s).toMatchObject({ clean_sec: 3 * 3600, auto_closed: true });
+    expect(s.note_id).not.toBeNull();
+    // Второй раз итог уже есть — это ошибка, а не вторая заметка.
+    expect(() => focusSessions(ctx(d, 'PATCH', { act: 'stop', understood: 'ещё' }, id), T0 + min(362))).toThrow('закрылась сама');
+    expect(() => focusSessions(ctx(d, 'PATCH', { act: 'resume' }, id), T0 + min(362))).toThrow('закрылась сама');
     expect(() => focusSessions(ctx(d, 'PATCH', { minutes: 720 }, id), T0 + min(361))).toThrow('ещё не прошло');
     expect(() => focusSessions(ctx(d, 'POST', { day: '2026-12-19', minutes: 30 }), T0)).toThrow('не наступил');
     expect(() => focusSessions(ctx(d, 'POST', { day: '2026-02-31', minutes: 30 }), T0)).toThrow('Неверная дата');
