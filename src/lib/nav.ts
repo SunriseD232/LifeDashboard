@@ -95,7 +95,8 @@ export function arrange(pref: NavPref[] | null | undefined): Arranged {
   if (!p) {
     const all = MOVABLE.map((s) => ({ ...s, hidden: !!s.defaultOff }));
     const visible = MOVABLE.filter((s) => !s.defaultOff);
-    return { all, visible, phone: visible.filter((s) => s.phone), custom: false, moneyAll: all.length, moneyAt: visible.length };
+    // «Деньги» — сразу после видимых, перед выключенными по умолчанию (иначе первое «выше» в редакторе ничего не сдвинет в меню).
+    return { all, visible, phone: visible.filter((s) => s.phone), custom: false, moneyAll: visible.length, moneyAt: visible.length };
   }
   const byHref = new Map(MOVABLE.map((s) => [s.href, s]));
   const listed = new Set(p.map((x) => x.href));
@@ -103,6 +104,7 @@ export function arrange(pref: NavPref[] | null | undefined): Arranged {
   const moneyAll = mi < 0 ? -1 : p.slice(0, mi).length;
   const all = [...p.filter((x) => x.href !== MONEY_HREF).map((x) => ({ ...byHref.get(x.href)!, hidden: !!x.hidden })), ...MOVABLE.filter((s) => !listed.has(s.href)).map((s) => ({ ...s, hidden: !!s.defaultOff }))];
   const visible = all.filter((s) => !s.hidden);
-  const mAll = moneyAll < 0 ? all.length : moneyAll;
+  // Своего места нет — после сохранённых, перед добавленными позже.
+  const mAll = moneyAll < 0 ? p.length : moneyAll;
   return { all, visible, phone: visible.slice(0, PHONE_SLOTS), custom: true, moneyAll: mAll, moneyAt: all.slice(0, mAll).filter((s) => !s.hidden).length };
 }

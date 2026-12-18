@@ -51,12 +51,12 @@ describe('«Что вам нужно?»', () => {
     expect(sameSetup(setupFrom(null, DEFAULT_HUB), defaultSetup())).toBe(true);
     const nav = [{ href: '/kitchen' }, { href: '/tasks', hidden: true }];
     const s = setupFrom(nav, { ...DEFAULT_HUB, noMoney: true });
-    // Своего места у «Денег» нет — они там, где их видно в меню: в конце.
-    expect(s.slice(0, 2)).toEqual([
+    // Своего места у «Денег» нет — после сохранённых разделов, перед добавленными позже.
+    expect(s.slice(0, 3)).toEqual([
       { id: '/kitchen', on: true },
       { id: '/tasks', on: false },
+      { id: MONEY_ID, on: false },
     ]);
-    expect(s[s.length - 1]).toEqual({ id: MONEY_ID, on: false });
     // Своё место есть — на нём; и знакомство сохраняет его обратно.
     const placed = setupFrom([{ href: '/kitchen' }, { href: '/money' }, { href: '/tasks' }], DEFAULT_HUB);
     expect(placed.slice(0, 3).map((c) => c.id)).toEqual(['/kitchen', MONEY_ID, '/tasks']);
