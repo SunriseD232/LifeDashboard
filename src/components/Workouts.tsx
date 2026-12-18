@@ -297,6 +297,9 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
 
 // ---------------------------------------------------------------- тренировка
 
+/** Обычный отдых между подходами — на него рассчитано кольцо таймера. */
+const REST_S = 90;
+
 function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void; onDeleted: () => void }) {
   const { gym, names, editWorkout, mutate, reload, toast, now } = useGym();
   const [exName, setExName] = useState('');
@@ -509,8 +512,13 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
       ))}
       {/* Отдых и следующее упражнение — тёмной плашкой внизу. */}
       {live && rest !== null && (
-        <div className="rest-bar" role="timer" aria-live="off">
-          <span>
+        <div className={`rest-bar${rest >= REST_S - 3 && rest < REST_S ? ' ending' : ''}${rest >= REST_S ? ' over' : ''}`} role="timer" aria-live="off">
+          {/* Кольцо убывает за обычный отдых (1,5 мин); последние 3 секунды — пульсирует. */}
+          <svg key={lastAt} className="rest-ring" viewBox="0 0 44 44" aria-hidden="true" style={{ ['--rest' as string]: `${REST_S}s` }}>
+            <circle cx="22" cy="22" r="19" />
+            <circle cx="22" cy="22" r="19" pathLength="100" style={{ animationDelay: `-${Math.min(rest, REST_S)}s` }} />
+          </svg>
+          <span style={{ flex: 1 }}>
             <small>отдых</small>
             <b className="mono">
               {Math.floor(rest / 60)}:{String(rest % 60).padStart(2, '0')}

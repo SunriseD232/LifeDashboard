@@ -490,6 +490,43 @@ html.vt-back::view-transition-new(root) { animation: vt-unrecede 0.5s cubic-bezi
   ::view-transition-new(*) { animation-duration: 0.01ms !important; }
 }
 
+
+/* ---------------------------------------------------------------- «В зале»: таймер отдыха кольцом */
+.rest-ring {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  rotate: -90deg;
+}
+.rest-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+.rest-ring circle:first-child { stroke: rgb(255 255 255 / 0.16); }
+.rest-ring circle:last-child {
+  stroke: var(--sec, #fff);
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  animation: rest-ring var(--rest, 90s) linear both;
+}
+.rest-bar.over .rest-ring circle:last-child { stroke-dashoffset: 100; animation: none; }
+.rest-bar.over b { color: color-mix(in oklab, var(--sec) 50%, #fff); }
+/* Кольцо — это часы, а не украшение: идёт и при «Уменьшить движение». */
+@media (prefers-reduced-motion: reduce) {
+  .rest-ring circle:last-child { animation-duration: var(--rest, 90s) !important; }
+}
+@keyframes rest-ring {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 100; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rest-bar.ending .rest-ring { animation: rest-pulse 1s ease-in-out infinite; }
+  .rest-bar.ending b { animation: rest-pulse 1s ease-in-out infinite; }
+}
+@keyframes rest-pulse {
+  50% { scale: 1.12; }
+}
+
 /* ---------------------------------------------------------------- «Уменьшить движение»
    Вместо полётов — короткое проявление; ничего не прыгает. */
 @media (prefers-reduced-motion: reduce) {
