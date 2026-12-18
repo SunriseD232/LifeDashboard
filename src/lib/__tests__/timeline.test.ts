@@ -19,7 +19,7 @@ describe('«Задачи» по дням', () => {
   const titles = (id: string) => g.find((x) => x.id === id)?.rows.map((r) => (r.kind === 'task' ? r.task.title : `${r.time} ${r.occ.reminder.title}`));
 
   it('группы по порядку и без пустых', () => {
-    expect(g.map((x) => x.id)).toEqual(['overdue', 'today', 'tomorrow', 'later', 'none']);
+    expect(g.map((x) => x.id)).toEqual(['overdue', 'today', 'tomorrow', 'later', 'inbox']);
   });
   it('просрочено — разовые прошлых дней без отметки', () => {
     expect(titles('overdue')).toEqual(['10:00 Страховка']);
@@ -27,7 +27,7 @@ describe('«Задачи» по дням', () => {
   });
   it('сегодня — по времени; без напоминания — важные сверху, закрытых нет', () => {
     expect(titles('today')).toEqual(['09:00 Витамины', '21:00 Витамины']);
-    expect(titles('none')).toEqual(['Срочное', 'Врач']);
+    expect(titles('inbox')).toEqual(['Срочное', 'Врач']);
   });
   it('позже: разовые по датам, ежедневное — не разворачиваем', () => {
     expect(titles('later')).toEqual(['11:00 Стоматолог']);
@@ -47,6 +47,26 @@ describe('«Задачи» по дням', () => {
     expect(timeline([], [plants], today).map((x) => x.id)).toEqual(['today']);
     const soon = rem({ title: 'Цветы', times: ['10:00'], rule: { kind: 'after', unit: 'day', every: 3, start: '2026-09-01' }, last_done: '2026-10-02' });
     expect(timeline([], [soon], today).map((x) => x.id)).toEqual(['tomorrow']);
+  });
+});
+
+describe('дела: план, входящие, когда-нибудь', () => {
+  const ts = [
+    task({ title: 'В плане', plan: today }),
+    task({ title: 'Был в плане вчера', plan: '2026-10-03' }),
+    task({ title: 'Потом', someday: true }),
+    task({ title: 'Новое' }),
+    task({ title: 'Сделано', plan: today, done_at: today }),
+  ];
+  const g = timeline(ts, [], today);
+  const titles = (id: string) => g.find((x) => x.id === id)?.rows.map((r) => (r.kind === 'task' ? r.task.title : ''));
+  it('план — только сегодняшний; вчерашний план сам вернулся во входящие', () => {
+    expect(titles('plan')).toEqual(['В плане']);
+    expect(titles('inbox')).toEqual(['Был в плане вчера', 'Новое']);
+    expect(titles('someday')).toEqual(['Потом']);
+  });
+  it('«осталось» считает план дня, но не входящие и не «когда-нибудь»', () => {
+    expect(leftToday(g)).toBe(1);
   });
 });
 

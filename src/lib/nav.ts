@@ -24,7 +24,7 @@ export interface NavPref {
 export const HOME: Section = { href: '/', label: 'Главная', icon: 'home', phone: true };
 
 export const MOVABLE: Section[] = [
-  { href: '/tasks', label: 'Задачи', icon: 'tasks', phone: true },
+  { href: '/tasks', label: 'Дела', icon: 'tasks', phone: true },
   { href: '/notes', label: 'Заметки', icon: 'note', phone: true },
   { href: '/lists', label: 'Чек-листы', icon: 'list' },
   { href: '/vacations', label: 'Отпуска', icon: 'suitcase' },

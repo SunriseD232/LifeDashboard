@@ -5,21 +5,30 @@ import type { Task } from './tasks';
 import type { Reminder, Snooze } from './types';
 
 /**
- * Один список «Задачи»: с напоминанием — по дням, без напоминания — отдельно.
+ * «Дела»: две разные вещи — напоминания по времени и дела без времени.
  *
+ * Напоминания (вкладка «Напоминания»):
  *   Просрочено       — разовые напоминания прошлых дней, так и не отмеченные;
  *   Сегодня, Завтра  — напоминания дня по времени;
- *   Позже            — разовые напоминания по датам (повторяющиеся дальше
+ *   Скоро            — разовые напоминания по датам (повторяющиеся дальше
  *                      завтра не разворачиваем — иначе «каждый день» залил бы
- *                      список; их видно в календаре);
- *   Без напоминания  — задачи-список, важные сверху.
+ *                      список; их видно в календаре и в «Повторяются»).
+ * Дела (вкладка «Дела»):
+ *   План на сегодня  — что я взял на сегодня (task_plan, у каждого свой);
+ *   Входящие         — всё остальное открытое: разобрать — в план или «потом»;
+ *   Когда-нибудь     — отложенное.
+ * Выключенные напоминания сюда не приходят (их нет в data.reminders).
  */
 
 export type Row =
   | { kind: 'task'; key: string; task: Task }
   | { kind: 'rem'; key: string; occ: Occurrence; date: string; time: string };
 
-export type GroupId = 'overdue' | 'today' | 'tomorrow' | 'later' | 'none';
+export type GroupId = 'overdue' | 'today' | 'tomorrow' | 'later' | 'plan' | 'inbox' | 'someday';
+
+/** Группы вкладки «Напоминания» и вкладки «Дела». */
+export const REMINDER_GROUPS: GroupId[] = ['overdue', 'today', 'tomorrow', 'later'];
+export const TASK_GROUPS: GroupId[] = ['plan', 'inbox', 'someday'];
 
 export interface Group {
   id: GroupId;
@@ -27,7 +36,13 @@ export interface Group {
   rows: Row[];
 }
 
-const TITLES: Record<GroupId, string> = { overdue: 'Просрочено', today: 'Сегодня', tomorrow: 'Завтра', later: 'Скоро', none: 'Когда-нибудь' };
+const TITLES: Record<GroupId, string> = { overdue: 'Просрочено', today: 'Сегодня', tomorrow: 'Завтра', later: 'Скоро', plan: 'План на сегодня', inbox: 'Входящие', someday: 'Когда-нибудь' };
+
+/** Где дело: в плане на сегодня, во входящих или отложено. */
+export function taskPlace(t: Task, today: string): 'plan' | 'inbox' | 'someday' {
+  if (t.plan === today) return 'plan';
+  return t.someday ? 'someday' : 'inbox';
+}
 
 const remRow = (occ: Occurrence, date: string): Row => ({ kind: 'rem', key: `r:${occ.key}:${date}`, occ, date, time: occ.snoozedTo ?? occ.slot });
 const byTime = (a: Row, b: Row) => (a.kind === 'rem' && b.kind === 'rem' ? a.date.localeCompare(b.date) || minutesOf(a.time) - minutesOf(b.time) : 0);
@@ -71,15 +86,19 @@ export function timeline(tasks: Task[], reminders: Reminder[], today: string, do
         .sort(byTime),
     },
     { id: 'later', title: TITLES.later, rows: onceAfter(tomorrow).sort(byTime) },
-    { id: 'none', title: TITLES.none, rows: sortTasks(tasks.filter((t) => !t.done_at)).map((task) => ({ kind: 'task', key: `t:${task.id}`, task })) },
+    ...(['plan', 'inbox', 'someday'] as const).map((id) => ({
+      id,
+      title: TITLES[id],
+      rows: sortTasks(tasks.filter((t) => !t.done_at && taskPlace(t, today) === id)).map((task): Row => ({ kind: 'task', key: `t:${task.id}`, task })),
+    })),
   ];
   return groups.filter((g) => g.rows.length > 0);
 }
 
-/** Сколько ещё надо сделать сегодня: просрочено + сегодня, без отмеченного. */
+/** Сколько ещё надо сделать сегодня: просроченные и сегодняшние напоминания и план дня, без отмеченного. */
 export function leftToday(groups: Group[]): number {
   return groups
-    .filter((g) => g.id === 'overdue' || g.id === 'today')
+    .filter((g) => g.id === 'overdue' || g.id === 'today' || g.id === 'plan')
     .reduce((n, g) => n + g.rows.filter((r) => (r.kind === 'rem' ? !r.occ.done : true)).length, 0);
 }
 

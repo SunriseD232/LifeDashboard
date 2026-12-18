@@ -7,9 +7,11 @@ import { agendaFor } from '@/lib/agenda';
 import { api } from '@/lib/api';
 import { localDay, minutesOf } from '@/lib/dates';
 import { occurrenceKey, occurrencesOn, type Occurrence } from '@/lib/occurrences';
-import { addDays, dueDay } from '@/lib/recur';
+import { addDays, describe, dueDay } from '@/lib/recur';
+import { TASKS_TABS } from '@/lib/superapp';
+import SectionTabs from './SectionTabs';
 import { isMine, knownTags, shortDate, type Task } from '@/lib/tasks';
-import { leftToday, sortTasks, timeline, type Group, type Row } from '@/lib/timeline';
+import { leftToday, sortTasks, taskPlace, timeline, type Group, type Row } from '@/lib/timeline';
 import { vacationOn } from '@/lib/vacations';
 import type { Priority, Reminder } from '@/lib/types';
 import { useApp } from './AppShell';
@@ -56,19 +58,31 @@ export function useTaskActions() {
     toast(`Удалено: «${t.title}»`);
   };
 
-  return { complete, undo, remove, today };
+  /** Куда положить дело: в план на сегодня, во «Входящие» или в «Когда-нибудь». */
+  const place = (t: Task, to: 'plan' | 'inbox' | 'someday', quiet = false) => {
+    const was = { plan: t.plan, someday: t.someday };
+    const patch = to === 'plan' ? { plan: today, someday: false } : to === 'someday' ? { plan: null, someday: true } : { plan: null, someday: false };
+    const apply = (p: { plan: string | null; someday: boolean }) =>
+      mutate(
+        (d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === t.id ? { ...x, ...p } : x)) }),
+        () => api(`tasks/${t.id}`, 'PATCH', p),
+      );
+    apply(patch);
+    if (!quiet) toast(to === 'plan' ? `В плане на сегодня: «${t.title}»` : to === 'someday' ? `В «Когда-нибудь»: «${t.title}»` : `Во «Входящих»: «${t.title}»`, () => apply(was));
+  };
+
+  return { complete, undo, remove, place, today };
 }
 
 /**
- * Перенос по дням свайпом: задача без напоминания «на завтра» становится
- * задачей с напоминанием (время — из настроек); разовую можно сдвинуть на
- * завтра или убрать дату — тогда она снова просто в списке.
+ * Перенос напоминаний по дням. Напоминание «без даты» становится делом во
+ * «Входящих» — через сервер, с тем же id и историей отметок (раньше
+ * пересоздавалось и теряло историю).
  */
 export function useDateMoves() {
-  const { data, mutate, reload, now, toast } = useApp();
+  const { mutate, reload, now, toast } = useApp();
   const today = localDay(now);
   const tomorrow = addDays(today, 1);
-  const at = data.settings.deadline_time;
   const run = async (fn: () => Promise<unknown>) => {
     try {
       await fn();
@@ -76,45 +90,6 @@ export function useDateMoves() {
       toast((e as Error).message);
     }
     await reload();
-  };
-  // Общее остаётся общим и с тем же «кто делает» — чем бы оно ни стало.
-  type Movable = { title: string; tags: string[]; priority: Priority; note: string | null; checklist_id: string | null; household_id: string | null; assignee: string | null };
-  const family = (x: Movable) => (x.household_id ? { shared: true, assignee: x.assignee } : {});
-  const remBody = (x: Movable, date: string, times = [at]) => ({
-    title: x.title.slice(0, 120),
-    times,
-    rule: { kind: 'once', date },
-    tags: x.tags,
-    priority: x.priority,
-    note: x.note,
-    checklist_id: x.checklist_id,
-    ...family(x),
-  });
-  const taskBody = (x: Movable) => ({
-    title: x.title,
-    tags: x.tags,
-    priority: x.priority,
-    note: x.note,
-    checklist_id: x.checklist_id,
-    ...family(x),
-  });
-
-  /** Задача без даты → напоминание на завтра. */
-  const taskTomorrow = (t: Task) => {
-    mutate(
-      (d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== t.id) }),
-      () =>
-        run(async () => {
-          const { id } = await api<{ id: string }>('reminders', 'POST', remBody(t, tomorrow));
-          await api(`tasks/${t.id}`, 'DELETE');
-          toast(`«${t.title}» — завтра в ${at}`, () =>
-            run(async () => {
-              await api('tasks', 'POST', taskBody(t));
-              await api(`reminders/${id}`, 'DELETE');
-            }),
-          );
-        }),
-    );
   };
 
   /** Разовую — на завтра (время то же). */
@@ -134,7 +109,7 @@ export function useDateMoves() {
 
   /**
    * Просроченные разовые — все разом на сегодня (время то же). Можно в любой
-   * момент из «Задач», не только из вечернего итога.
+   * момент из «Дел», не только из вечернего итога.
    */
   const remsToday = (rs: Reminder[]) => {
     const was = new Map(rs.map((r) => [r.id, r.rule]));
@@ -147,37 +122,32 @@ export function useDateMoves() {
     toast(`На сегодня: ${rs.length}`, () => move((id) => was.get(id)!));
   };
 
-  /** Убрать дату: напоминание → задача в списке «Без напоминания». */
+  /** Не напоминать, а просто сделать: напоминание → дело во «Входящих». */
   const remUndate = (r: Reminder) => {
     mutate(
       (d) => ({ ...d, reminders: d.reminders.filter((x) => x.id !== r.id) }),
       () =>
         run(async () => {
-          const { id } = await api<{ id: string }>('tasks', 'POST', taskBody(r));
-          await api(`reminders/${r.id}`, 'DELETE');
-          toast(`«${r.title}» — без даты`, () =>
-            run(async () => {
-              await api('reminders', 'POST', { ...remBody(r, r.rule.kind === 'once' ? r.rule.date : today, r.times), rule: r.rule, alert: r.alert, nag: r.nag });
-              await api(`tasks/${id}`, 'DELETE');
-            }),
-          );
+          await api(`reminders/${r.id}/to-task`, 'POST', {});
+          toast(`«${r.title}» — теперь дело, во «Входящих»`, () => run(() => api(`tasks/${r.id}/to-reminder`, 'POST', { times: r.times, rule: r.rule, alert: r.alert, nag: r.nag })));
         }),
     );
   };
 
-  return { taskTomorrow, remTomorrow, remsToday, remUndate, tomorrow };
+  return { remTomorrow, remsToday, remUndate, tomorrow };
 }
 
 // ---------------------------------------------------------------- строки
 
 /** Метки, чек-лист, «общая», кто делает и кто сделал — подписи под названием. */
-function Meta({ tags, checklistId, shared, author, assignee, doneBy }: { tags: string[]; checklistId: string | null; shared?: boolean; author?: string | null; assignee?: string | null; doneBy?: string | null }) {
+function Meta({ tags, checklistId, shared, author, assignee, doneBy, level }: { tags: string[]; checklistId: string | null; shared?: boolean; author?: string | null; assignee?: string | null; doneBy?: string | null; level?: string }) {
   const { data } = useApp();
   const list = checklistId ? data.checklists.find((c) => c.id === checklistId) : null;
-  if (!tags.length && !list && !shared) return null;
+  if (!tags.length && !list && !shared && !level) return null;
   const me = data.login ?? null;
   return (
     <span className="row-tags">
+      {level && <span className="row-level">{level}</span>}
       {tags.map((t) => (
         <span key={t} className="tag">
           #{t}
@@ -219,12 +189,11 @@ function leaveRow(from: Element, then: () => void) {
 }
 
 export function TaskRow({ task, onOpen, dash }: { task: Task; onOpen?: (t: Task) => void; dash?: boolean }) {
-  const { complete, undo, remove } = useTaskActions();
-  const moves = useDateMoves();
+  const { complete, undo, remove, place, today } = useTaskActions();
   const done = !!task.done_at;
-  // Чужую общую задачу удалить нельзя (сервер не даст) — и свайп не предлагает,
-  // и в напоминание её не превратить (это тоже удаление).
+  // Чужое общее дело удалить нельзя (сервер не даст) — и свайп не предлагает.
   const canDelete = !task.household_id || !task.author;
+  const where = taskPlace(task, today);
   const body = (
     <>
       <span className="row-title">
@@ -241,7 +210,10 @@ export function TaskRow({ task, onOpen, dash }: { task: Task; onOpen?: (t: Task)
         done
           ? []
           : [
-              ...(canDelete ? [{ label: 'Завтра', icon: 'calendar', tone: 'warm' as const, onClick: () => moves.taskTomorrow(task) }] : []),
+              where === 'plan'
+                ? { label: 'Из плана', icon: 'tasks', tone: 'warm' as const, onClick: () => place(task, 'inbox') }
+                : { label: 'Сегодня', icon: 'calendar', tone: 'warm' as const, onClick: () => place(task, 'plan') },
+              ...(where !== 'someday' ? [{ label: 'Потом', icon: 'clock', onClick: () => place(task, 'someday') }] : []),
               ...(canDelete ? [{ label: 'Удалить', icon: 'trash', tone: 'danger' as const, onClick: () => remove(task) }] : []),
             ]
       }
@@ -270,6 +242,12 @@ export function TaskRow({ task, onOpen, dash }: { task: Task; onOpen?: (t: Task)
             <span className="check-text task-open">{body}</span>
           </label>
         )}
+        {/* Входящие и «Когда-нибудь»: одна кнопка — взять на сегодня. */}
+        {!done && onOpen && where !== 'plan' && (
+          <button type="button" className="plan-btn" onClick={() => place(task, 'plan')} aria-label={`На сегодня: ${task.title}`}>
+            На сегодня
+          </button>
+        )}
       </div>
     </Swipe>
   );
@@ -285,6 +263,7 @@ export function ReminderRow({ occ, date, time, onOpen, overdue, hideDate }: { oc
   const { now, data } = useApp();
   const today = localDay(now);
   const r = occ.reminder;
+  const [later, setLater] = useState(false);
   const checkable = date === today || !!overdue;
   const late = date === today && !occ.done && minutesOf(time) < now.getHours() * 60 + now.getMinutes();
   const chore = date === today && r.rule.kind === 'after' && !occ.done && today > dueDay(r.rule, r.last_done);
@@ -295,20 +274,21 @@ export function ReminderRow({ occ, date, time, onOpen, overdue, hideDate }: { oc
         {r.title}
         {chore && <span className="chip chip-danger">давно пора</span>}
       </span>
-      <Meta tags={r.tags} checklistId={r.checklist_id} shared={!!r.household_id} author={r.author} assignee={r.assignee} doneBy={occ.done ? data.done_by?.[occ.key] : null} />
+      <Meta tags={r.tags} checklistId={r.checklist_id} shared={!!r.household_id} author={r.author} assignee={r.assignee} doneBy={occ.done ? data.done_by?.[occ.key] : null} level={ALERT_SHORT[r.alert]} />
     </>
   );
   return (
+    <>
     <Swipe
       onRight={checkable && !occ.done ? () => rem.done(r, occ.slot, true) : undefined}
       actions={[
-        ...(date === today && !occ.done ? [{ label: 'Через час', icon: 'clock', tone: 'warm' as const, onClick: () => rem.snooze(occ, 60) }] : []),
-        // Разовую — на завтра или без даты (чужую общую — только на завтра:
-        // «без даты» её пересоздаёт); повтор меняют в окне задачи.
+        ...(date === today && !occ.done ? [{ label: 'Позже', icon: 'clock', tone: 'warm' as const, onClick: () => setLater(true) }] : []),
+        // Разовую — на завтра или сделать делом (чужую общую — только на
+        // завтра: переводить может автор); повтор меняют в окне.
         ...(r.rule.kind === 'once'
           ? [
               ...(r.rule.date !== moves.tomorrow ? [{ label: 'Завтра', icon: 'calendar', onClick: () => moves.remTomorrow(r) }] : []),
-              ...(!r.author ? [{ label: 'Без даты', icon: 'tasks', onClick: () => moves.remUndate(r) }] : []),
+              ...(!r.author ? [{ label: 'В дела', icon: 'tasks', onClick: () => moves.remUndate(r) }] : []),
             ]
           : [{ label: 'Изменить', icon: 'edit', onClick: () => onOpen(r) }]),
       ]}
@@ -341,6 +321,58 @@ export function ReminderRow({ occ, date, time, onOpen, overdue, hideDate }: { oc
         </span>
       </div>
     </Swipe>
+    {later && <LaterSheet occ={occ} onClose={() => setLater(false)} />}
+    </>
+  );
+}
+
+/** Как напоминание звучит — коротко, в строке. */
+export const ALERT_SHORT: Record<Reminder['alert'], string> = { once: 'один раз', repeat: 'повторять', alarm: 'будильник' };
+
+/**
+ * Единое «Позже»: всегда от текущей минуты (не от времени напоминания) и не
+ * дальше полуночи — отложить на завтра можно свайпом «Завтра» или в окне.
+ * То же предлагают карточка «Ближайшее», окно из push и строки списка.
+ */
+export function LaterSheet({ occ, onClose, onDone }: { occ: Occurrence; onClose: () => void; onDone?: () => void }) {
+  const { now } = useApp();
+  const rem = useReminderActions();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const left = 24 * 60 - 1 - nowMin;
+  const evening = 20 * 60 - nowMin;
+  const options: [string, number][] = [
+    ['Через 15 минут', 15],
+    ['Через 30 минут', 30],
+    ['Через час', 60],
+    ['Через 3 часа', 180],
+    ...(evening > 180 ? ([['Вечером, в 20:00', evening]] as [string, number][]) : []),
+  ];
+  const fits = options.filter(([, m]) => m <= left);
+  return (
+    <Sheet title="Напомнить позже" onClose={onClose}>
+      <div className="later-list">
+        <p className="later-what">{occ.reminder.title}</p>
+        {fits.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>До полуночи меньше 15 минут — перенесите на завтра.</p>}
+        {fits.map(([label, m]) => (
+          <button
+            key={m}
+            type="button"
+            className="btn btn-ghost later-opt"
+            onClick={() => {
+              rem.snooze(occ, m);
+              onClose();
+              onDone?.();
+            }}
+          >
+            <Icon name="clock" size={18} />
+            <span style={{ flex: 1, textAlign: 'left' }}>{label}</span>
+            <span className="mono" style={{ color: 'var(--muted)' }}>
+              {hm(nowMin + m)}
+            </span>
+          </button>
+        ))}
+      </div>
+    </Sheet>
   );
 }
 
@@ -398,6 +430,7 @@ function TasksClock() {
 function NextCard({ groups }: { groups: Group[] }) {
   const { now } = useApp();
   const rem = useReminderActions();
+  const [later, setLater] = useState(false);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const rows = (groups.find((g) => g.id === 'today')?.rows ?? []).filter((r): r is Extract<Row, { kind: 'rem' }> => r.kind === 'rem' && !r.occ.done && minutesOf(r.time) >= nowMin);
   const next = rows[0];
@@ -407,9 +440,9 @@ function NextCard({ groups }: { groups: Group[] }) {
   const r = next.occ.reminder;
   const list = r.checklist_id ? r.checklist_id : null;
   return (
-    <section className="next-card" aria-label="Следующее">
+    <section className="next-card" aria-label="Ближайшее напоминание">
       <div className="next-top">
-        <span>Следующее</span>
+        <span>Ближайшее</span>
         <span className="mono">
           {inText} · {next.time}
         </span>
@@ -427,10 +460,11 @@ function NextCard({ groups }: { groups: Group[] }) {
         <button type="button" className="next-done" onClick={() => rem.done(r, next.occ.slot, true)}>
           Сделано
         </button>
-        <button type="button" className="next-later" onClick={() => rem.snooze(next.occ, minutesOf(next.time) + 60 - nowMin)}>
-          +1 час
+        <button type="button" className="next-later" onClick={() => setLater(true)}>
+          Позже
         </button>
       </div>
+      {later && <LaterSheet occ={next.occ} onClose={() => setLater(false)} />}
     </section>
   );
 }
@@ -439,8 +473,9 @@ function NextCard({ groups }: { groups: Group[] }) {
  * Строка «Добавить» над списком: Enter — и дело записано. «завтра в 10»,
  * «в пятницу», «15.12 9:30» в тексте делают напоминание. Подробности — в окне.
  */
-function QuickLine() {
+function QuickLine({ onMore }: { onMore: (t: { title: string; day?: string; time?: string; kind: 'task' | 'rem' }) => void }) {
   const { data, reload, toast, now } = useApp();
+  const level = data.alarms_on ? 'alarm' : 'repeat';
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const today = localDay(now);
@@ -451,10 +486,10 @@ function QuickLine() {
     setBusy(true);
     try {
       if (preview.kind === 'task') await api('tasks', 'POST', { title: preview.title.slice(0, 200) });
-      else await api('reminders', 'POST', { title: preview.title.slice(0, 120), times: [preview.time], rule: { kind: 'once', date: preview.date } });
+      else await api('reminders', 'POST', { title: preview.title.slice(0, 120), times: [preview.time], rule: { kind: 'once', date: preview.date }, alert: level });
       setText('');
       await reload();
-      toast(preview.kind === 'task' ? 'Добавлено' : `Напомню ${shortDate(preview.date, today)} в ${preview.time}`);
+      toast(preview.kind === 'task' ? 'Дело во «Входящих»' : `Напомню ${shortDate(preview.date, today)} в ${preview.time}`);
     } catch (err) {
       toast((err as Error).message);
     } finally {
@@ -469,7 +504,19 @@ function QuickLine() {
       <input id="quick-task" className="field" placeholder="Добавить… «завтра в 10» — станет напоминанием" value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="done" />
       {preview && (
         <span className="quick-hint">
-          {preview.kind === 'task' ? 'Задача без даты' : `Напоминание: ${shortDate(preview.date, today)} в ${preview.time}`} · Enter
+          <span>
+            {preview.kind === 'task' ? 'Дело во «Входящие»' : `Напоминание ${shortDate(preview.date, today)} в ${preview.time} · ${ALERT_SHORT[level]}`} · Enter
+          </span>
+          <button
+            type="button"
+            className="td-link"
+            onClick={() => {
+              onMore(preview.kind === 'task' ? { kind: 'task', title: preview.title } : { kind: 'rem', title: preview.title, day: preview.date, time: preview.time });
+              setText('');
+            }}
+          >
+            Подробнее
+          </button>
         </span>
       )}
     </form>
@@ -566,6 +613,7 @@ function PushFocus({ onClose }: { onClose: () => void }) {
   const { data, now, toast } = useApp();
   const params = useSearchParams();
   const rem = useReminderActions();
+  const [later, setLater] = useState(false);
   const today = localDay(now);
   const todays = occurrencesOn(data.reminders, today, new Set(data.done), data.snoozed);
   const id = params.get('focus');
@@ -607,23 +655,11 @@ function PushFocus({ onClose }: { onClose: () => void }) {
                 <Icon name="check" size={22} />
                 Сделано
               </button>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {[15, 60].map((m) => (
-                  <button
-                    key={m}
-                    className="btn btn-ghost"
-                    type="button"
-                    style={{ flex: 1 }}
-                    onClick={() => {
-                      rem.snooze(focus, m);
-                      onClose();
-                    }}
-                  >
-                    <Icon name="clock" size={18} />
-                    {m < 60 ? `Через ${m} мин` : 'Через час'}
-                  </button>
-                ))}
-              </div>
+              <button className="btn btn-ghost" type="button" onClick={() => setLater(true)}>
+                <Icon name="clock" size={18} />
+                Позже
+              </button>
+              {later && <LaterSheet occ={focus} onClose={() => setLater(false)} onDone={onClose} />}
             </>
           )}
         </div>
@@ -663,14 +699,61 @@ function useDueToasts() {
   }, [now]);
 }
 
-// ---------------------------------------------------------------- экран
+// ---------------------------------------------------------------- напоминание с выключателем
 
 /**
- * «Задачи»: с напоминанием — по дням (просрочено, сегодня, завтра, позже),
- * без напоминания — списком, важные сверху (src/lib/timeline.ts). Сверху —
- * фильтры по метке и важности (запоминаются), сбоку — календарь (на
- * телефоне — лента недели): нажали день — видно задачи этого дня.
- * Добавить — одной кнопкой: окно TaskDialog.
+ * Напоминание как будильник: крупное время, название, «когда · как звучит» и
+ * выключатель. Выключенное не звонит и не просрочивается — лежит серым, пока
+ * не включите (или не удалите в окне).
+ */
+function RemSwitchRow({ r, onOpen }: { r: Reminder; onOpen: (r: Reminder) => void }) {
+  const { mutate, toast, now } = useApp();
+  const today = localDay(now);
+  const on = r.enabled;
+  const toggle = () => {
+    const flip = (v: boolean) =>
+      mutate(
+        (d) => {
+          const all = [...d.reminders, ...(d.remindersOff ?? [])].map((x) => (x.id === r.id ? { ...x, enabled: v } : x));
+          return { ...d, reminders: all.filter((x) => x.enabled), remindersOff: all.filter((x) => !x.enabled) };
+        },
+        () => api(`reminders/${r.id}`, 'PATCH', { enabled: v }),
+      );
+    haptic();
+    flip(!on);
+    toast(on ? `Выключено: «${r.title}» — не будет напоминать` : `Включено: «${r.title}»`, () => flip(on));
+  };
+  const when = r.rule.kind === 'once' ? shortDate(r.rule.date, today) : describe(r.rule);
+  return (
+    <div className="rem-alarm" data-off={!on || undefined}>
+      <button type="button" className="rem-alarm-open" onClick={() => onOpen(r)}>
+        <span className="mono rem-alarm-time">{r.times.join(' · ')}</span>
+        <span className="rem-alarm-t">
+          <b>{r.title}</b>
+          <small>
+            {when} · {on ? ALERT_SHORT[r.alert] : 'выключено'}
+          </small>
+        </span>
+      </button>
+      <label className="rem-sw">
+        <input type="checkbox" role="switch" checked={on} onChange={toggle} aria-label={`Напоминать: ${r.title}`} />
+        <span aria-hidden="true" />
+      </label>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- экран
+
+type Tab = 'tasks' | 'rem';
+
+/**
+ * «Дела» — две разные вещи на двух вкладках:
+ *   Дела        — без времени: план на сегодня (у каждого свой, утром
+ *                 пустой), входящие, «когда-нибудь»;
+ *   Напоминания — по времени: ближайшее, по дням, повторяющиеся, выключенные.
+ * Одно в другое — явно (окно, свайп «В дела»), с той же историей отметок.
+ * Данные устроены так, что можно перейти и к «одному делу» (вариант «Б»).
  */
 export default function Tasks() {
   const { data, now } = useApp();
@@ -678,6 +761,7 @@ export default function Tasks() {
   const params = useSearchParams();
   const phone = useIsPhone();
   const today = localDay(now);
+  const tab: Tab = params.get('tab') === 'rem' ? 'rem' : 'tasks';
   const [dialog, setDialog] = useState<DialogTarget>(null);
   const [day, setDay] = useState<string | null>(null);
   const [filter, setFilterState] = useState<Filter>({ tag: null, prio: 0 });
@@ -710,21 +794,30 @@ export default function Tasks() {
     }
   };
 
-  // Пришли из поиска, с Главной или по старым ссылкам: ?open=<задача>,
-  // ?edit=<напоминание>, ?new=1[&date=…&time=…&title=…].
+  // Пришли из поиска, с Главной, из Telegram: ?open=<id> или ?edit=<id> —
+  // дело или напоминание, всё равно (раньше ?open= с напоминанием не открывался);
+  // ?new=1[&kind=task|rem&date=…&time=…&title=…].
   useEffect(() => {
-    const open = params.get('open');
-    const edit = params.get('edit');
-    const t = open ? data.tasks.find((x) => x.id === open) : null;
-    const r = edit ? data.reminders.find((x) => x.id === edit) : null;
+    const id = params.get('open') ?? params.get('edit');
+    const t = id ? data.tasks.find((x) => x.id === id) : null;
+    const r = id ? data.reminders.find((x) => x.id === id) ?? data.remindersOff?.find((x) => x.id === id) : null;
     if (t) setDialog({ task: t });
     else if (r) setDialog({ reminder: r });
-    else if (params.get('new')) setDialog({ day: params.get('date') ?? undefined, time: params.get('time') ?? undefined, title: params.get('title') ?? undefined });
+    else if (params.get('new')) {
+      const k = params.get('kind');
+      setDialog({ day: params.get('date') ?? undefined, time: params.get('time') ?? undefined, title: params.get('title') ?? undefined, kind: k === 'task' || k === 'rem' ? k : undefined });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
   const closeDialog = () => {
+    const was = dialog;
     setDialog(null);
-    if (params.get('open') || params.get('edit') || params.get('new')) router.replace('/tasks');
+    if (params.get('open') || params.get('edit') || params.get('new')) router.replace(`/tasks?tab=${was && 'reminder' in was ? 'rem' : was && 'task' in was ? 'tasks' : tab}`);
+  };
+  const go = (t: Tab) => {
+    if (t === tab) return;
+    haptic();
+    router.replace(`/tasks?tab=${t}`, { scroll: false });
   };
 
   const tags = knownTags(data.tags, data.tasks, data.reminders);
@@ -741,16 +834,21 @@ export default function Tasks() {
     (!tag || x.tags.includes(tag)) && x.priority >= prio && (!mine || isMine(x, me));
   const tasks = data.tasks.filter(pass);
   const reminders = data.reminders.filter(pass);
+  const remindersOff = (data.remindersOff ?? []).filter(pass);
   const doneSet = useMemo(() => new Set(data.done), [data.done]);
   const groups = timeline(tasks, reminders, today, doneSet, data.snoozed);
+  const group = (id: Group['id']) => groups.find((g) => g.id === id)?.rows ?? [];
   const dots = (d: string) => agendaFor(d, reminders, today, doneSet);
-  // Отмеченное сегодня — и задачи, и напоминания — уходит в свёрнутый блок «Сделано».
+  // Отмеченное сегодня уходит в свёрнутый блок «Сделано» своей вкладки.
   const doneToday = tasks.filter((t) => data.tasksDoneToday.includes(t.id) && t.done_at);
-  const doneRems = (groups.find((g) => g.id === 'today')?.rows ?? []).filter((r) => r.kind === 'rem' && r.occ.done);
-  const doneCount = doneToday.length + doneRems.length;
-  const openGroups = groups.map((g) => (g.id === 'today' ? { ...g, rows: g.rows.filter((r) => !(r.kind === 'rem' && r.occ.done)) } : g)).filter((g) => g.rows.length > 0);
+  const doneRems = group('today').filter((r) => r.kind === 'rem' && r.occ.done);
+  const remGroups = groups
+    .filter((g) => g.id === 'overdue' || g.id === 'today' || g.id === 'tomorrow' || g.id === 'later')
+    .map((g) => (g.id === 'today' ? { ...g, rows: g.rows.filter((r) => !(r.kind === 'rem' && r.occ.done)) } : g))
+    .filter((g) => g.rows.length > 0);
+  const repeating = reminders.filter((r) => r.rule.kind !== 'once');
   const moves = useDateMoves();
-  const overdueRems = [...new Map((groups.find((g) => g.id === 'overdue')?.rows ?? []).flatMap((r) => (r.kind === 'rem' ? [[r.occ.reminder.id, r.occ.reminder] as const] : []))).values()];
+  const overdueRems = [...new Map(group('overdue').flatMap((r) => (r.kind === 'rem' ? [[r.occ.reminder.id, r.occ.reminder] as const] : []))).values()];
   const filtered = !!tag || prio > 0 || mine;
   // Праздник «день закрыт» — по всем делам дня, а не по отфильтрованным.
   const leftAll = leftToday(timeline(data.tasks, data.reminders, today, doneSet, data.snoozed));
@@ -764,14 +862,23 @@ export default function Tasks() {
       <ReminderRow key={r.key} occ={r.occ} date={r.date} time={r.time} onOpen={open} overdue={overdue} hideDate={hideDate} />
     );
 
-  // Выбранный в календаре день: его задачи с напоминанием (сегодня — с галочками).
+  // Выбранный в календаре день: его напоминания (сегодня — с галочками).
   const dayRows = (d: string): Row[] => {
-    if (d === today) return groups.find((g) => g.id === 'today')?.rows ?? [];
+    if (d === today) return group('today');
     return agendaFor(d, reminders, today).map((i) => {
       const r = reminders.find((x) => x.id === i.id)!;
       return { kind: 'rem', key: i.key, occ: { reminder: r, slot: i.time, key: occurrenceKey(r.id, i.time), done: false, snoozedTo: null }, date: d, time: i.time };
     });
   };
+
+  const resetFilter = (
+    <p style={{ margin: 0, color: 'var(--muted)' }}>
+      По этому фильтру ничего нет.{' '}
+      <button className="add-line" type="button" style={{ display: 'inline', padding: 0 }} onClick={() => setFilter({ tag: null, prio: 0 })}>
+        Сбросить фильтр
+      </button>
+    </p>
+  );
 
   const filters = (useTags || usePrio || useMine) && (
     <div className="task-filters" data-tour="tasks-filters">
@@ -814,20 +921,87 @@ export default function Tasks() {
     </div>
   );
 
+  const groupHead = (id: string, title: string, n: number, extra?: React.ReactNode, tone?: 'danger') => (
+    <div className="day-head">
+      <h2 className="group-title day-title" id={`g-${id}`} data-tone={tone}>
+        {title}
+        <span className="day-count">{n}</span>
+      </h2>
+      {extra}
+    </div>
+  );
+
+  // ---- вкладка «Дела»
+  const plan = group('plan');
+  const inbox = group('inbox');
+  const later = group('someday');
+  const tasksList = (
+    <div className="day-groups">
+      {plan.length + inbox.length + later.length + doneToday.length === 0 ? (
+        filtered ? (
+          resetFilter
+        ) : (
+          <Empty icon="tasks" title="Дел нет — можно выдохнуть" action="Записать дело" onAction={() => setDialog({ kind: 'task' })} />
+        )
+      ) : (
+        <>
+          <section aria-labelledby="g-plan">
+            {groupHead('plan', 'План на сегодня', plan.length)}
+            {plan.length ? (
+              <div className="rows-card">{plan.map((r) => row(r))}</div>
+            ) : (
+              <p className="plan-empty">{inbox.length ? 'Пока пусто. Возьмите дела из «Входящих» — кнопкой «На сегодня».' : doneToday.length ? 'Всё из плана сделано.' : 'Пока пусто.'}</p>
+            )}
+          </section>
+          {inbox.length > 0 && (
+            <section aria-labelledby="g-inbox">
+              {groupHead('inbox', 'Входящие', inbox.length)}
+              <div className="rows-card">{inbox.map((r) => row(r))}</div>
+            </section>
+          )}
+          {later.length > 0 && (
+            // «Когда-нибудь» — свёрнуто; раскрыли — запомним.
+            <details className="someday" open={someday} onToggle={(e) => setSomeday((e.currentTarget as HTMLDetailsElement).open)}>
+              <summary className="group-title day-title">
+                Когда-нибудь
+                <span className="day-count">{later.length}</span>
+              </summary>
+              <div className="rows-card">{later.map((r) => row(r))}</div>
+            </details>
+          )}
+          {doneToday.length > 0 && (
+            <details className="done-block">
+              <summary>
+                <Icon name="check" size={16} />
+                Сделано сегодня · {doneToday.length}
+              </summary>
+              <div className="rows-card">
+                {sortTasks(doneToday).map((t) => (
+                  <TaskRow key={t.id} task={t} dash />
+                ))}
+              </div>
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  // ---- вкладка «Напоминания»
   const rowsOfDay = day ? dayRows(day) : [];
-  const list = day ? (
+  const remsList = day ? (
     <section aria-labelledby="day-head">
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <h2 className="group-title day-title" id="day-head" style={{ flex: 1 }}>
           {dayHead(day, today)}
         </h2>
         {day >= today && (
-          <button className="btn btn-ghost" type="button" style={{ minHeight: 36, padding: '4px 10px' }} onClick={() => setDialog({ day })}>
+          <button className="btn btn-ghost" type="button" style={{ minHeight: 36, padding: '4px 10px' }} onClick={() => setDialog({ day, kind: 'rem' })}>
             <Icon name="plus" size={16} />
             На этот день
           </button>
         )}
-        <button className="icon-btn bare" type="button" aria-label="Показать все задачи" title="Все задачи" onClick={() => setDay(null)}>
+        <button className="icon-btn bare" type="button" aria-label="Показать все напоминания" title="Все напоминания" onClick={() => setDay(null)}>
           <Icon name="x" size={18} />
         </button>
       </div>
@@ -836,31 +1010,12 @@ export default function Tasks() {
     </section>
   ) : (
     <div className="day-groups">
-      {openGroups.length === 0 &&
-        doneCount === 0 &&
-        (filtered ? (
-          <p style={{ margin: 0, color: 'var(--muted)' }}>
-            По этому фильтру задач нет.{' '}
-            <button className="add-line" type="button" style={{ display: 'inline', padding: 0 }} onClick={() => setFilter({ tag: null, prio: 0 })}>
-              Сбросить фильтр
-            </button>
-          </p>
-        ) : (
-          <Empty icon="tasks" title="Задач нет — можно выдохнуть" action="Добавить задачу" onAction={() => setDialog({})} />
-        ))}
-      {openGroups.length === 0 && doneCount > 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>Всё на сегодня сделано.</p>}
-      {openGroups.map((g) =>
-        g.id === 'none' && openGroups.length > 1 ? (
-          // «Когда-нибудь» — свёрнуто, когда есть дела по дням; раскрыли — запомним.
-          <details key={g.id} className="someday" open={someday} onToggle={(e) => setSomeday((e.currentTarget as HTMLDetailsElement).open)}>
-            <summary className="group-title day-title">
-              {g.title}
-              <span className="day-count">{g.rows.length}</span>
-            </summary>
-            <div className="rows-card">{g.rows.map((r) => row(r))}</div>
-          </details>
-        ) : phone && g.id === 'later' ? (
-          // «Скоро» на телефоне — таблеткой, как «Когда-нибудь»: раскрыли и видно.
+      {remGroups.length + doneRems.length + repeating.length + remindersOff.length === 0 &&
+        (filtered ? resetFilter : <Empty icon="bell" title="Напоминаний нет" action="Добавить напоминание" onAction={() => setDialog({ kind: 'rem', day: today })} />)}
+      {remGroups.length === 0 && doneRems.length > 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>На сегодня всё отмечено.</p>}
+      {remGroups.map((g) =>
+        phone && g.id === 'later' ? (
+          // «Скоро» на телефоне — свёрнуто: раскрыли и видно.
           <details key={g.id} className="someday">
             <summary className="group-title day-title">
               {g.title}
@@ -869,36 +1024,51 @@ export default function Tasks() {
             <div className="rows-card">{g.rows.map((r) => row(r))}</div>
           </details>
         ) : (
-        <section key={g.id} aria-labelledby={`g-${g.id}`}>
-          <div className="day-head">
-            <h2 className="group-title day-title" id={`g-${g.id}`} data-tone={g.id === 'overdue' ? 'danger' : undefined}>
-              {g.title}
-              <span className="day-count">{g.rows.length}</span>
-            </h2>
-            {g.id === 'overdue' && overdueRems.length > 0 && (
-              <button className="btn btn-ghost day-action" type="button" onClick={() => moves.remsToday(overdueRems)}>
-                <Icon name="calendar" size={16} />
-                Всё на сегодня
-              </button>
+          <section key={g.id} aria-labelledby={`g-${g.id}`}>
+            {groupHead(
+              g.id,
+              g.title,
+              g.rows.length,
+              g.id === 'overdue' && overdueRems.length > 0 && (
+                <button className="btn btn-ghost day-action" type="button" onClick={() => moves.remsToday(overdueRems)}>
+                  <Icon name="calendar" size={16} />
+                  Всё на сегодня
+                </button>
+              ),
+              g.id === 'overdue' ? 'danger' : undefined,
             )}
-          </div>
-          <div className={`rows-card${g.id === 'overdue' ? ' overdue' : ''}`}>{g.rows.map((r) => row(r, g.id === 'overdue'))}</div>
-        </section>
+            <div className={`rows-card${g.id === 'overdue' ? ' overdue' : ''}`}>{g.rows.map((r) => row(r, g.id === 'overdue'))}</div>
+          </section>
         ),
       )}
-      {doneCount > 0 && (
+      {doneRems.length > 0 && (
         <details className="done-block">
           <summary>
             <Icon name="check" size={16} />
-            Сделано сегодня · {doneCount}
+            Отмечено сегодня · {doneRems.length}
           </summary>
+          <div className="rows-card">{doneRems.map((r) => row(r))}</div>
+        </details>
+      )}
+      {repeating.length > 0 && (
+        <section aria-labelledby="g-repeat">
+          {groupHead('repeat', 'Повторяются', repeating.length)}
           <div className="rows-card">
-            {doneRems.map((r) => row(r))}
-            {sortTasks(doneToday).map((t) => (
-              <TaskRow key={t.id} task={t} dash />
+            {repeating.map((r) => (
+              <RemSwitchRow key={r.id} r={r} onOpen={open} />
             ))}
           </div>
-        </details>
+        </section>
+      )}
+      {remindersOff.length > 0 && (
+        <section aria-labelledby="g-off">
+          {groupHead('off', 'Выключены', remindersOff.length)}
+          <div className="rows-card">
+            {remindersOff.map((r) => (
+              <RemSwitchRow key={r.id} r={r} onOpen={open} />
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );
@@ -906,24 +1076,42 @@ export default function Tasks() {
   const pickDay = (d: string) => setDay(d === day ? null : d);
   const vac = (d: string) => vacationOn(data.vacations.list, d);
   const onVacation = vac(today);
+  const add = () => setDialog(tab === 'rem' ? { kind: 'rem', day: day && day >= today ? day : today } : { kind: 'task' });
+  const more = (t: { title: string; day?: string; time?: string; kind: 'task' | 'rem' }) => setDialog(t);
+  const nPlan = plan.length;
+  const nRem = leftAll - nPlan;
 
   return (
     <>
       <div className="page-head tasks-head">
         <h1 className="h1 display" style={{ flex: 1 }}>
-          Задачи
+          Дела
         </h1>
-        {/* На телефоне справа от заголовка — время. */}
+        {/* На телефоне справа от заголовка — время, ниже — вкладки в цветной шапке. */}
         <TasksClock />
+        {phone && <SectionTabs items={TASKS_TABS} label="Дела или напоминания" />}
         {!phone && (
-          <button className="btn btn-primary" type="button" onClick={() => setDialog(day && day >= today ? { day } : {})}>
-            <Icon name="plus" size={18} />
-            Добавить задачу
-          </button>
+          <>
+            <div className="tabs-row tasks-tabs" role="group" aria-label="Дела или напоминания">
+              <button type="button" aria-pressed={tab === 'tasks'} onClick={() => go('tasks')}>
+                Дела
+                {nPlan > 0 && <span className="badge">{nPlan}</span>}
+              </button>
+              <button type="button" aria-pressed={tab === 'rem'} onClick={() => go('rem')}>
+                <Icon name="bell" size={16} />
+                Напоминания
+                {nRem > 0 && <span className="badge">{nRem}</span>}
+              </button>
+            </div>
+            <button className="btn btn-primary" type="button" onClick={add}>
+              <Icon name="plus" size={18} />
+              {tab === 'rem' ? 'Напоминание' : 'Дело'}
+            </button>
+          </>
         )}
       </div>
 
-      <div className="tasks-layout">
+      <div className={`tasks-layout${tab === 'tasks' ? ' tasks-single' : ''}`}>
         <div className="tasks-main">
           {onVacation && (
             <Link href="/vacations" className="vac-now">
@@ -933,12 +1121,12 @@ export default function Tasks() {
               </span>
             </Link>
           )}
-          {!day && <NextCard groups={groups} />}
-          {!day && <QuickLine />}
+          {tab === 'rem' && !day && <NextCard groups={groups} />}
+          {!day && <QuickLine onMore={more} />}
           {filters}
-          {list}
+          {tab === 'tasks' ? tasksList : remsList}
           {/* Телефон: неделя свёрнута в «Календарь»; выбрали день — раскрыта. */}
-          {phone && (
+          {phone && tab === 'rem' && (
             <details className="tasks-week" open={!!day || undefined}>
               <summary>
                 <Icon name="calendar" size={16} />
@@ -948,17 +1136,17 @@ export default function Tasks() {
             </details>
           )}
         </div>
-        {!phone && (
+        {!phone && tab === 'rem' && (
           <aside className="tasks-side">
-            <section className="card" aria-label="Календарь задач">
+            <section className="card" aria-label="Календарь напоминаний">
               <WeekStrip key="month" sel={day ?? today} today={today} onPick={pickDay} dots={dots} vacation={vac} alwaysMonth />
               <p style={{ margin: 0, fontSize: 'calc(13px * var(--fs))', color: 'var(--muted)' }}>
                 {day ? (
                   <button className="add-line" type="button" style={{ padding: 0 }} onClick={() => setDay(null)}>
-                    Показать все задачи
+                    Показать все напоминания
                   </button>
                 ) : (
-                  'Точки — задачи с напоминанием. Нажмите день — покажу его задачи.'
+                  'Точки — напоминания. Нажмите день — покажу его напоминания.'
                 )}
               </p>
             </section>
@@ -966,10 +1154,10 @@ export default function Tasks() {
         )}
       </div>
 
-      {phone && <Fab label="Добавить задачу" onClick={() => setDialog(day && day >= today ? { day } : {})} />}
+      {phone && <Fab label={tab === 'rem' ? 'Добавить напоминание' : 'Записать дело'} onClick={add} />}
       {dialog && <TaskDialog key={'task' in dialog ? dialog.task.id : 'reminder' in dialog ? dialog.reminder.id : 'new'} target={dialog} onClose={closeDialog} />}
       {managing && <TagManager onClose={() => setManaging(false)} />}
-      {params.get('focus') && <PushFocus onClose={() => router.replace('/tasks')} />}
+      {params.get('focus') && <PushFocus onClose={() => router.replace('/tasks?tab=rem')} />}
     </>
   );
 }

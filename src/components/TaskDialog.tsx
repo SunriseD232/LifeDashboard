@@ -5,7 +5,9 @@ import type { QuickItem } from '@/lib/aiParse';
 import { api } from '@/lib/api';
 import { localDay } from '@/lib/dates';
 import { addDays, describe, type Rule } from '@/lib/recur';
+import { parseQuickTask } from '@/lib/quickTask';
 import { knownTags, PRIORITIES, shortDate, type Task } from '@/lib/tasks';
+import { taskPlace } from '@/lib/timeline';
 import type { Alert, Priority, Reminder } from '@/lib/types';
 import { useApp } from './AppShell';
 import Confirm from './Confirm';
@@ -15,9 +17,11 @@ import RuleEditor, { TimesField } from './RuleEditor';
 import { useModalFocus } from './useModalFocus';
 
 /**
- * Окно «Задача» — одно на создание и правку. Сразу видно только название и
- * «Когда»: без срока — просто в списке, с днём — напоминание (время
- * подставится само). Повтор, метки, важность, чек-лист, заметка — кнопками
+ * Окно — одно на дело и напоминание, на создание и правку. Сверху выбор
+ * «Дело / Напоминание»: две разные вещи. У дела — куда положить (план на
+ * сегодня, входящие, когда-нибудь), у напоминания — день, время и как
+ * звучать. Сменили вид у сохранённого — сервер переводит с тем же id и
+ * историей отметок. Повтор, метки, важность, чек-лист, заметка — кнопками
  * «+ …» под формой: пустое не занимает места, заполненное видно всегда.
  *
  * Название — одно поле. С ИИ рядом кнопка «Разобрать»: не нажали — задача
@@ -43,18 +47,22 @@ interface Draft {
   alert: Alert;
   /** Повтор через столько минут (alert ≠ 'once'). */
   nag: number;
+  /** Куда положить дело. */
+  place: Place;
 }
 
-export type DialogTarget = { task: Task } | { reminder: Reminder } | { day?: string; title?: string; time?: string } | null;
+type Place = 'plan' | 'inbox' | 'someday';
+
+export type DialogTarget = { task: Task } | { reminder: Reminder } | { day?: string; title?: string; time?: string; kind?: 'task' | 'rem' } | null;
 
 /** Необязательные части окна: появляются кнопкой «+ …» или когда заполнены. */
 type Extra = 'repeat' | 'tags' | 'priority' | 'checklist' | 'note' | 'nag';
 
 function draftOf(target: NonNullable<DialogTarget>, today: string, at: string, alarms = false): Draft {
-  const base: Draft = { kind: 'task', title: '', note: '', tags: [], priority: 0, checklist_id: '', shared: false, assignee: '', rule: { kind: 'once', date: today }, times: [at], alert: alarms ? 'alarm' : 'repeat', nag: 15 };
+  const base: Draft = { kind: 'task', title: '', note: '', tags: [], priority: 0, checklist_id: '', shared: false, assignee: '', rule: { kind: 'once', date: today }, times: [at], alert: alarms ? 'alarm' : 'repeat', nag: 15, place: 'inbox' };
   if ('task' in target) {
     const t = target.task;
-    return { ...base, title: t.title, note: t.note ?? '', tags: t.tags, priority: t.priority, checklist_id: t.checklist_id ?? '', shared: !!t.household_id, assignee: t.assignee ?? '' };
+    return { ...base, title: t.title, note: t.note ?? '', tags: t.tags, priority: t.priority, checklist_id: t.checklist_id ?? '', shared: !!t.household_id, assignee: t.assignee ?? '', place: taskPlace(t, today) };
   }
   if ('reminder' in target) {
     const r = target.reminder;
@@ -75,7 +83,7 @@ function draftOf(target: NonNullable<DialogTarget>, today: string, at: string, a
     };
   }
   const day = target.day && target.day >= today ? target.day : null;
-  return { ...base, kind: day ? 'rem' : 'task', title: target.title ?? '', rule: { kind: 'once', date: day ?? today }, times: [target.time ?? at] };
+  return { ...base, kind: target.kind ?? (day ? 'rem' : 'task'), title: target.title ?? '', rule: { kind: 'once', date: day ?? today }, times: [target.time ?? at] };
 }
 
 /** Ближайший целый час, но не раньше времени из настроек: напоминание не в прошлом. */
@@ -233,6 +241,10 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
     toast(`Теперь по умолчанию — ${t}`);
   };
 
+  // Пишут дело, а во фразе «завтра в 10» — подскажем, что это напоминание.
+  const guess = !editing && d.kind === 'task' && d.title.trim() ? parseQuickTask(d.title, today, now.getHours() * 60 + now.getMinutes(), data.settings.deadline_time) : null;
+  const suggest = guess?.kind === 'rem' ? guess : null;
+
   const filled: Record<Extra, boolean> = {
     repeat: repeating,
     tags: d.tags.length > 0,
@@ -282,7 +294,8 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
 
   const bodyOf = () => {
     const common = { title: d.title.trim().slice(0, 200), note: d.note.trim() || null, tags: d.tags, priority: d.priority, checklist_id: d.checklist_id || null, shared: d.shared, assignee: d.shared ? d.assignee || null : null };
-    return d.kind === 'task' ? common : { ...common, title: common.title.slice(0, 120), times: d.times, rule: d.rule, alert: d.alert, nag: d.alert === 'once' ? null : d.nag };
+    const place = d.place === 'plan' ? { plan: today, someday: false } : d.place === 'someday' ? { plan: null, someday: true } : { plan: null, someday: false };
+    return d.kind === 'task' ? { ...common, ...place } : { ...common, title: common.title.slice(0, 120), times: d.times, rule: d.rule, alert: d.alert, nag: d.alert === 'once' ? null : d.nag };
   };
 
   const save = async (e: React.FormEvent) => {
@@ -296,19 +309,21 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
     setBusy(true);
     const path = d.kind === 'task' ? 'tasks' : 'reminders';
     try {
-      if (editing && wasKind === d.kind) await api(`${path}/${editing.id}`, 'PATCH', bodyOf());
-      else {
-        await api(path, 'POST', bodyOf());
-        // Сменили вид — заводим заново и убираем прежнюю.
-        if (editing) await api(`${wasKind === 'task' ? 'tasks' : 'reminders'}/${editing.id}`, 'DELETE');
+      if (editing && wasKind !== d.kind) {
+        // Сменили вид — сервер переводит с тем же id и историей отметок, потом правки.
+        if (d.kind === 'rem') await api(`tasks/${editing.id}/to-reminder`, 'POST', { times: d.times, rule: d.rule, alert: d.alert, nag: d.alert === 'once' ? null : d.nag });
+        else await api(`reminders/${editing.id}/to-task`, 'POST', {});
       }
+      if (editing) await api(`${path}/${editing.id}`, 'PATCH', bodyOf());
+      else await api(path, 'POST', bodyOf());
       const more = extras.filter((x) => x.on).map((x) => x.item);
       if (more.length) await saveQuickItems(more);
       await reload();
+      const placeName = d.place === 'plan' ? 'в плане на сегодня' : d.place === 'someday' ? 'в «Когда-нибудь»' : 'во «Входящих»';
       toast(
-        editing
-          ? 'Задача сохранена'
-          : `${d.kind === 'rem' ? `Напомню ${d.rule.kind === 'once' ? `${shortDate(d.rule.date, today)} в ${d.times[0]}` : `в ${d.times[0]}`}` : 'Задача добавлена'}${more.length ? ` (и ещё ${more.length})` : ''}`,
+        editing && wasKind === d.kind
+          ? 'Сохранено'
+          : `${d.kind === 'rem' ? `Напомню ${d.rule.kind === 'once' ? `${shortDate(d.rule.date, today)} в ${d.times[0]}` : `в ${d.times[0]}`}` : `Дело ${placeName}`}${more.length ? ` (и ещё ${more.length})` : ''}`,
       );
       onClose();
     } catch (err) {
@@ -336,7 +351,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
   const confirmEl = confirm && editing && (
       <Confirm
         title={`Удалить «${editing.title}»?`}
-        text={r && r.rule.kind !== 'once' ? `Повтор «${describe(r.rule)}» удалится целиком, со всеми отметками.` : 'Задача удалится насовсем.'}
+        text={r && r.rule.kind !== 'once' ? `Повтор «${describe(r.rule)}» удалится целиком, со всеми отметками.` : 'Удалится насовсем, вместе с историей отметок.'}
         action="Удалить"
         onCancel={() => setConfirm(false)}
         onConfirm={remove}
@@ -402,14 +417,42 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
         </div>
       )
 ;
-  const whenFld = !repeating &&
+  const placeFld = d.kind === 'task' && (
+    <fieldset className="td-when">
+      <legend className="label">Куда</legend>
+      <div className="td-chips">
+        {(
+          [
+            ['plan', 'На сегодня'],
+            ['inbox', 'Во входящие'],
+            ['someday', 'Когда-нибудь'],
+          ] as [Place, string][]
+        ).map(([id, label]) => (
+          <button key={id} type="button" className="chip" aria-pressed={d.place === id} onClick={() => set({ place: id })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {suggest && (
+        <button
+          type="button"
+          className="td-suggest"
+          onClick={() => {
+            set({ kind: 'rem', title: suggest.title, rule: { kind: 'once', date: suggest.date }, times: [suggest.time] });
+            setTimeTouched(true);
+          }}
+        >
+          <Icon name="bell" size={14} />
+          Похоже на напоминание: {shortDate(suggest.date, today)} в {suggest.time}. Сделать напоминанием?
+        </button>
+      )}
+    </fieldset>
+  );
+  const whenFld = d.kind === 'task' ? placeFld : !repeating &&
       !repeating && (
         <fieldset className="td-when" disabled={foreignTask}>
           <legend className="label">Когда</legend>
           <div className="td-chips">
-            <button type="button" className="chip" aria-pressed={!onceDate} disabled={foreign} onClick={() => when(null)}>
-              Без срока
-            </button>
             <button
               type="button"
               className="chip"
@@ -589,7 +632,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
   const addChips = (
     <AddChips
       items={[
-        !phone && !repeating && !foreign && { id: 'repeat', label: 'Повтор' },
+        !phone && d.kind === 'rem' && !repeating && !foreign && { id: 'repeat', label: 'Повтор' },
         !shown('tags') && { id: 'tags', label: 'Метка' },
         !phone && !shown('priority') && { id: 'priority', label: 'Важность' },
         !shown('checklist') && data.checklists.length > 0 && { id: 'checklist', label: 'Чек-лист' },
@@ -627,6 +670,18 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
       </div>
   );
 
+  // Две разные вещи — выбор вида первым. Чужое общее перевести нельзя (сервер не даст).
+  const kindFld = (
+    <div className="td-kind" role="group" aria-label="Дело или напоминание">
+      <button type="button" aria-pressed={d.kind === 'task'} disabled={foreign && wasKind !== 'task'} onClick={() => d.kind !== 'task' && when(null)}>
+        Дело
+      </button>
+      <button type="button" aria-pressed={d.kind === 'rem'} disabled={foreign && wasKind !== 'rem'} onClick={() => d.kind !== 'rem' && when(today)}>
+        Напоминание
+      </button>
+    </div>
+  );
+
   // Телефон (макет 14): цветная шапка с видом дела, названием и «Когда», ниже — белые карточки.
   const fields = phone ? (
     <>
@@ -635,14 +690,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
           <button type="button" className="td-back" aria-label="Назад" onClick={onClose}>
             <Icon name="back" size={18} />
           </button>
-          {!repeating && <div className="td-kind" role="group" aria-label="Вид дела">
-            <button type="button" aria-pressed={d.kind === 'task'} disabled={foreign} onClick={() => when(null)}>
-              Без даты
-            </button>
-            <button type="button" aria-pressed={d.kind === 'rem'} disabled={foreignTask} onClick={() => d.kind !== 'rem' && when(today)}>
-              С напоминанием
-            </button>
-          </div>}
+          {kindFld}
         </div>
         {titleFld}
         {whenFld}
@@ -651,10 +699,10 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
         {aiFld}
         {alertFld}
         <div className="td-rows">
-          <button type="button" className="td-rowbtn" disabled={foreign} onClick={() => !repeating && addExtra('repeat')}>
+          {d.kind === 'rem' && <button type="button" className="td-rowbtn" disabled={foreign} onClick={() => !repeating && addExtra('repeat')}>
             <span>Повтор</span>
             <span className="td-val">{repeating ? describe(d.rule) : 'не повторять'} ›</span>
-          </button>
+          </button>}
           <button type="button" className="td-rowbtn" onClick={() => !shown('priority') && addExtra('priority')}>
             <span>Важность</span>
             <span className="td-val">{d.priority ? PRIORITIES[d.priority].label.toLowerCase() : 'обычная'} ›</span>
@@ -675,6 +723,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
     </>
   ) : (
     <>
+      {kindFld}
       {titleFld}
       {aiFld}
       {whenFld}
@@ -687,7 +736,7 @@ export default function TaskDialog({ target, onClose }: { target: NonNullable<Di
     </>
   );
 
-  const title = editing ? 'Задача' : 'Новая задача';
+  const title = editing ? (d.kind === 'rem' ? 'Напоминание' : 'Дело') : d.kind === 'rem' ? 'Новое напоминание' : 'Новое дело';
   if (phone) {
     return (
       <>

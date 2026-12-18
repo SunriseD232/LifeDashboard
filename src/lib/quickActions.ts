@@ -22,7 +22,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
   { id: 'new-op', label: 'Записать трату', also: 'трата траты расход операция покупка добавить деньги', icon: 'wallet', href: '/money?new=op', money: true, top: true },
   { id: 'vacation', label: 'Отпуска', also: 'отпуск каникулы выходные календарь', icon: 'suitcase', href: '/vacations', top: true },
   { id: 'review', label: 'Итог дня', also: 'перенести несделанное просрочено завтра', icon: 'calendar', href: '/review' },
-  { id: 'tasks', label: 'Задачи', also: 'дела список календарь', icon: 'tasks', href: '/tasks' },
+  { id: 'tasks', label: 'Дела', also: 'задачи напоминания список календарь', icon: 'tasks', href: '/tasks' },
   { id: 'notes', label: 'Заметки', also: 'записи текст', icon: 'note', href: '/notes' },
   { id: 'lists', label: 'Чек-листы', also: 'списки покупки', icon: 'list', href: '/lists' },
   { id: 'kitchen', label: 'Кухня', also: 'рецепты продукты еда', icon: 'pot', href: '/kitchen' },

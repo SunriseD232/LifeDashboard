@@ -516,11 +516,13 @@ function TodayTile({ wide }: { wide: boolean }) {
   const dots = (d: string) => agendaFor(d, data.reminders, today, doneSet);
   const groups = timeline(data.tasks, data.reminders, today, doneSet, data.snoozed);
   const left = leftToday(groups);
-  const rows: Row[] = [...(groups.find((g) => g.id === 'overdue')?.rows ?? []), ...(groups.find((g) => g.id === 'today')?.rows ?? [])].filter((r) => (r.kind === 'rem' ? !r.occ.done : !r.task.done_at));
-  // Дел на день мало — добавим важные задачи без срока.
-  const extra = (groups.find((g) => g.id === 'none')?.rows ?? []).filter((r) => r.kind === 'task' && !r.task.done_at).sort((a, b) => (b.kind === 'task' ? b.task.priority : 0) - (a.kind === 'task' ? a.task.priority : 0));
-  const shown = [...rows, ...extra].slice(0, phone || !wide ? 3 : 4);
-  const more = rows.length + extra.length - shown.length;
+  const rowsOf = (id: string) => groups.find((g) => g.id === id)?.rows ?? [];
+  // На день — просроченное, план дня и напоминания сегодня. «Входящие» сюда
+  // не лезут: их разбирают в «Делах» (кнопкой «На сегодня»).
+  const rows: Row[] = [...rowsOf('overdue'), ...rowsOf('plan'), ...rowsOf('today')].filter((r) => (r.kind === 'rem' ? !r.occ.done : !r.task.done_at));
+  const inbox = rowsOf('inbox').length;
+  const shown = rows.slice(0, phone || !wide ? 3 : 4);
+  const more = rows.length - shown.length;
   const doneToday = data.done.length + data.tasksDoneToday.length;
   const total = left + doneToday;
   const tasks = useTaskActions();
@@ -572,7 +574,7 @@ function TodayTile({ wide }: { wide: boolean }) {
       </div>
       {day === today ? (
         <>
-          {!shown.length && <p className="hub-sub" style={{ margin: '6px 0 0' }}>На сегодня дел нет. Нажмите «+» внизу, чтобы записать.</p>}
+          {!shown.length && <p className="hub-sub" style={{ margin: '6px 0 0' }}>{inbox ? 'План на сегодня пуст.' : 'На сегодня дел нет. Нажмите «+» внизу, чтобы записать.'}</p>}
           {shown.map((r) => {
             const title = r.kind === 'task' ? r.task.title : r.occ.reminder.title;
             const note = r.kind === 'task' ? r.task.note : r.occ.reminder.note;
@@ -591,7 +593,7 @@ function TodayTile({ wide }: { wide: boolean }) {
                     leave(e.currentTarget.closest('.hub-task'), () => (r.kind === 'task' ? tasks.complete(r.task) : rem.done(r.occ.reminder, r.occ.slot, true)));
                   }}
                 />
-                <Link className="hub-tt" href={`/tasks?open=${id}`}>
+                <Link className="hub-tt" href={r.kind === 'task' ? `/tasks?tab=tasks&open=${id}` : `/tasks?tab=rem&edit=${id}`}>
                   <b>{title}</b>
                   {meta && <small>{meta}</small>}
                 </Link>
@@ -614,6 +616,11 @@ function TodayTile({ wide }: { wide: boolean }) {
           {more > 0 && (
             <Link className="hub-more" href="/tasks">
               Ещё {plural(more, 'дело', 'дела', 'дел')}
+            </Link>
+          )}
+          {inbox > 0 && rowsOf('plan').length === 0 && (
+            <Link className="hub-more" href="/tasks?tab=tasks">
+              Во «Входящих» {plural(inbox, 'дело', 'дела', 'дел')} — выбрать на сегодня
             </Link>
           )}
         </>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import { arrange, HELP, HOME, type NavPref, type Section } from '@/lib/nav';
-import { activeIndex, GYM_BAR, KITCHEN_BAR, MONEY_BAR, MONEY_HOME, type BarItem } from '@/lib/superapp';
+import { activeIndex, GYM_BAR, KITCHEN_BAR, MONEY_BAR, MONEY_HOME, TASKS_BAR, type BarItem } from '@/lib/superapp';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
 
@@ -13,6 +13,7 @@ const MONEY_MORE: BarItem = { href: '/money/settings', label: 'Ещё', icon: 'd
 export const SUBTABS: Record<string, BarItem[]> = {
   '/kitchen': KITCHEN_BAR.slice(1),
   '/workouts': GYM_BAR.slice(1),
+  '/tasks': TASKS_BAR.slice(1),
   '/money': [...MONEY_BAR.slice(1), MONEY_MORE],
 };
 

@@ -54,10 +54,18 @@ export const GYM_BAR: BarItem[] = [
   { href: '/workouts?tab=progress', label: 'Прогресс', icon: 'chart' },
 ];
 
+/** «Дела»: две разные вещи — дела без времени и напоминания по времени (вкладки ?tab=). */
+export const TASKS_BAR: BarItem[] = [
+  HUB_ITEM,
+  { href: '/tasks?tab=tasks', label: 'Дела', icon: 'tasks', dflt: true },
+  { href: '/tasks?tab=rem', label: 'Напоминания', icon: 'bell' },
+];
+
 /** Вкладки разделов без «Главной» — в шапке раздела (SectionTabs) и в меню «☰». */
 export const MONEY_TABS = MONEY_BAR.slice(1);
 export const KITCHEN_TABS = KITCHEN_BAR.slice(1);
 export const GYM_TABS = GYM_BAR.slice(1);
+export const TASKS_TABS = TASKS_BAR.slice(1);
 
 export const MORE_ITEM: BarItem = { href: '/more', label: 'Ещё', icon: 'dots' };
 
