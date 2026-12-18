@@ -125,11 +125,13 @@ async function route(req: NextRequest, { params }: { params: { path: string[] } 
       let body: Record<string, unknown>;
       try {
         const j = JSON.parse(raw) as unknown;
-        body = j && typeof j === 'object' ? (j as Record<string, unknown>) : { text: String(j) };
+        body = j && typeof j === 'object' ? (j as Record<string, unknown>) : { text: j == null ? '' : String(j) };
       } catch {
-        // «Команды» могут прислать просто текст — это и есть фраза.
-        body = { text: raw };
+        // «Текст запроса — Форма» или просто текст — это и есть фраза.
+        const form = /application\/x-www-form-urlencoded/.test(req.headers.get('content-type') ?? '') ? new URLSearchParams(raw) : null;
+        body = form ? Object.fromEntries(form) : { text: raw };
       }
+      if (typeof body.text === 'number') body.text = String(body.text);
       const plain = (t: string, status = 200) => new NextResponse(t, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
       try {
         return plain(await shortcutIncoming(db(), req, req.headers.get('authorization'), body));

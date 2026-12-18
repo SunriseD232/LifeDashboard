@@ -98,7 +98,8 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       if (!slot || !el.contains(slot)) return;
       start = { x: e.clientX, y: e.clientY, id: slot.dataset.tid!, slot, pid: e.pointerId, mouse: e.pointerType === 'mouse' };
       moved = false;
-      timer = setTimeout(lift, HOLD_MS);
+      // Мышью — по сдвигу, без таймера: долгий клик по плитке или кнопке остаётся кликом.
+      if (e.pointerType !== 'mouse') timer = setTimeout(lift, HOLD_MS);
     };
     // Поднять плитку: пальцем — после удержания, мышью — сразу, как только её повели.
     const lift = () => {
@@ -136,7 +137,7 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       start.slot.style.pointerEvents = '';
       // Сосед, который ещё отъезжает после прошлой перестановки, — не цель: иначе
       // он под пальцем по старому месту, и плитка прыгает туда-обратно.
-      const sliding = under?.getAnimations().some((a) => a.playState === 'running');
+      const sliding = under?.getAnimations().some((a) => a.playState === 'running' && !(typeof CSSTransition !== 'undefined' && a instanceof CSSTransition));
       const r = under?.getBoundingClientRect();
       const inner = !!r && Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * 0.3 && Math.abs(e.clientY - (r.top + r.height / 2)) < r.height * 0.3;
       if (under && under !== start.slot && !sliding && inner && el.contains(under) && live.current) {

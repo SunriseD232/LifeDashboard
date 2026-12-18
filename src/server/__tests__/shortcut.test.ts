@@ -84,4 +84,23 @@ describe('Siri и «Команды»', () => {
     expect(await shortcutIncoming(d, req, a, { action: 'focus' }, T0 + 60 * 60_000)).toContain('Японский');
     expect(readFocus(d, 'me', T0 + 61 * 60_000).running).not.toBeNull();
   });
+
+  it('ошибка в трате — не записано ничего (повтор не задвоит дело); счёт — последней траты', async () => {
+    const d = setup();
+    await money(ctx(d, 'POST', ['onboard'], { base_currency: 'RUB', currencies: [] }));
+    const { token } = shortcutCreate(d, 'me');
+    const a = `Bearer ${token}`;
+    const task = { type: 'task', title: 'Позвонить маме', due_date: null, note: null, subtasks: [], tags: [], priority: 0 };
+    const usd = { type: 'money', kind: 'expense', amount: 10, currency: 'USD', account: null, category: null, payee: 'Кофе', date: '2026-12-18' };
+    replies.push(JSON.stringify({ items: [task, usd] }));
+    await expect(shortcutIncoming(d, req, a, { text: 'позвонить маме и кофе 10 долларов' }, T0)).rejects.toThrow('Нет курса USD');
+    expect(d.prepare("select count(*) n from tasks where user_id = 'me'").get()).toEqual({ n: 0 });
+
+    // Второй счёт, трата с него — следующая без названного счёта идёт туда же.
+    const acc = (await money(ctx(d, 'POST', ['accounts'], { name: 'Карта', currency: 'RUB', kind: 'card' }))) as { id: string };
+    await money(ctx(d, 'POST', ['ops'], { kind: 'expense', day: '2026-12-17', account_id: acc.id, amount_minor: 100 }));
+    replies.push(JSON.stringify({ items: [{ ...usd, amount: 450, currency: null, payee: 'Пятёрочка' }] }));
+    await shortcutIncoming(d, req, a, { text: '450 пятёрочка' }, T0);
+    expect(d.prepare("select account_id from money_ops where payee = 'Пятёрочка'").get()).toEqual({ account_id: acc.id });
+  });
 });

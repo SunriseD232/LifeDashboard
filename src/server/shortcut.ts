@@ -104,7 +104,11 @@ export async function shortcutIncoming(d: DB, req: NextRequest, authHeader: stri
   if (!said) throw new HttpError(400, 'Скажите, что записать: например, «кофе 350» или «завтра в 9 позвонить врачу».');
   const today = localParts(userTz(d, userId), new Date(now)).day;
   const { items } = (await hub(ctx('parse', { text: said, today }))) as { items: HubItem[] };
-  await hub(ctx('save', { items }));
+  // Счёт «как в прошлый раз»: в приложении его помнит браузер, здесь — последняя трата.
+  const last = d
+    .prepare("select o.account_id from money_ops o join money_accounts a on a.id = o.account_id and a.archived = 0 where o.user_id = ? and o.kind = 'expense' order by o.day desc, o.created_at desc limit 1")
+    .get(userId) as { account_id: string } | undefined;
+  await hub(ctx('save', { items, money_account: last?.account_id ?? null }));
   const base = readMoneySettings(d, userId)?.base_currency ?? 'RUB';
   return describe(items, base);
 }

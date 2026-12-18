@@ -159,6 +159,12 @@ export async function hub(ctx: Ctx): Promise<unknown> {
     const call = (route: (c: Ctx) => unknown, path: [string?, string?], b: Record<string, unknown>) => route({ ...ctx, method: 'POST', body: b, id: path[0], action: path[1] });
     let saved = 0;
     const shopping: { name: string; qty: number | null; unit: string | null }[] = [];
+    // Траты проверяем до записи: нет курса или счёта — не сохраняем ничего, иначе
+    // повтор фразы (особенно из Siri, где экрана нет) задвоит уже записанное.
+    const moneyOf = new Map<unknown, Record<string, unknown>>();
+    for (const raw of body.items as Record<string, unknown>[]) {
+      if (raw?.type === 'money') moneyOf.set(raw, moneyBody(d, userId, (raw.draft ?? {}) as MoneyDraft, body.money_account));
+    }
     for (const raw of body.items as Record<string, unknown>[]) {
       const it = raw ?? {};
       if (it.type === 'task' || it.type === 'reminder') {
@@ -176,7 +182,7 @@ export async function hub(ctx: Ctx): Promise<unknown> {
         const name = str(it.name, 60);
         if (name) shopping.push({ name, qty: typeof it.qty === 'number' ? it.qty : null, unit: str(it.unit, 10) });
       } else if (it.type === 'money') {
-        await call(money, ['ops'], moneyBody(d, userId, (it.draft ?? {}) as MoneyDraft, body.money_account));
+        await call(money, ['ops'], moneyOf.get(raw)!);
         saved++;
       }
     }
