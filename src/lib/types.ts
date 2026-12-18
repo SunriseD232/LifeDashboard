@@ -56,6 +56,8 @@ export interface Reminder {
   assignee: string | null;
   /** Кто завёл — для общих, если не я. */
   author: string | null;
+  /** Выключенное не звонит, не шлёт push и не просрочивается — лежит в «Напоминаниях» серым. */
+  enabled: boolean;
 }
 
 export type Priority = 0 | 1 | 2 | 3;

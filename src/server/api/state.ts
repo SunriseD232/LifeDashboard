@@ -23,7 +23,11 @@ export function state({ d, userId, method, req }: Ctx): unknown {
     const checklists = readChecklists(d, userId);
     const items = readItems(d, userId);
     // Без названия чек-листа — экрану оно приходит из самих чек-листов.
-    const reminders = readReminders(d, userId).map(({ checklist_title: _, user_id: _u, assignee_id: _a, ...r }) => r);
+    // Выключенные — отдельно: всё остальное приложение (Главная, календарь,
+    // просроченное, счётчики) работает только с включёнными.
+    const all = readReminders(d, userId, { all: true }).map(({ checklist_title: _, user_id: _u, assignee_id: _a, ...r }) => r);
+    const reminders = all.filter((r) => r.enabled);
+    const remindersOff = all.filter((r) => !r.enabled);
     const done = doneKeys(d, userId, day);
     const snoozed = snoozesOn(d, userId, day);
     const { tasks, doneToday } = readTasks(d, userId, day);
@@ -31,6 +35,7 @@ export function state({ d, userId, method, req }: Ctx): unknown {
       checklists,
       items,
       reminders,
+      remindersOff,
       done,
       done_by: doneByOthers(d, userId, day),
       snoozed,

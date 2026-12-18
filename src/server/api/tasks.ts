@@ -5,6 +5,9 @@ import { assigneeOf, householdOf } from '../household';
 import { DAY_RE, HttpError, text, type Ctx } from '../http';
 import { priority, tagsFor } from '../tagStore';
 import { findTask } from '../taskStore';
+import { taskToReminder } from '../convert';
+import { alarmsOn } from '../alarms';
+import { alert, nag, rule, times } from './reminders';
 
 function day(v: unknown): string {
   if (typeof v !== 'string' || !DAY_RE.test(v)) throw new HttpError(400, 'Неверная дата.');
@@ -52,6 +55,9 @@ export function tasks({ d, userId, method, body, id, action }: Ctx): unknown {
         checklistId(body.checklist_id),
         who,
       );
+      // Новое дело — во «Входящие», сразу в план дня или в «Когда-нибудь».
+      if (body.plan) d.prepare('insert into task_plan (task_id, user_id, day) values (?, ?, ?)').run(tid, userId, day(body.plan));
+      else if (body.someday) d.prepare('update tasks set someday = 1 where id = ?').run(tid);
       tellAssignee(who, title);
     })();
     return { id: tid };
@@ -68,6 +74,18 @@ export function tasks({ d, userId, method, body, id, action }: Ctx): unknown {
       if (body.tags !== undefined) set('tags', tagsFor(d, userId, body.tags));
       if (body.priority !== undefined) set('priority', priority(body.priority));
       if (body.checklist_id !== undefined) set('checklist_id', checklistId(body.checklist_id));
+      // «Когда-нибудь» — у дела; план дня — у каждого свой (task_plan).
+      if (body.someday !== undefined) {
+        set('someday', body.someday ? 1 : 0);
+        if (body.someday) d.prepare('delete from task_plan where task_id = ? and user_id = ?').run(t.id, userId);
+      }
+      if (body.plan !== undefined) {
+        if (body.plan === null) d.prepare('delete from task_plan where task_id = ? and user_id = ?').run(t.id, userId);
+        else {
+          d.prepare('insert into task_plan (task_id, user_id, day) values (?, ?, ?) on conflict (task_id, user_id) do update set day = excluded.day').run(t.id, userId, day(body.plan));
+          set('someday', 0);
+        }
+      }
       // Сделать общей может любой, кто видит; сделать личной — только автор:
       // иначе общая задача пропала бы у остальных без их ведома.
       if (body.shared !== undefined) {
@@ -89,6 +107,15 @@ export function tasks({ d, userId, method, body, id, action }: Ctx): unknown {
     if (t.household_id && t.user_id !== userId) throw new HttpError(403, 'Удалить общую задачу может только автор.');
     d.prepare('delete from tasks where id = ?').run(t.id);
     return { ok: true };
+  }
+
+  // Дело → напоминание: тот же id, отметки переезжают. Тело — как у напоминания: times, rule, alert, nag.
+  if (method === 'POST' && action === 'to-reminder') {
+    const t2 = times(body.times);
+    const r = rule(body.rule);
+    if (r.kind === 'after' && t2.length > 1) throw new HttpError(400, 'У повтора «после выполнения» — одно время.');
+    taskToReminder(d, userId, t.id, { times: t2, rule: r, alert: alert(body.alert, alarmsOn(d, userId) ? 'alarm' : 'repeat'), nag: nag(body.nag) });
+    return { id: t.id };
   }
 
   // Выполнить; day — местная дата устройства.

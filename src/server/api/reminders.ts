@@ -8,26 +8,27 @@ import { findReminder } from '../reminderStore';
 import { priority, tagsFor } from '../tagStore';
 import { markDone, snooze } from '../reminderMarks';
 import { alarmsOn } from '../alarms';
+import { reminderToTask } from '../convert';
 import { ALERTS, type Alert } from '@/lib/types';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MAX_TIMES = 8;
 export const NAG_OPTIONS = [15, 30, 60];
 
-function nag(v: unknown): number | null {
+export function nag(v: unknown): number | null {
   if (v === null || v === undefined || v === 0) return null;
   if (typeof v !== 'number' || !NAG_OPTIONS.includes(v)) throw new HttpError(400, 'Повтор — через 15, 30 или 60 минут.');
   return v;
 }
 
 /** Как напоминать; не прислали — повторять до «Сделано» (а если настроены будильники «Команд» — будильником). */
-function alert(v: unknown, fallback: Alert = 'repeat'): Alert {
+export function alert(v: unknown, fallback: Alert = 'repeat'): Alert {
   if (v === undefined || v === null) return fallback;
   if (typeof v !== 'string' || !(ALERTS as string[]).includes(v)) throw new HttpError(400, 'Неверный способ напоминать.');
   return v as Alert;
 }
 
-function times(v: unknown): string[] {
+export function times(v: unknown): string[] {
   if (!Array.isArray(v) || v.length === 0) throw new HttpError(400, 'Укажите время.');
   const out = [...new Set(v.map((t) => (typeof t === 'string' ? t.slice(0, 5) : '')))].sort();
   if (out.some((t) => !TIME_RE.test(t))) throw new HttpError(400, 'Неверное время.');
@@ -35,7 +36,7 @@ function times(v: unknown): string[] {
   return out;
 }
 
-function rule(v: unknown): Rule {
+export function rule(v: unknown): Rule {
   try {
     return parseRule(v);
   } catch (e) {
@@ -127,6 +128,7 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
       if (body.priority !== undefined) d.prepare('update reminders set priority = ? where id = ?').run(priority(body.priority), id);
       if (body.note !== undefined) d.prepare('update reminders set note = ? where id = ?').run(text(body.note, 2000, 'Заметка', true), id);
       if (body.checklist_id !== undefined) d.prepare('update reminders set checklist_id = ? where id = ?').run(checklistId(body.checklist_id), id);
+      if (body.enabled !== undefined) d.prepare('update reminders set enabled = ? where id = ?').run(body.enabled ? 1 : 0, id);
       d.prepare('update reminders set times = ?, rule = ? where id = ?').run(JSON.stringify(t), JSON.stringify(r), id);
       // Сделать общим может любой, кто видит; личным — только автор.
       let hh = cur.household_id;
@@ -151,6 +153,11 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
     if (cur.household_id && !authored) throw new HttpError(403, 'Удалить общее напоминание может только автор.');
     d.prepare('delete from reminders where id = ?').run(id);
     return { ok: true };
+  }
+  // Напоминание → дело: тот же id, отметки остаются в истории дела.
+  if (method === 'POST' && action === 'to-task') {
+    reminderToTask(d, userId, id!);
+    return { id };
   }
   if (method === 'PUT' && action === 'done') {
     markDone(d, userId, cur, dayOf(body.day), slotOf(body.slot), !!body.done);

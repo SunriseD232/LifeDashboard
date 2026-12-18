@@ -1173,6 +1173,27 @@ export const MIGRATIONS: Migration[] = [
     );
     `),
   },
+  {
+    version: 27,
+    name: 'Дела и напоминания: план на сегодня, «Когда-нибудь», выключатель напоминаний',
+    up: (db) =>
+      db.exec(`
+    -- «Когда-нибудь» — отложенное дело; остальные открытые дела — «Входящие».
+    -- Всё, что было до этой версии, уже лежало в «Когда-нибудь» — там и остаётся.
+    alter table tasks add column someday integer not null default 0;
+    update tasks set someday = 1 where done_at is null;
+    -- План дня у каждого свой: общее дело семьи один берёт на сегодня, другой — нет.
+    -- В плане — пока day = сегодня; назавтра дело само возвращается во «Входящие».
+    create table task_plan (
+      task_id text not null references tasks(id) on delete cascade,
+      user_id text not null references users(id) on delete cascade,
+      day text not null,
+      primary key (task_id, user_id)
+    );
+    -- Выключенное напоминание не звонит, не шлёт push и не просрочивается.
+    alter table reminders add column enabled integer not null default 1;
+    `),
+  },
 ];
 
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;

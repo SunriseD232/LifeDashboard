@@ -40,6 +40,8 @@ export interface AppData {
   checklists: Checklist[];
   items: ChecklistItem[];
   reminders: Reminder[];
+  /** Выключенные напоминания — только для вкладки «Напоминания» и окна (в старом кэше их нет). */
+  remindersOff?: Reminder[];
   /** Отметки «сделано» СЕГОДНЯ — ключи `${id}@${время}` (src/lib/occurrences.ts). */
   done: string[];
   /** Кто из семьи отметил общее напоминание сегодня: ключ → логин (свои — нет). */
@@ -130,11 +132,11 @@ const EMPTY: AppData = {
 function withQueued(d: AppData, q: Queued): AppData {
   const b = (q.body ?? {}) as Record<string, unknown>;
   if (q.path === 'tasks' && q.tempId) {
-    const t: Task = { id: q.tempId, title: String(b.title ?? ''), note: null, tags: (b.tags as string[]) ?? [], priority: (b.priority as Task['priority']) ?? 0, checklist_id: null, done_at: null, household_id: null, author: null, assignee: null, done_by: null };
+    const t: Task = { id: q.tempId, title: String(b.title ?? ''), note: null, tags: (b.tags as string[]) ?? [], priority: (b.priority as Task['priority']) ?? 0, checklist_id: null, done_at: null, household_id: null, author: null, assignee: null, done_by: null, someday: !!b.someday, plan: typeof b.plan === 'string' ? b.plan : null };
     return { ...d, tasks: [...d.tasks, t] };
   }
   if (q.path === 'reminders' && q.tempId) {
-    const r = { id: q.tempId, title: String(b.title ?? ''), times: (b.times as string[]) ?? [], rule: b.rule as Reminder['rule'], checklist_id: null, last_done: null, alert: (b.alert as Reminder['alert']) ?? (d.alarms_on ? 'alarm' : 'repeat'), nag: (b.nag as number | null) ?? null, tags: (b.tags as string[]) ?? [], priority: (b.priority as Reminder['priority']) ?? 0, note: null, household_id: null, assignee: null, author: null };
+    const r = { id: q.tempId, title: String(b.title ?? ''), times: (b.times as string[]) ?? [], rule: b.rule as Reminder['rule'], checklist_id: null, last_done: null, alert: (b.alert as Reminder['alert']) ?? (d.alarms_on ? 'alarm' : 'repeat'), nag: (b.nag as number | null) ?? null, tags: (b.tags as string[]) ?? [], priority: (b.priority as Reminder['priority']) ?? 0, note: null, household_id: null, assignee: null, author: null, enabled: true };
     return { ...d, reminders: [...d.reminders, r] };
   }
   if (q.path === 'kitchen/shopping' && d.kitchen.shopping_id && Array.isArray(b.items)) {

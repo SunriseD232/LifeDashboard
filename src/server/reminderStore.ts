@@ -27,22 +27,27 @@ interface Row {
   assignee_id: string | null;
   assignee: string | null;
   author: string | null;
+  enabled: number;
 }
 
 /** На сервере ещё и чьё оно и кому поручено — для рассылки. */
 export type StoredReminder = Reminder & { checklist_title: string | null; user_id: string; assignee_id: string | null };
 
-/** Свои напоминания и общие напоминания семьи. */
-export function readReminders(d: Database.Database, userId: string): StoredReminder[] {
+/**
+ * Свои напоминания и общие напоминания семьи. Выключенные — только с
+ * { all: true } (экрану «Напоминания»): рассылка, будильники, календарь и
+ * итоги их не видят.
+ */
+export function readReminders(d: Database.Database, userId: string, opts: { all?: boolean } = {}): StoredReminder[] {
   const v = visibleWhere(d, userId, 'r');
   const rows = d
     .prepare(
       `select r.id, r.title, r.times, r.rule, r.checklist_id, r.nag, r.alert, r.tags, r.priority, r.note, c.title as checklist_title,
-         r.user_id, r.household_id, r.assignee_id, a.login as assignee, u.login as author,
+         r.user_id, r.household_id, r.assignee_id, a.login as assignee, u.login as author, r.enabled,
          (select max(day) from reminder_done x where x.reminder_id = r.id) as last_done
        from reminders r left join checklists c on c.id = r.checklist_id
          left join users a on a.id = r.assignee_id left join users u on u.id = r.user_id
-       where ${v.where}
+       where ${v.where}${opts.all ? '' : ' and r.enabled = 1'}
        order by r.created_at`,
     )
     .all(...v.params) as Row[];
@@ -62,6 +67,7 @@ export function readReminders(d: Database.Database, userId: string): StoredRemin
     household_id: r.household_id,
     assignee: r.assignee,
     author: r.user_id === userId ? null : r.author,
+    enabled: r.enabled !== 0,
     user_id: r.user_id,
     assignee_id: r.assignee_id,
   }));
