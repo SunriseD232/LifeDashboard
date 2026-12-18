@@ -32,6 +32,7 @@ import Composer, { type ComposerStart } from './Composer';
 import SkipLink from './SkipLink';
 import { useKeyboardOffset } from '@/lib/keyboard';
 import { sectionOf, syncThemeColor } from '@/lib/theme';
+import { initMotion } from '@/lib/motion';
 
 export interface AppData {
   checklists: Checklist[];
@@ -176,6 +177,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
   // Поворот телефона, смена темы в системе — полоса статуса следом.
   useEffect(() => {
+    initMotion();
     const qs = [window.matchMedia('(max-width: 860px)'), window.matchMedia('(prefers-color-scheme: dark)')];
     qs.forEach((q) => q.addEventListener('change', syncThemeColor));
     return () => qs.forEach((q) => q.removeEventListener('change', syncThemeColor));

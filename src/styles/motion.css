@@ -1,0 +1,138 @@
+/* ================================================================ движение и «дорогие» мелочи
+   Всё про анимации — здесь (подключается последним в layout.tsx).
+   Анимируем только transform / scale / translate / opacity: на iPhone это
+   идёт на видеокарте и не тормозит. Кривые — «пружины» (CSS linear()),
+   перед каждой стоит cubic-bezier: старый Safari без linear() возьмёт его.
+   Код — src/lib/motion.ts. */
+
+:root {
+  /* Пружина с лёгким перелётом (~0.7 с до полной остановки, глазом — ~0.4 с). */
+  --spring: linear(0, 0.082, 0.249, 0.445, 0.634, 0.784, 0.91, 0.997, 1.049, 1.075, 1.081, 1.074, 1.06, 1.044, 1.029, 1.017, 1.007, 1, 0.996, 0.994, 0.994, 0.994, 0.995, 0.996, 0.998, 0.999, 0.999, 1, 1);
+  /* Быстрая и упругая — для частых действий. */
+  --spring-snappy: linear(0, 0.088, 0.236, 0.421, 0.581, 0.732, 0.839, 0.925, 0.978, 1.013, 1.03, 1.036, 1.035, 1.031, 1.025, 1.018, 1.013, 1.008, 1.004, 1.002, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 1);
+  /* Мягкая, без перелёта. */
+  --spring-soft: linear(0, 0.057, 0.16, 0.287, 0.405, 0.519, 0.617, 0.694, 0.762, 0.813, 0.856, 0.89, 0.915, 0.936, 0.952, 0.963, 0.972, 0.979, 0.984, 0.988, 0.991, 0.993, 0.995, 0.996, 0.997, 0.998, 0.998, 0.999, 1);
+  /* Запасные кривые (если linear() не понят — правило с ним целиком отбрасывается). */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-back: cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+/* ---------------------------------------------------------------- отклик на касание
+   Без серой вспышки Safari; кнопка чуть «вдавливается» в момент касания, а не
+   после отпускания (:active на iPhone работает благодаря touchstart в motion.ts). */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+[role='button'],
+.btn,
+.chip,
+.hub-tile,
+.hub-stat,
+.drawer-item {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
+  :is(.btn, .icon-btn, .hub-tile, .hub-stat, .hub-sc, .drawer-item, .drawer-tabs a, .drawer-search, .head-tabs button, .head-pill, .head-round, .chip, .menu-btn, .hub-round) {
+    transition: scale 0.32s var(--ease-back);
+    transition: scale 0.42s var(--spring-snappy);
+  }
+  :is(.btn, .icon-btn, .hub-tile, .hub-stat, .hub-sc, .drawer-item, .drawer-tabs a, .drawer-search, .head-tabs button, .head-pill, .head-round, .chip, .menu-btn, .hub-round):active:not(:disabled) {
+    scale: 0.965;
+    transition-duration: 0.08s;
+    transition-timing-function: ease-out;
+  }
+  /* Большие плитки вдавливаются меньше: иначе «прыгают». */
+  :is(.hub-tile, .hub-stat):active { scale: 0.98 !important; }
+  .sbar-plus {
+    transition: scale 0.32s var(--ease-back), rotate 0.4s var(--ease-back);
+    transition: scale 0.42s var(--spring-snappy), rotate 0.5s var(--spring);
+  }
+  .sbar-plus:active { scale: 0.9; transition-duration: 0.08s; }
+}
+
+/* ---------------------------------------------------------------- цифры
+   Одинаковая ширина цифр: суммы и счётчики не «дрожат», когда меняются. */
+.hub-stat b,
+.hub-big,
+.mono,
+.num,
+.ticker {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- цвета экрана iPhone (P3)
+   Экран iPhone показывает цвета насыщеннее, чем обычный веб (sRGB). Для гаммы
+   «Яркая» берём ту же светлоту (OKLCH L), но больше насыщенности — белый текст
+   на шапке остаётся ≥ 4.6:1. Полоса статуса берёт цвет через syncThemeColor,
+   который переводит любой цвет в #rrggbb. */
+@media (color-gamut: p3) {
+  @supports (color: oklch(50% 0.1 200)) {
+    :root:not([data-palette]),
+    [data-palette='bright'] {
+      --sec-tasks: oklch(55% 0.233 261.1);
+      --sec-money: oklch(53.2% 0.115 193.8);
+      --sec-kitchen: oklch(55.5% 0.169 48.9);
+      --sec-gym: oklch(52.9% 0.267 288.7);
+      --sec-lists: oklch(52.4% 0.174 144);
+      --sec-notes: oklch(53% 0.258 325);
+      --sec-vacations: oklch(54.8% 0.24 1.2);
+    }
+  }
+}
+
+/* ---------------------------------------------------------------- материалы
+   Стекло (размытие + насыщенность, как в iOS) и мягкие многослойные тени. */
+@media (max-width: 860px) {
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .drawer {
+      background: color-mix(in oklab, var(--ground) 78%, transparent);
+      -webkit-backdrop-filter: blur(28px) saturate(1.8);
+      backdrop-filter: blur(28px) saturate(1.8);
+    }
+    .drawer-scrim { background: rgb(0 0 0 / 0.28); }
+    .toast {
+      background: color-mix(in oklab, var(--toast-bg) 82%, transparent);
+      -webkit-backdrop-filter: blur(20px) saturate(1.6);
+      backdrop-filter: blur(20px) saturate(1.6);
+    }
+    .menu-btn:not(.plain) {
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+    }
+  }
+  /* Карточки: тонкая светлая кромка сверху + мягкая тень в два слоя. */
+  :root:not([data-theme='dark']) :is(.card, .hub-stat, .hub-slot > .hub-tile) {
+    box-shadow:
+      inset 0 0.5px 0 rgb(255 255 255 / 0.9),
+      0 0.5px 1px rgb(20 22 27 / 0.06),
+      0 6px 16px -6px rgb(20 22 27 / 0.08);
+  }
+  :root[data-theme='dark'] :is(.card, .hub-stat, .hub-slot > .hub-tile) {
+    box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.07);
+  }
+  .sbar-plus {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.25),
+      0 12px 28px -10px color-mix(in oklab, var(--sec) 70%, #000),
+      0 2px 6px rgb(0 0 0 / 0.16);
+  }
+}
+@media (max-width: 860px) and (prefers-color-scheme: dark) {
+  :root[data-theme='system'] :is(.card, .hub-stat, .hub-slot > .hub-tile) {
+    box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.07);
+  }
+}
+
+/* ---------------------------------------------------------------- «Уменьшить движение»
+   Вместо полётов — короткое проявление; ничего не прыгает. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

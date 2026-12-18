@@ -24,6 +24,8 @@ import '../styles/tasks.css';
 import '../styles/kitchen.css';
 import '../styles/gym.css';
 import '../styles/settings.css';
+// Движение — последним: перекрывает старые переходы (src/lib/motion.ts).
+import '../styles/motion.css';
 
 export const metadata: Metadata = {
   // У каждого раздела своё название вкладки: по нему диктор объявляет переход.

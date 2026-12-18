@@ -65,7 +65,7 @@ export function syncThemeColor(): void {
   const css = getComputedStyle(root);
   const phone = window.matchMedia('(max-width: 860px)').matches;
   const band = phone && root.dataset.section && !BANDLESS.includes(root.dataset.section);
-  const color = (band ? css.getPropertyValue('--sec') : css.getPropertyValue('--ground')).trim();
+  const color = toHex((band ? css.getPropertyValue('--sec') : css.getPropertyValue('--ground')).trim());
   if (!color) return;
   const metas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
   if (!metas.length) {
@@ -80,6 +80,28 @@ export function syncThemeColor(): void {
     m.content = color;
     m.removeAttribute('media');
   });
+}
+
+/**
+ * Любой цвет CSS → #rrggbb для <meta theme-color>. Цвета разделов на экранах
+ * P3 заданы в oklch() (src/styles/motion.css), а полоса статуса iPhone
+ * надёжно понимает только обычный hex: рисуем пиксель на холсте и читаем его.
+ */
+let probe: CanvasRenderingContext2D | null = null;
+function toHex(color: string): string {
+  if (!color || /^#[0-9a-f]{3,8}$/i.test(color)) return color;
+  try {
+    probe ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!probe) return color;
+    probe.clearRect(0, 0, 1, 1);
+    probe.fillStyle = '#000';
+    probe.fillStyle = color;
+    probe.fillRect(0, 0, 1, 1);
+    const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+    return `#${[r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+  } catch {
+    return color;
+  }
 }
 
 /** Разделы без цветной полосы сверху (сейчас таких нет — у «Дел» тоже шапка). */
