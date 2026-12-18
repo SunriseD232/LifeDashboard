@@ -108,6 +108,29 @@ describe('Фокус', () => {
   });
 });
 
+describe('Фокус: края', () => {
+  it('«Закончить» на вчерашнем экране — 3 часа, а не 6; будущий и кривой день — ошибка', () => {
+    const d = setup();
+    const { id } = focusSessions(ctx(d, 'POST', {}), T0) as { id: string };
+    expect(() => focusSessions(ctx(d, 'PATCH', { act: 'stop' }, id), T0 + min(360))).toThrow('закрылась сама');
+    expect(readFocus(d, 'me', T0 + min(361)).sessions[0].clean_sec).toBe(3 * 3600);
+    expect(() => focusSessions(ctx(d, 'PATCH', { minutes: 720 }, id), T0 + min(361))).toThrow('ещё не прошло');
+    expect(() => focusSessions(ctx(d, 'POST', { day: '2026-12-19', minutes: 30 }), T0)).toThrow('не наступил');
+    expect(() => focusSessions(ctx(d, 'POST', { day: '2026-02-31', minutes: 30 }), T0)).toThrow('Неверная дата');
+  });
+
+  it('задним числом ранним утром остаётся в своём дне', async () => {
+    const { retroSpan } = await import('../api/focus');
+    const { localParts } = await import('@/lib/localTime');
+    const now = Date.parse('2026-12-17T21:30:00Z'); // 00:30 18-го по Москве
+    for (const [tz, day, m] of [['Europe/Moscow', '2026-12-18', 60], ['Asia/Vladivostok', '2026-12-17', 600], ['America/Los_Angeles', '2026-12-16', 720]] as const) {
+      const { start, end } = retroSpan(day, m, tz, now);
+      expect(end - start).toBe(m * 60_000);
+      expect(localParts(tz, new Date(start)).day).toBe(day);
+    }
+  });
+});
+
 describe('Фокус скрыт, пока не включили', () => {
   it('меню по умолчанию, своё меню, знакомство', () => {
     expect(arrange(null).visible.some((s) => s.href === '/focus')).toBe(false);

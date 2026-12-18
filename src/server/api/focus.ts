@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { fmtNum, MAX_RETRO_MIN } from '@/lib/focus';
+import { localParts } from '@/lib/localTime';
+import { userTz } from '../alarms';
 import { addNote, closeStale, iso, readFocus, sessionRow } from '../focusStore';
 import { DAY_RE, HttpError, text, type Ctx } from '../http';
 
@@ -39,6 +41,29 @@ function addQuestions(d: D, userId: string, topicId: string | null, v: unknown) 
   if (list.length > 10) throw new HttpError(400, 'За раз — до 10 вопросов.');
   const ins = d.prepare('insert into focus_questions (id, user_id, topic_id, text) values (?, ?, ?, ?)');
   for (const q of list) ins.run(randomUUID(), userId, topicId, text(q, 300, 'Вопрос'));
+}
+
+/**
+ * Где поставить сессию задним числом: внутри того же местного дня (по поясу
+ * человека), вокруг полудня, но не позже «сейчас». Начало — не раньше местной
+ * полуночи, иначе ранним утром «сегодня» уехало бы во «вчера».
+ */
+export function retroSpan(day: string, minutes: number, tz: string, now: number): { start: number; end: number } {
+  const noonUtc = Date.parse(`${day}T12:00:00Z`);
+  const lp = localParts(tz, new Date(noonUtc));
+  const shift = lp.minutes - 720 + (lp.day > day ? 1440 : lp.day < day ? -1440 : 0);
+  const localNoon = noonUtc - shift * 60_000;
+  const midnight = localNoon - 12 * 3600_000;
+  const len = minutes * 60_000;
+  const end = Math.min(now, localNoon + len / 2);
+  const start = Math.max(midnight, end - len);
+  return { start, end: start + len };
+}
+
+function retroDay(v: unknown, today: string): string {
+  if (typeof v !== 'string' || !DAY_RE.test(v) || new Date(`${v}T12:00:00Z`).toISOString().slice(0, 10) !== v) throw new HttpError(400, 'Неверная дата.');
+  if (v > today) throw new HttpError(400, 'Этот день ещё не наступил.');
+  return v;
 }
 
 const resultLine = (r: number | null, unit: string) => (r !== null && unit ? `Результат: ${fmtNum(r)} ${unit}` : '');
@@ -94,12 +119,11 @@ export function focusSessions({ d, userId, method, body: b, id }: Ctx, now = Dat
       return { id: sid };
     }
     // Задним числом: день и сколько минут чистого времени.
-    if (typeof b.day !== 'string' || !DAY_RE.test(b.day)) throw new HttpError(400, 'Неверная дата.');
+    const tz = userTz(d, userId);
+    const day = retroDay(b.day, localParts(tz, new Date(now)).day);
     const min = Number(b.minutes);
     if (!Number.isInteger(min) || min < 1 || min > MAX_RETRO_MIN) throw new HttpError(400, 'Минуты — от 1 до 720.');
-    const end = Math.min(now, Date.parse(`${b.day}T12:00:00Z`) + min * 30_000);
-    const start = end - min * 60_000;
-    if (!Number.isFinite(start)) throw new HttpError(400, 'Неверная дата.');
+    const { start, end } = retroSpan(day, min, tz, now);
     const r = result(b.result);
     const sid = randomUUID();
     d.transaction(() => {
@@ -109,17 +133,20 @@ export function focusSessions({ d, userId, method, body: b, id }: Ctx, now = Dat
     return { id: sid };
   }
 
+  // Забытая сессия закрывается и тут: «Закончить» на вчерашнем экране не насчитает 6 часов.
+  closeStale(d, userId, now);
   const s = sessionRow(d, userId, id);
   if (!s) throw new HttpError(404, 'Сессия не найдена.');
+  const stale = 'Сессия закрылась сама через 3 часа — поправьте время в списке сессий.';
 
   if (method === 'PATCH') {
     if (b.act === 'pause') {
-      if (s.ended_at) throw new HttpError(409, 'Сессия уже закончена.');
+      if (s.ended_at) throw new HttpError(409, s.auto_closed ? stale : 'Сессия уже закончена.');
       if (!s.paused_at) d.prepare('update focus_sessions set paused_at = ?, distractions = distractions + 1 where id = ?').run(iso(now), s.id);
       return { ok: true };
     }
     if (b.act === 'resume') {
-      if (s.ended_at) throw new HttpError(409, 'Сессия уже закончена.');
+      if (s.ended_at) throw new HttpError(409, s.auto_closed ? stale : 'Сессия уже закончена.');
       if (s.paused_at) {
         const add = Math.max(0, Math.round((now - Date.parse(s.paused_at)) / 1000));
         d.prepare('update focus_sessions set paused_at = null, paused_sec = paused_sec + ? where id = ?').run(add, s.id);
@@ -128,7 +155,7 @@ export function focusSessions({ d, userId, method, body: b, id }: Ctx, now = Dat
     }
     const topic = b.topic_id !== undefined ? topicOf(d, userId, b.topic_id) : topicOf(d, userId, s.topic_id);
     if (b.act === 'stop') {
-      if (s.ended_at) throw new HttpError(409, 'Сессия уже закончена.');
+      if (s.ended_at) throw new HttpError(409, s.auto_closed ? stale : 'Сессия уже закончена.');
       const r = result(b.result);
       d.transaction(() => {
         // На паузе — конец там, где начали отвлекаться: пауза в чистое время не идёт.
@@ -145,6 +172,7 @@ export function focusSessions({ d, userId, method, body: b, id }: Ctx, now = Dat
         const min = Number(b.minutes);
         if (!Number.isInteger(min) || min < 1 || min > MAX_RETRO_MIN) throw new HttpError(400, 'Минуты — от 1 до 720.');
         const end = Date.parse(s.started_at) + (s.paused_sec + min * 60) * 1000;
+        if (end > Math.max(now, Date.parse(s.ended_at!)) + 60_000) throw new HttpError(400, 'Столько ещё не прошло с начала сессии.');
         d.prepare('update focus_sessions set ended_at = ?, auto_closed = 0 where id = ?').run(iso(end), s.id);
       }
       if (b.result !== undefined) d.prepare('update focus_sessions set result = ? where id = ?').run(result(b.result), s.id);

@@ -488,7 +488,7 @@ const lines = (v: string) =>
     .split('\n')
     .map((x) => x.trim())
     .filter(Boolean)
-    .slice(0, 10);
+    .map((x) => x.slice(0, 300));
 
 function FinishSheet({ topic, busy, onClose, onSave }: { topic: FocusTopic | null; busy: boolean; onClose: () => void; onSave: (b: { result?: string; understood?: string; questions?: string[] }) => void }) {
   const [result, setResult] = useState('');
@@ -523,8 +523,10 @@ function FinishSheet({ topic, busy, onClose, onSave }: { topic: FocusTopic | nul
           </label>
           <textarea id="fc-qs" className="field" rows={2} placeholder="Каждый вопрос — с новой строки" value={questions} onChange={(e) => setQuestions(e.target.value)} />
         </div>
-        <p className="fc-hint">Все поля можно оставить пустыми.</p>
-        <button className="btn btn-primary fc-start" type="submit" disabled={busy}>
+        <p className="fc-hint" role={lines(questions).length > 10 ? 'alert' : undefined}>
+          {lines(questions).length > 10 ? 'За раз — до 10 вопросов: уберите лишние строки.' : 'Все поля можно оставить пустыми.'}
+        </p>
+        <button className="btn btn-primary fc-start" type="submit" disabled={busy || lines(questions).length > 10}>
           Сохранить
         </button>
       </form>
@@ -624,7 +626,7 @@ function ExplainSheet({ q, busy, onClose, onSave }: { q: FocusQuestion; busy: bo
 }
 
 function EditSheet(p: { s: FocusSession; topic: FocusTopic | null; busy: boolean; onClose: () => void; onSave: (b: Record<string, unknown>) => void; onDelete: () => void }) {
-  const [minutes, setMinutes] = useState(String(Math.max(1, Math.round(p.s.clean_sec / 60))));
+  const [minutes, setMinutes] = useState(p.s.clean_sec >= 30 ? String(Math.round(p.s.clean_sec / 60)) : '');
   const [result, setResult] = useState(p.s.result === null ? '' : String(p.s.result));
   const [del, setDel] = useState(false);
   return (
