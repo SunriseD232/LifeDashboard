@@ -27,6 +27,25 @@ import '../styles/settings.css';
 // Движение — последним: перекрывает старые переходы (src/lib/motion.ts).
 import '../styles/motion.css';
 
+const SPLASH = ([
+  [1320, 2868, 3],
+  [1206, 2622, 3],
+  [1290, 2796, 3],
+  [1179, 2556, 3],
+  [1284, 2778, 3],
+  [1170, 2532, 3],
+  [1080, 2340, 3],
+  [1242, 2688, 3],
+  [1125, 2436, 3],
+  [828, 1792, 2],
+  [750, 1334, 2],
+] as const).flatMap(([w, h, r]) =>
+  (['light', 'dark'] as const).map((t) => ({
+    url: `/task/splash/splash-${w}x${h}-${t}.png`,
+    media: `(device-width: ${w / r}px) and (device-height: ${h / r}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait) and (prefers-color-scheme: ${t})`,
+  })),
+);
+
 export const metadata: Metadata = {
   // У каждого раздела своё название вкладки: по нему диктор объявляет переход.
   title: { default: 'LifeDashboard', template: '%s · LifeDashboard' },
@@ -38,7 +57,9 @@ export const metadata: Metadata = {
     icon: [{ url: '/task/icon-192.png', sizes: '192x192', type: 'image/png' }],
     apple: [{ url: '/task/apple-touch-icon.png', sizes: '180x180' }],
   },
-  appleWebApp: { capable: true, title: 'LifeDashboard', statusBarStyle: 'black-translucent' },
+  // Заставка при запуске с экрана «Домой» — цветом фона приложения, без белой
+  // вспышки (у каждого iPhone свой размер; светлая и тёмная по теме системы).
+  appleWebApp: { capable: true, title: 'LifeDashboard', statusBarStyle: 'black-translucent', startupImage: SPLASH },
 };
 
 export const viewport: Viewport = {
