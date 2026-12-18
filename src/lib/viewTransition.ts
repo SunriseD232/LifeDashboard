@@ -101,8 +101,10 @@ export function go(push: (href: string) => void, href: string, from?: HTMLElemen
   const t = doc.startViewTransition!(async () => {
     // В новом кадре имя должно быть только у нового элемента.
     clearNames();
-    pushed = true;
-    push(href);
+    if (!pushed) {
+      pushed = true;
+      push(href);
+    }
     await wait(() => path === to && (back ? !!document.querySelector('[data-tid]') : !!document.querySelector(HEADS)), 600);
     if (back) {
       const tid = lastTile && lastTile.section === sectionOf(here) ? lastTile.tid : null;
@@ -112,7 +114,10 @@ export function go(push: (href: string) => void, href: string, from?: HTMLElemen
       name(document.querySelector(HEADS), HERO);
     }
   });
+  let over = false;
   const done = () => {
+    if (over) return;
+    over = true;
     clearNames();
     running = false;
     document.documentElement.classList.remove('vt-open', 'vt-back');

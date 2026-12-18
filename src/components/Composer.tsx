@@ -169,7 +169,7 @@ export default function Composer({ start, onClose, onOpenMoney }: { start: Compo
       onClose={close}
       actions={
         phase === 'review' ? (
-          <button className="cmp-edit cmp-m" type="button" onClick={() => setPhase('edit')}>
+          <button className="cmp-edit cmp-m" type="button" disabled={saving} onClick={() => setPhase('edit')}>
             Изменить текст
           </button>
         ) : undefined

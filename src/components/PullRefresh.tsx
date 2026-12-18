@@ -26,8 +26,13 @@ export default function PullRefresh({ onRefresh }: { onRefresh: () => Promise<un
     const blocked = (t: EventTarget | null) =>
       !!(t as HTMLElement | null)?.closest?.('.sheet-scrim, .drawer-scrim, [role="dialog"], .swipe, .hub-grid.reordering, input, textarea, select') ||
       document.body.style.overflow === 'hidden';
+    // Палец во внутреннем списке, который сам прокручен вниз, — это его прокрутка.
+    const innerScrolled = (t: EventTarget | null) => {
+      for (let el = t as HTMLElement | null; el && el !== document.body; el = el.parentElement) if (el.scrollTop > 0) return true;
+      return false;
+    };
     const start = (e: TouchEvent) => {
-      if (busyRef.current || e.touches.length !== 1 || window.scrollY > 0 || blocked(e.target)) {
+      if (innerScrolled(e.target) || busyRef.current || e.touches.length !== 1 || window.scrollY > 0 || blocked(e.target)) {
         st.current = null;
         return;
       }

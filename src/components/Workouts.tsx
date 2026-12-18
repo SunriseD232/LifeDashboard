@@ -516,7 +516,7 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
           {/* Кольцо убывает за обычный отдых (1,5 мин); последние 3 секунды — пульсирует. */}
           <svg key={lastAt} className="rest-ring" viewBox="0 0 44 44" aria-hidden="true" style={{ ['--rest' as string]: `${REST_S}s` }}>
             <circle cx="22" cy="22" r="19" />
-            <circle cx="22" cy="22" r="19" pathLength="100" style={{ animationDelay: `-${Math.min(rest, REST_S)}s` }} />
+            <circle cx="22" cy="22" r="19" pathLength="100" />
           </svg>
           <span style={{ flex: 1 }}>
             <small>отдых</small>

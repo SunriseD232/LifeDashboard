@@ -36,8 +36,8 @@ button,
 }
 @media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
   :is(.btn, .icon-btn, .hub-tile, .hub-stat, .hub-sc, .drawer-item, .drawer-tabs a, .drawer-search, .head-tabs button, .head-pill, .head-round, .chip, .menu-btn, .hub-round) {
-    transition: scale 0.32s var(--ease-back);
-    transition: scale 0.42s var(--spring-snappy);
+    transition: scale 0.32s var(--ease-back), background-color 0.15s, color 0.15s, border-color 0.15s;
+    transition: scale 0.42s var(--spring-snappy), background-color 0.15s, color 0.15s, border-color 0.15s;
   }
   :is(.btn, .icon-btn, .hub-tile, .hub-stat, .hub-sc, .drawer-item, .drawer-tabs a, .drawer-search, .head-tabs button, .head-pill, .head-round, .chip, .menu-btn, .hub-round):active:not(:disabled) {
     scale: 0.965;
@@ -164,8 +164,12 @@ button,
   place-items: center;
   background: var(--t, var(--accent));
   border-color: var(--t, var(--accent)) !important;
-  animation: check-pop 0.42s var(--ease-back);
-  animation: check-pop 0.5s var(--spring);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-leaving .hub-box {
+    animation: check-pop 0.42s var(--ease-back);
+    animation: check-pop 0.5s var(--spring);
+  }
 }
 .is-leaving .hub-box::after {
   position: relative;
@@ -237,6 +241,7 @@ button,
 .ticker.ticker .tk-c { white-space: pre; }
 .tk {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: flex-start;
 }
 .tk-c { white-space: pre; }
@@ -306,15 +311,15 @@ button,
   .head-pill-bg {
     position: absolute;
     top: 0;
+    bottom: 0;
     left: 0;
-    height: 36px;
-    border-radius: 18px;
+    border-radius: 999px;
     background: #fff;
     opacity: 0;
     pointer-events: none;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
   }
-  .head-tabs button { position: relative; z-index: 1; transition: color 0.25s ease-out, background-color 0.25s ease-out; }
+  .head-tabs button { position: relative; z-index: 1; transition: color 0.25s ease-out, background-color 0.25s ease-out, scale 0.42s var(--ease-back); }
   .head-tabs button[aria-pressed='true'] { background: transparent; }
 }
 
@@ -385,15 +390,14 @@ button,
 
   /* Страница позади. */
   .shell > main.page {
-    transform-origin: 0% 40vh;
+    /* Точка уменьшения — посередине видимой части (NavMenu ставит --recede-y). */
+    transform-origin: 0 var(--recede-y, 40vh);
     transition: scale 0.45s var(--ease-out), translate 0.45s var(--ease-out), border-radius 0.45s var(--ease-out), opacity 0.3s;
     transition: scale 0.6s var(--spring-soft), translate 0.6s var(--spring-soft), border-radius 0.45s var(--ease-out), opacity 0.3s;
   }
   .shell:has(.drawer-scrim:not(.closing)) > main.page {
     scale: 0.93;
     translate: 28px 0;
-    border-radius: 28px;
-    overflow: clip;
     opacity: 0.85;
   }
 }
@@ -406,6 +410,10 @@ button,
    Из «+» окно вырастает кругом (clip-path, см. Sheet), сама «+» поворачивается
    в «×». Пока окно открыто, страница позади чуть уменьшается и скругляется. */
 .sheet.from-origin { animation: none; }
+/* За шапку окно смахивают вниз — касание не должно уходить в прокрутку. */
+@media (max-width: 860px) {
+  .sheet-head { touch-action: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .sheet { animation: sheet-in 0.32s var(--ease-out) both; animation: sheet-in 0.55s var(--spring-soft) both; }
   .sbar-plus svg {
@@ -414,15 +422,8 @@ button,
   }
   .sbar-plus.is-open svg { rotate: 135deg; }
 }
-@media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
-  body:has(> .sheet-scrim) .shell > main.page {
-    scale: 0.94;
-    translate: 0 10px;
-    border-radius: 26px;
-    overflow: clip;
-    transform-origin: 50% 0;
-  }
-}
+/* Страницу позади окна не уменьшаем: уменьшенная страница стала бы отдельным
+   слоем, и подтверждения («Удалить?»), открытые из окна, оказались бы под ним. */
 
 
 /* ---------------------------------------------------------------- «Нашёл 3 записи» (Composer.tsx)
@@ -552,13 +553,6 @@ html.vt-back::view-transition-new(root) { animation: vt-unrecede 0.5s cubic-bezi
   .ptr.busy span { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
 }
 
-/* ---------------------------------------------------------------- «Уменьшить движение»
-   Вместо полётов — короткое проявление; ничего не прыгает. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
-}
+/* «Уменьшить движение»: все новые анимации выше — внутри
+   @media (prefers-reduced-motion: no-preference), их просто нет; переходы
+   экранов (viewTransition.ts) и отметки (motion.ts → calm) тоже выключаются. */

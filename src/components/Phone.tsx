@@ -75,11 +75,20 @@ export function Sheet({ title, onClose, children, actions }: { title: string; on
       return;
     }
     closing.current = true;
+    if (scrim.current) scrim.current.style.pointerEvents = 'none';
     let fired = false;
     const fire = () => {
       if (fired) return;
       fired = true;
       shut.current();
+      // Окно не закрыли (например, спросили «сохранить?») — вернуть его на место.
+      window.setTimeout(() => {
+        if (!el.isConnected) return;
+        el.getAnimations().forEach((x) => x.cancel());
+        scrim.current?.getAnimations().forEach((x) => x.cancel());
+        closing.current = false;
+        if (scrim.current) scrim.current.style.pointerEvents = '';
+      }, 50);
     };
     scrim.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: 'forwards' });
     const btn = from.current?.isConnected && !startY ? from.current : null;
