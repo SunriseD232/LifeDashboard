@@ -128,7 +128,10 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       start.slot.style.pointerEvents = 'none';
       const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-tid]');
       start.slot.style.pointerEvents = '';
-      if (under && under !== start.slot && el.contains(under) && live.current) {
+      // Сосед, который ещё отъезжает после прошлой перестановки, — не цель: иначе
+      // он под пальцем по старому месту, и плитка прыгает туда-обратно.
+      const sliding = under?.getAnimations().some((a) => a.playState === 'running');
+      if (under && under !== start.slot && !sliding && el.contains(under) && live.current) {
         const next = moveId(live.current, start.id, under.dataset.tid!);
         if (next !== live.current) {
           held.current = start.slot;
