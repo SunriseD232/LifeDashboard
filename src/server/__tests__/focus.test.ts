@@ -119,8 +119,15 @@ describe('Фокус: края', () => {
     // Второй раз итог уже есть — это ошибка, а не вторая заметка.
     expect(() => focusSessions(ctx(d, 'PATCH', { act: 'stop', understood: 'ещё' }, id), T0 + min(362))).toThrow('закрылась сама');
     expect(() => focusSessions(ctx(d, 'PATCH', { act: 'resume' }, id), T0 + min(362))).toThrow('закрылась сама');
+    // Только вопросы в итоге — повтор не задваивает их.
+    const { id: b } = focusSessions(ctx(d, 'POST', {}), T0 + min(400)) as { id: string };
+    focusSessions(ctx(d, 'PATCH', { act: 'stop', questions: ['q'] }, b), T0 + min(800));
+    expect(() => focusSessions(ctx(d, 'PATCH', { act: 'stop', questions: ['q'] }, b), T0 + min(801))).toThrow('закрылась сама');
+    expect(readFocus(d, 'me', T0 + min(802)).questions.filter((q) => q.text === 'q')).toHaveLength(1);
     expect(() => focusSessions(ctx(d, 'PATCH', { minutes: 720 }, id), T0 + min(361))).toThrow('ещё не прошло');
     expect(() => focusSessions(ctx(d, 'POST', { day: '2026-12-19', minutes: 30 }), T0)).toThrow('не наступил');
+    // 10:00 по Москве: 12 часов «сегодня» ещё не прошло.
+    expect(() => focusSessions(ctx(d, 'POST', { day: '2026-12-18', minutes: 720 }), T0)).toThrow('не прошло');
     expect(() => focusSessions(ctx(d, 'POST', { day: '2026-02-31', minutes: 30 }), T0)).toThrow('Неверная дата');
   });
 
@@ -128,8 +135,15 @@ describe('Фокус: края', () => {
     const { retroSpan } = await import('../api/focus');
     const { localParts } = await import('@/lib/localTime');
     const now = Date.parse('2026-12-17T21:30:00Z'); // 00:30 18-го по Москве
-    for (const [tz, day, m] of [['Europe/Moscow', '2026-12-18', 60], ['Asia/Vladivostok', '2026-12-17', 600], ['America/Los_Angeles', '2026-12-16', 720]] as const) {
-      const { start, end } = retroSpan(day, m, tz, now);
+    const cases = [
+      ['Europe/Moscow', '2026-12-18', 20, now],
+      ['Asia/Vladivostok', '2026-12-17', 600, now],
+      ['America/Los_Angeles', '2026-12-16', 720, now],
+      // Весенний перевод часов: полночь — по смещению около неё.
+      ['America/Los_Angeles', '2026-03-08', 15, Date.parse('2026-03-08T08:20:00Z')],
+    ] as const;
+    for (const [tz, day, m, at] of cases) {
+      const { start, end } = retroSpan(day, m, tz, at);
       expect(end - start).toBe(m * 60_000);
       expect(localParts(tz, new Date(start)).day).toBe(day);
     }

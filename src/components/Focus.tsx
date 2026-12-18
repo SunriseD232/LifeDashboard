@@ -213,14 +213,14 @@ export default function Focus() {
 
       {sheet?.kind === 'finish' && (running || sheet.s) && (
         <FinishSheet
-          topic={(running ?? sheet.s)!.topic_id ? (byId.get((running ?? sheet.s)!.topic_id!) ?? null) : null}
+          topic={(sheet.s ?? running)!.topic_id ? (byId.get((sheet.s ?? running)!.topic_id!) ?? null) : null}
           busy={busy}
           onClose={() => setSheet(null)}
           onSave={async (b) => {
             let auto = false;
             const ok = await act(
               async () => {
-                auto = !!(await api<{ auto_closed?: boolean }>(`focus-sessions/${(running ?? sheet.s)!.id}`, 'PATCH', { act: 'stop', ...b })).auto_closed;
+                auto = !!(await api<{ auto_closed?: boolean }>(`focus-sessions/${(sheet.s ?? running)!.id}`, 'PATCH', { act: 'stop', ...b })).auto_closed;
               },
               undefined,
               true,
@@ -646,7 +646,9 @@ function EditSheet(p: { s: FocusSession; topic: FocusTopic | null; busy: boolean
         className="fc-form"
         onSubmit={(e) => {
           e.preventDefault();
-          p.onSave({ minutes: Math.round(Number(minutes)), ...(p.topic?.unit ? { result: result || null } : {}) });
+          const start = p.s.clean_sec >= 30 ? String(Math.round(p.s.clean_sec / 60)) : '';
+          // Минуты — только если их поменяли: иначе округление сдвинуло бы конец сессии.
+          p.onSave({ ...(minutes !== start || p.s.auto_closed ? { minutes: Math.round(Number(minutes)) } : {}), ...(p.topic?.unit ? { result: result || null } : {}) });
         }}
       >
         <div className="fld">

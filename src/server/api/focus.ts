@@ -53,7 +53,10 @@ export function retroSpan(day: string, minutes: number, tz: string, now: number)
   const lp = localParts(tz, new Date(noonUtc));
   const shift = lp.minutes - 720 + (lp.day > day ? 1440 : lp.day < day ? -1440 : 0);
   const localNoon = noonUtc - shift * 60_000;
-  const midnight = localNoon - 12 * 3600_000;
+  // Местная полночь — по смещению около неё самой (в дни перевода часов оно другое, чем в полдень).
+  const guess = localNoon - 12 * 3600_000;
+  const g = localParts(tz, new Date(guess));
+  const midnight = g.day === day ? guess - g.minutes * 60_000 : guess + (1440 - g.minutes) * 60_000;
   const len = minutes * 60_000;
   const end = Math.min(now, localNoon + len / 2);
   const start = Math.max(midnight, end - len);
@@ -124,6 +127,7 @@ export function focusSessions({ d, userId, method, body: b, id }: Ctx, now = Dat
     const min = Number(b.minutes);
     if (!Number.isInteger(min) || min < 1 || min > MAX_RETRO_MIN) throw new HttpError(400, 'Минуты — от 1 до 720.');
     const { start, end } = retroSpan(day, min, tz, now);
+    if (end > now + 60_000) throw new HttpError(400, 'С начала дня столько ещё не прошло — проверьте день или минуты.');
     const r = result(b.result);
     const sid = randomUUID();
     d.transaction(() => {
@@ -156,10 +160,11 @@ export function focusSessions({ d, userId, method, body: b, id }: Ctx, now = Dat
     const topic = b.topic_id !== undefined ? topicOf(d, userId, b.topic_id) : topicOf(d, userId, s.topic_id);
     if (b.act === 'stop') {
       // Закрылась сама (дольше 3 часов) — итог всё равно сохраняем, время человек поправит.
-      if (s.ended_at && s.auto_closed && s.result === null && !s.note_id) {
+      if (s.ended_at && s.auto_closed === 1) {
         const r = result(b.result);
         d.transaction(() => {
-          d.prepare('update focus_sessions set result = ?, topic_id = ? where id = ?').run(r, topic?.id ?? null, s.id);
+          // auto_closed = 2: закрылась сама, итог уже записан (повтор — 409, без дублей вопросов).
+          d.prepare('update focus_sessions set result = ?, topic_id = ?, auto_closed = 2 where id = ?').run(r, topic?.id ?? null, s.id);
           finishExtras(d, userId, s.id, topic, b, resultLine(r, topic?.unit ?? ''));
         })();
         return { ok: true, auto_closed: true };
