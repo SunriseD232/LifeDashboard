@@ -98,12 +98,13 @@ function text(stack, s, size, color, weight, mono) {
 }
 
 const SIZES = {
-  small: { rows: 3, big: 26 },
-  medium: { rows: 3, big: 26 },
+  small: { rows: 3, big: 24 },
+  medium: { rows: 3, big: 24 },
   large: { rows: 10, big: 30 },
   extraLarge: { rows: 14, big: 30 },
 };
-const sizeOf = (family) => (family.startsWith('accessory') ? { rows: 2, big: 15, accessory: true } : SIZES[family] || SIZES.medium);
+// Копия: строки урезаются под «нет связи», общий SIZES не трогаем.
+const sizeOf = (family) => ({ ...(family.startsWith('accessory') ? { rows: 1, big: 15 } : SIZES[family] || SIZES.medium) });
 
 /** Цветная шапка раздела, как полоса в приложении: название слева, главное число справа. */
 function band(w, color, title, big, under, family) {
@@ -113,7 +114,7 @@ function band(w, color, title, big, under, family) {
   b.bottomAlignContent();
   b.backgroundColor = color;
   b.cornerRadius = 16;
-  b.setPadding(family === 'small' ? 8 : 10, 12, family === 'small' ? 8 : 10, 12);
+  b.setPadding(8, 12, 8, 12);
   const l = b.addStack();
   l.layoutVertically();
   text(l, title, 15, C.white, 'bold');
@@ -144,22 +145,24 @@ function row(c, lead, title, right, opts = {}) {
   if (lead !== null) {
     text(r, lead, 13, opts.leadColor || C.muted, 'semibold', true);
   }
-  const t = text(r, title, 14, opts.dim ? C.muted : C.ink, opts.dim ? 'regular' : 'semibold');
+  const t = text(r, title, 13, opts.dim ? C.muted : C.ink, opts.dim ? 'regular' : 'semibold');
   t.lineLimit = 1;
   r.addSpacer();
   if (right) text(r, right, 13, opts.rightColor || C.ink, 'semibold', true);
-  c.addSpacer(5);
+  c.addSpacer(3);
 }
 
 function empty(c, s) {
   text(c, s, 13, C.muted).lineLimit = 2;
 }
 
-function tasksWidget(w, d, family) {
+function tasksWidget(w, d, family, stale) {
   w.url = `${SITE}/tasks`;
   const t = d.tasks;
   const sz = sizeOf(family);
   const left = t.agenda.filter((a) => !a.done).length;
+  // Без сети внизу строка «нет связи» — на неё нужно место одной строки.
+  sz.rows -= stale ? 1 : 0;
   const under = t.overdue ? `просрочено ${t.overdue}` : family === 'small' ? 'на сегодня' : `на сегодня · дел ${t.open}`;
   band(w, C.tasks, 'Дела', left, under, family);
   const c = card(w);
@@ -183,7 +186,7 @@ function tasksWidget(w, d, family) {
   return c;
 }
 
-function moneyWidget(w, d, family) {
+function moneyWidget(w, d, family, stale) {
   w.url = `${SITE}/money`;
   const m = d.money;
   const sz = sizeOf(family);
@@ -193,15 +196,16 @@ function moneyWidget(w, d, family) {
     empty(c, 'Раздел «Деньги» скрыт или не открыт');
     return c;
   }
+  sz.rows -= stale ? 1 : 0;
   const main = m.accounts[0];
-  band(w, C.money, family === 'small' ? 'Деньги' : 'Операции', main ? money(main.balance_minor, main.currency, main.balance_minor < 0 ? '−' : '') : null, main ? main.name : null, family);
+  band(w, C.money, family === 'small' ? 'Деньги' : 'Операции', main ? main.balance_text || money(main.balance_minor, main.currency, main.balance_minor < 0 ? '−' : '') : null, main ? main.name : null, family);
   const c = card(w);
   let n = sz.rows;
   for (const o of m.ops) {
     if (n-- <= 0) break;
     const sign = o.kind === 'expense' ? '−' : o.kind === 'income' ? '+' : '';
     const title = o.title || (o.kind === 'transfer' || o.kind === 'exchange' ? `${o.account} → ${o.to_account || ''}` : o.account);
-    row(c, family === 'small' ? null : dayWord(o.day, d.today), title, money(o.amount_minor, o.currency, sign), {
+    row(c, family === 'small' ? null : dayWord(o.day, d.today), title, o.sum || money(o.amount_minor, o.currency, sign), {
       rightColor: o.kind === 'income' ? C.moneyInk : C.ink,
     });
   }
@@ -223,7 +227,7 @@ async function build(mode, family) {
     w.url = `${SITE}/settings/widgets`;
     return w;
   }
-  const c = mode === 'money' ? moneyWidget(w, r.data, family) : tasksWidget(w, r.data, family);
+  const c = mode === 'money' ? moneyWidget(w, r.data, family, r.stale) : tasksWidget(w, r.data, family, r.stale);
   c.addSpacer();
   if (r.stale) text(c, `нет связи · данные ${new Date(r.data.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`, 11, C.muted);
   return w;

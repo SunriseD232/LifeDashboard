@@ -65,8 +65,8 @@ export interface WidgetFeed {
   };
   /** null — раздел «Деньги» не открыт. */
   money: {
-    accounts: { name: string; balance_minor: number; currency: string }[];
-    ops: { day: string; kind: string; amount_minor: number; currency: string; title: string; account: string; to_account: string | null; text: string }[];
+    accounts: { name: string; balance_minor: number; currency: string; balance_text: string }[];
+    ops: { day: string; kind: string; amount_minor: number; currency: string; title: string; account: string; to_account: string | null; text: string; sum: string }[];
     summary: string;
     lines: string[];
   } | null;
@@ -100,7 +100,7 @@ export function widgetData(d: DB, userId: string, now = new Date()): WidgetFeed 
     const all = readAccounts(d, userId);
     const name = new Map(all.map((a) => [a.id, a.name]));
     money = {
-      accounts: all.filter((a) => !a.archived).map((a) => ({ name: a.name, balance_minor: a.balance_minor, currency: a.currency })),
+      accounts: all.filter((a) => !a.archived).map((a) => ({ name: a.name, balance_minor: a.balance_minor, currency: a.currency, balance_text: fmt(a.balance_minor, a.currency, { trim: true }) })),
       ops: readOps(d, userId, addDays(today, -OPS_DAYS), today)
         .slice(0, MAX_ROWS)
         .map((o) => {
@@ -118,13 +118,14 @@ export function widgetData(d: DB, userId: string, now = new Date()): WidgetFeed 
           account: name.get(o.account_id) ?? '',
           to_account: to,
           text: `${sum} · ${what}`,
+          sum,
           };
         }),
       summary: '',
       lines: [],
     };
     const main = money.accounts[0];
-    money.summary = main ? `${main.name}: ${fmt(main.balance_minor, main.currency, { trim: true })}` : '';
+    money.summary = main ? `${main.name}: ${main.balance_text}` : '';
     money.lines = money.ops.map((o) => o.text);
   }
 

@@ -110,7 +110,8 @@ describe('данные', () => {
     ]);
     expect(f.money?.lines.map(sp)).toEqual(['−450 ₽ · Пятёрочка', '+50 000 ₽ · Карта']);
     expect(sp(f.money?.summary ?? '')).toBe('Карта: 49 550 ₽');
-    expect(f.money?.accounts).toEqual([{ name: 'Карта', balance_minor: 4955000, currency: 'RUB' }]);
+    expect(f.money?.accounts.map(({ balance_text, ...a }) => ({ ...a, balance_text: sp(balance_text) }))).toEqual([{ name: 'Карта', balance_minor: 4955000, currency: 'RUB', balance_text: '49 550 ₽' }]);
+    expect(f.money?.ops.map((o) => sp(o.sum))).toEqual(['−450 ₽', '+50 000 ₽']);
     // Только чтение: отметки уведомлений и будильников не трогает.
     expect((d.prepare('select count(*) as n from push_sent').get() as { n: number }).n).toBe(sent);
 

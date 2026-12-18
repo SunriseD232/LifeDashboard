@@ -40,12 +40,18 @@ function Code({ children }: { children: string }) {
 function IPhone() {
   const { toast } = useApp();
   const copyScript = async () => {
-    try {
-      const text = await fetch(SCRIPT, { cache: 'no-store' }).then((r) => {
+    const load = () =>
+      fetch(SCRIPT, { cache: 'no-store' }).then((r) => {
         if (!r.ok) throw new Error();
         return r.text();
       });
-      await navigator.clipboard.writeText(text);
+    try {
+      // Safari пускает в буфер только в том же нажатии: ClipboardItem с обещанием держит жест, пока скрипт скачивается.
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': load().then((t) => new Blob([t], { type: 'text/plain' })) })]);
+      } else {
+        await navigator.clipboard.writeText(await load());
+      }
       toast('Скрипт скопирован — вставьте его в Scriptable');
     } catch {
       toast('Не получилось скопировать — откройте скрипт по ссылке и скопируйте текст');
@@ -116,6 +122,7 @@ function Android() {
         </li>
         <li>Сохраните (значок дискеты вверху).</li>
       </ol>
+      <p className="wg-note">Если раздел «Деньги» скрыт, строки денег будут пустыми.</p>
       <p className="wg-note">
         Цвета как в приложении: фон <Code>#2F6BD8</Code> у дел, <Code>#0E7C7B</Code> у денег, текст белый, строки — на белом с радиусом 16. Если данные долго не меняются — в настройках KWGT → «Дополнительно» → «Режим обновления» выберите «Быстрый» (тратит чуть больше батареи).
       </p>
