@@ -527,6 +527,31 @@ html.vt-back::view-transition-new(root) { animation: vt-unrecede 0.5s cubic-bezi
   50% { scale: 1.12; }
 }
 
+
+/* ---------------------------------------------------------------- «потяните, чтобы обновить» (PullRefresh.tsx) */
+.ptr {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 50%;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--sec);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  pointer-events: none;
+}
+.ptr span { display: grid; transition: scale 0.25s var(--ease-back); }
+.ptr.armed { background: var(--sec); color: #fff; transition: background-color 0.2s; }
+.ptr.busy span { animation: ptr-spin 0.8s linear infinite; }
+@keyframes ptr-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .ptr.busy span { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+}
+
 /* ---------------------------------------------------------------- «Уменьшить движение»
    Вместо полётов — короткое проявление; ничего не прыгает. */
 @media (prefers-reduced-motion: reduce) {

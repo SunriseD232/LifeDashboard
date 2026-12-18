@@ -28,6 +28,7 @@ import SearchDialog from './SearchDialog';
 import Tour from './Tour';
 import ThemeToggle from './ThemeToggle';
 import PhoneBar from './PhoneBar';
+import PullRefresh from './PullRefresh';
 import NavMenu from './NavMenu';
 import Composer, { type ComposerStart } from './Composer';
 import SkipLink from './SkipLink';
@@ -621,6 +622,7 @@ function LdShell({ children }: { children: React.ReactNode }) {
           <NavMenu nav={data.settings.nav} noMoney={hubPrefs.noMoney} badges={{ '/tasks': left }} onSearch={() => setSearching(true)} />
           <PhoneBar onPlus={() => setComposer({})} />
         </Suspense>
+        <PullRefresh onRefresh={reload} />
       </div>
       {composer && (
         <Composer
