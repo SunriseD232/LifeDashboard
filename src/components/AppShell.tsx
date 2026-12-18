@@ -1,8 +1,9 @@
 'use client';
 
+import { installLinkTransitions, notePath, transitioning } from '@/lib/viewTransition';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, Fragment, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, Fragment, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api, apiDirect, OfflineError } from '@/lib/api';
 import { guessDept } from '@/lib/kitchenSeed';
 import { registerOffline } from '@/lib/pushClient';
@@ -169,6 +170,10 @@ export { sectionOf };
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  // Переходы «плитка → раздел» (src/lib/viewTransition.ts): адрес — после отрисовки.
+  useLayoutEffect(() => notePath(pathname), [pathname]);
+  useEffect(() => installLinkTransitions((href) => router.push(href)), [router]);
   useEffect(() => {
     const sec = sectionOf(pathname);
     if (sec) document.documentElement.dataset.section = sec;
@@ -519,7 +524,11 @@ function LdShell({ children }: { children: React.ReactNode }) {
   const hubPrefs = parseHub(data.settings.hub);
   // Экраны едут по порядку вкладок раздела (у «Кухни», «Тренировок», «Денег»).
   const barOf = (c: string) => (c === 'money' ? MONEY_BAR : c === 'kitchen' ? KITCHEN_BAR : c === 'gym' ? GYM_BAR : []);
-  if (slide.current?.path !== pathname) slide.current = { path: pathname, cls: slideClass(takeSlide(pathname, barOf)) };
+  if (slide.current?.path !== pathname) {
+    // Идёт переход «плитка → раздел» — свой сдвиг экрана не нужен (иначе экран едет дважды).
+    const sl = takeSlide(pathname, barOf);
+    slide.current = { path: pathname, cls: transitioning() ? '' : slideClass(sl) };
+  }
   const counts: Record<string, [number, string]> = {
     '/tasks': [left, 'на сегодня'],
   };

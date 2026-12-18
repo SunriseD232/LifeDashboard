@@ -1,5 +1,6 @@
 'use client';
 
+import { transitioning } from '@/lib/viewTransition';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, apiDirect } from '@/lib/api';
@@ -96,7 +97,11 @@ export default function MoneyShell({ children }: { children: React.ReactNode }) 
   const [status, setStatus] = useState<Status>(memo ? 'ready' : 'loading');
   const [data, setData] = useState<MoneyState | null>(memo);
   const slide = useRef<{ path: string; cls: string } | null>(null);
-  if (slide.current?.path !== pathname) slide.current = { path: pathname, cls: slideClass(takeSlide(pathname, barOf)) };
+  if (slide.current?.path !== pathname) {
+    // Идёт переход «плитка → раздел» — свой сдвиг экрана не нужен (иначе экран едет дважды).
+    const sl = takeSlide(pathname, barOf);
+    slide.current = { path: pathname, cls: transitioning() ? '' : slideClass(sl) };
+  }
   const [month, setMonthState] = useState(() => localDay().slice(0, 7));
   const [toastText, setToastText] = useState<{ text: string; action?: ToastAction } | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
