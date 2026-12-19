@@ -1830,6 +1830,61 @@ mark {
   background: var(--soft);
   font-size: calc(14px * var(--fs));
 }
+/* Знакомство: «как тут всё устроено». */
+.ob-how { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.ob-how li { display: flex; gap: 12px; align-items: flex-start; line-height: 1.45; }
+.ob-how li > svg { flex: none; margin-top: 1px; color: var(--accent); }
+/* Раздел справки раскрывается по нажатию на заголовок. */
+.guide-part > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: -4px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.guide-part > summary::-webkit-details-marker { display: none; }
+.guide-part > summary .card-title { flex: 1; }
+.guide-part > summary > svg { flex: none; color: var(--sec, var(--accent)); }
+.guide-chev { display: grid; color: var(--muted); transition: transform 0.2s ease-out; }
+.guide-part[open] .guide-chev { transform: rotate(180deg); }
+.guide-part:not([open]) { gap: 0; }
+.guide-part { scroll-margin-top: 90px; }
+.guide-off { pointer-events: none; font-size: calc(12px * var(--fs)); }
+.guide-open { align-self: flex-start; }
+.guide-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.guide-search > svg {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.guide-search .field { padding-left: 42px; width: 100%; }
+.guide-news-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.guide-news-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--soft);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.guide-news-item span { color: var(--muted); font-size: calc(14px * var(--fs)); line-height: 1.45; }
+.guide-toc .chip { cursor: pointer; }
 
 /* ---------------------------------------------------------------- телефон: простой вид */
 .fab {

@@ -5,6 +5,8 @@ import { api } from '@/lib/api';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 import PushPanel from './PushPanel';
+import NotifyChannels from './NotifyChannels';
+import Link from 'next/link';
 import { InviteList } from './Family';
 import Setup from './Setup';
 import { SETUP_SEEN } from '@/lib/setup';
@@ -15,7 +17,7 @@ const EXAMPLES = ['Позвонить маме', 'Записаться к вра
 
 /**
  * Знакомство при первом входе: что нужно (разделы и их порядок) → город →
- * уведомления → первое дело. Каждый шаг можно пропустить; после — больше
+ * уведомления (push, Telegram, будильники) → как тут ходить → первое дело. Каждый шаг можно пропустить; после — больше
  * не показываем (user_settings.onboarded). Пройти заново — из настроек
  * и справки (onClose — закрыть такой повтор).
  */
@@ -74,8 +76,51 @@ export default function Onboarding({ onClose }: { onClose?: () => void }) {
     {
       icon: 'bell',
       title: 'Напоминать вовремя',
-      text: 'Включите уведомления — напоминания и сроки придут на телефон, даже когда приложение закрыто.',
-      body: <PushPanel toast={toast} />,
+      text: 'Включите уведомления — напоминания придут, даже когда приложение закрыто. Push мало заметен — добавьте Telegram или будильник.',
+      body: (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <PushPanel toast={toast} />
+          <NotifyChannels toast={toast} />
+        </div>
+      ),
+      done: true,
+    },
+    {
+      icon: 'menu',
+      title: 'Как тут всё устроено',
+      text: 'Главное за полминуты — дальше разберётесь по ходу.',
+      body: (
+        <ul className="ob-how">
+          <li>
+            <Icon name="menu" size={20} />
+            <span>
+              <b>«☰» слева сверху</b> — все разделы. На телефоне — ещё и свайпом от левого края.
+            </span>
+          </li>
+          <li>
+            <Icon name="plus" size={20} />
+            <span>
+              <b>«+» внизу</b> — записать что угодно одной строкой: «завтра в 9 врач», «кофе 300», «купить молоко».
+            </span>
+          </li>
+          <li>
+            <Icon name="check" size={20} />
+            <span>
+              <b>Свайп по строке</b> вправо — «Сделано», влево — перенести или удалить.
+            </span>
+          </li>
+          <li>
+            <Icon name="help" size={20} />
+            <span>
+              Остальное подскажу в каждом разделе. Всё сразу — в{' '}
+              <Link href="/guide" onClick={() => void finish()}>
+                «Как пользоваться»
+              </Link>
+              .
+            </span>
+          </li>
+        </ul>
+      ),
       done: true,
     },
     {

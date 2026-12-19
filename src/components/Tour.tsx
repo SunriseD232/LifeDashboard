@@ -1,10 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { SETUP_SEEN } from '@/lib/setup';
-import { tourFor, type TourSection } from '@/lib/tour';
+import { markSeen, tourFor, tourSteps, type TourSection, type TourStep } from '@/lib/tour';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
@@ -31,13 +32,15 @@ export default function Tour() {
   const { data, mutate } = useApp();
   const pathname = usePathname();
   const [section, setSection] = useState<TourSection | null>(null);
+  // Шаги — на момент открытия: кто видел раздел раньше, получает только новое.
+  const [shown, setShown] = useState<{ steps: TourStep[]; fresh: boolean }>({ steps: [], fresh: false });
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [vp, setVp] = useState({ w: 0, h: 0 });
   const card = useRef<HTMLDivElement>(null);
   const [cardH, setCardH] = useState(0);
   const seen = data.settings.tour_seen;
-  const steps = section ? section.steps.filter((s) => !s.ai || data.ai) : [];
+  const steps = section ? shown.steps : [];
   const cur = steps[step];
 
   // Зашли в раздел, который ещё не показывали, — через миг (экран дорисуется).
@@ -45,9 +48,12 @@ export default function Tour() {
     setSection(null);
     const s = tourFor(pathname);
     // Пока не показали «Что вам нужно?» (или идёт знакомство заново) — подсказки ждут.
-    if (!s || !data.settings.onboarded || !seen.includes(SETUP_SEEN) || seen.includes('*') || seen.includes(s.id)) return;
+    if (!s || !data.settings.onboarded || !seen.includes(SETUP_SEEN)) return;
+    const next = tourSteps(s, seen, !!data.ai);
+    if (!next.steps.length) return;
     const t = setTimeout(() => {
       setStep(0);
+      setShown(next);
       setSection(s);
     }, 900);
     return () => clearTimeout(t);
@@ -79,8 +85,9 @@ export default function Tour() {
     if (card.current) setCardH(card.current.offsetHeight);
   }, [cur, rect]);
 
+  // Раздел — отметкой о его последней версии; '*' — больше никаких.
   const remember = (ids: string[]) => {
-    const next = [...new Set([...seen, ...ids])];
+    const next = [...new Set(ids.reduce((acc, id) => (id === section?.id ? markSeen(acc, section) : [...acc, id]), seen))];
     mutate(
       (d) => ({ ...d, settings: { ...d.settings, tour_seen: next } }),
       () => api('settings', 'PATCH', { tour_seen: next }),
@@ -89,12 +96,13 @@ export default function Tour() {
   };
 
   if (!section || !cur) return null;
-  return <TourCard key={`${section.id}:${step}`} {...{ section, steps, step, setStep, rect, vp, card, cardH, remember }} />;
+  return <TourCard key={`${section.id}:${step}`} {...{ section, steps, fresh: shown.fresh, step, setStep, rect, vp, card, cardH, remember }} />;
 }
 
 function TourCard({
   section,
   steps,
+  fresh,
   step,
   setStep,
   rect,
@@ -104,7 +112,8 @@ function TourCard({
   remember,
 }: {
   section: TourSection;
-  steps: TourSection['steps'];
+  steps: TourStep[];
+  fresh: boolean;
   step: number;
   setStep: (n: number) => void;
   rect: DOMRect | null;
@@ -143,7 +152,8 @@ function TourCard({
       <div ref={card} className="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title" style={style}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="tour-step">
-            {section.title} · {step + 1} из {steps.length}
+            {fresh ? 'Новое' : section.title}
+            {fresh && ` · ${section.title}`} · {step + 1} из {steps.length}
           </span>
           <span style={{ flex: 1 }} />
           <button className="icon-btn bare" type="button" aria-label="Пропустить раздел" title="Пропустить раздел" onClick={() => remember([section.id])}>
@@ -158,6 +168,10 @@ function TourCard({
           <button className="add-line" type="button" style={{ padding: 0, fontSize: 'calc(13px * var(--fs))' }} onClick={() => remember(['*'])}>
             Больше не показывать
           </button>
+          {/* Подробнее — тот же раздел в «Как пользоваться» (у Главной — «С чего начать»). */}
+          <Link className="add-line" href={`/guide#${section.id === 'hub' ? 'start' : section.id}`} style={{ padding: 0, fontSize: 'calc(13px * var(--fs))' }} onClick={() => remember([section.id])}>
+            Подробнее
+          </Link>
           <span style={{ flex: 1 }} />
           {step > 0 && (
             <button className="btn btn-ghost" type="button" style={{ minHeight: 36 }} onClick={() => setStep(step - 1)}>
