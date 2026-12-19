@@ -12,7 +12,7 @@ import { sectionOf } from '@/lib/theme';
 
 /** Цвет раздела для пункта меню — тот же, что у его шапки и плитки на главной. */
 const tint = (href: string): CSSProperties => {
-  const sec = href === '/' ? 'more' : (sectionOf(href) ?? 'more');
+  const sec = href === '/' ? 'home' : (sectionOf(href) ?? 'more');
   return { '--t': `var(--sec-${sec === 'week' ? 'tasks' : sec})` } as CSSProperties;
 };
 

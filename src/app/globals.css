@@ -3728,9 +3728,11 @@ html.kb-open .sheet-scrim::after {
   background: var(--kb-fill, var(--surface));
   pointer-events: none;
 }
-html.kb-open .sheet-scrim:has(.cmp-root),
-html.kb-open .sheet-scrim:has(.td-phone) {
-  --kb-fill: var(--ground);
+@media (max-width: 860px) {
+  html.kb-open .sheet-scrim:has(.cmp-root),
+  html.kb-open .sheet-scrim:has(.td-phone) {
+    --kb-fill: var(--ground);
+  }
 }
 html.kb-open .sheet {
   max-height: calc(var(--vvh, 100dvh) - 8px);
@@ -5692,7 +5694,6 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
     text-decoration: none;
     transition: background-color 0.15s ease-out;
   }
-  .drawer-item:active { background: color-mix(in oklab, var(--t, var(--ink)) 8%, var(--surface)); }
   .drawer-ico {
     flex: none;
     display: grid;
@@ -5709,6 +5710,10 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
     color: var(--t-ink);
   }
   .drawer-item[data-here] .drawer-ico { background: var(--t, var(--ink)); color: #fff; }
+  .drawer-item:active { background: color-mix(in oklab, var(--t, var(--ink)) 8%, var(--surface)); }
+  /* Тёмная тема: оттенок цвета раздела на тёмной подложке не дотягивает до 4.5:1 —
+     подпись обычным цветом текста, цвет раздела — у плашки и рамки. */
+  :root[data-theme='dark'] .drawer-item[data-here] { color: var(--ink); }
   .drawer-item .badge { position: static; }
   .drawer-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px 8px 54px; }
   .drawer-tabs a {
@@ -5724,6 +5729,9 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
     text-decoration: none;
   }
   .drawer-tabs a[aria-current='page'] { background: var(--t, var(--ink)); color: #fff; }
+}
+@media (max-width: 860px) and (prefers-color-scheme: dark) {
+  :root[data-theme='system'] .drawer-item[data-here] { color: var(--ink); }
 }
 @keyframes drawer-in { from { translate: -100% 0; } }
 @keyframes drawer-fade { from { opacity: 0; } }
