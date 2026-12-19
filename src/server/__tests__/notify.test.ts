@@ -192,6 +192,16 @@ describe('Telegram', () => {
     log.mockRestore();
   });
 
+  it('прокси ответил не 200 на CONNECT — тоже повтор', async () => {
+    const d = setup();
+    await linked(d);
+    net.calls.length = 0;
+    net.fail = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('Request was cancelled.'), { cause: new Error('Proxy response (502) !== 200 when HTTP Tunneling') }) });
+    net.failLeft = 1;
+    expect(await tgText(d, 'me', 'Итог дня')).toBe(true);
+    expect(net.calls.map((c) => c.method)).toEqual(['sendMessage']);
+  });
+
   it('429 — ждёт и повторяет; оборванный ответ не повторяет (не будет дубля)', async () => {
     const d = setup();
     await linked(d);

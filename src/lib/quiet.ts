@@ -42,7 +42,9 @@ export const REVIEW_LEAD_MIN = 15;
  */
 export function reviewAt(time: string, q: Quiet | null): string {
   if (!q || !inQuiet(minutesOf(time), q)) return time;
-  return hm(Math.max(12 * 60, minutesOf(q.from) - REVIEW_LEAD_MIN));
+  const before = Math.max(12 * 60, minutesOf(q.from) - REVIEW_LEAD_MIN);
+  // Тихие часы днём (10:00–14:00) — «перед ними» уже до полудня; тогда в их конце.
+  return inQuiet(before, q) ? q.to : hm(before);
 }
 
 /**

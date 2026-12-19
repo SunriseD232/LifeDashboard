@@ -48,10 +48,12 @@ function dispatcher(): ProxyAgent | undefined {
  * мёртвые, и опрос часами упирался в таймауты. Бросаем пул, следующий
  * вызов откроет новый.
  */
-function dropAgent(): void {
-  const old = agent;
+function dropAgent(used: ProxyAgent | undefined): void {
+  // Только тот пул, на котором случилась ошибка: новый, открытый соседним
+  // запросом, не трогаем (иначе один таймаут обрывал бы цепочкой всё).
+  if (!used || agent !== used) return;
   agent = null;
-  old?.destroy().catch(() => undefined);
+  used.destroy().catch(() => undefined);
 }
 
 /** До Telegram запрос точно не дошёл: прокси не соединился или туннель не ответил. */
@@ -76,27 +78,31 @@ async function call<T>(method: string, params: Record<string, unknown>, timeoutM
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new TgError(method, 0, 'нет токена');
   let res: Awaited<ReturnType<typeof undiciFetch>>;
+  const used = dispatcher();
   try {
     res = await undiciFetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),
-      dispatcher: dispatcher(),
+      dispatcher: used,
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (e) {
-    const err = e as Error & { cause?: { code?: string } };
-    const code = err.cause?.code;
-    if (err.name === 'TimeoutError' || code) dropAgent();
-    throw new TgError(method, 0, err.name === 'TimeoutError' ? 'нет ответа' : code || err.name || 'сеть', 0, !!code && NOT_SENT.has(code));
+    const err = e as Error & { cause?: { code?: unknown; message?: string; cause?: { message?: string } } };
+    // Прокси ответил не 200 на CONNECT (туннель не поднялся): undici отдаёт
+    // «Request was cancelled.», а настоящая причина — глубже.
+    const tunnel = /HTTP Tunneling/.test(`${err.cause?.message} ${err.cause?.cause?.message}`);
+    const code = tunnel ? 'туннель' : typeof err.cause?.code === 'string' ? err.cause.code : '';
+    // Пул оборвали мы сами (dropAgent) — сам пул не виноват.
+    if (code !== 'UND_ERR_DESTROYED' && (err.name === 'TimeoutError' || code)) dropAgent(used);
+    const notSent = tunnel || NOT_SENT.has(code);
+    throw new TgError(method, 0, err.name === 'TimeoutError' ? 'нет ответа' : code || err.name || 'сеть', 0, notSent);
   }
   const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string; error_code?: number; parameters?: { retry_after?: number } } | null;
   if (!json?.ok) {
-    const code = json?.error_code ?? res.status;
-    // 502/504 без тела Telegram — это ответил сам прокси: туннель не дошёл.
-    const fromProxy = !json && (res.status === 502 || res.status === 504);
-    if (fromProxy) dropAgent();
-    throw new TgError(method, code, json?.description ?? (fromProxy ? 'Bad Gateway' : 'ошибка'), json?.parameters?.retry_after ?? 0, fromProxy);
+    // Ответ пришёл через туннель — значит, от Telegram, и запрос мог дойти:
+    // повторяем только 429 (send), иначе возможен дубль.
+    throw new TgError(method, json?.error_code ?? res.status, json?.description ?? 'ошибка', json?.parameters?.retry_after ?? 0);
   }
   return json.result as T;
 }

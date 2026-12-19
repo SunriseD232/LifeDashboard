@@ -65,6 +65,12 @@ export function useEdgeSwipe(h: EdgeSwipe): void {
     };
 
     const start = (e: TouchEvent) => {
+      // Один палец на экране, а жест ещё «идёт» — прошлый touchend потерялся
+      // (приложение ушло в фон посреди жеста): забываем его.
+      if (g && e.touches.length === 1) {
+        if (g.mode === 'drawer') ref.current.end(0, 0);
+        g = null;
+      }
       if (g || e.touches.length !== 1 || !phone.matches) return;
       const t = e.touches[0];
       if (t.clientX > EDGE_PX || !ref.current.enabled()) return;
@@ -107,9 +113,11 @@ export function useEdgeSwipe(h: EdgeSwipe): void {
       if (s.mode === 'drawer') ref.current.end(Math.max(0, t.clientX - s.x), e.type === 'touchcancel' ? 0 : s.v);
       else if (s.mode === 'wait' && e.type === 'touchend') {
         // Обычное касание у края: клика браузер уже не пришлёт — шлём сами.
-        const el = document.elementFromPoint(t.clientX, t.clientY) as HTMLElement | null;
-        if (el?.matches('input, textarea, select, [contenteditable="true"]')) el.focus();
-        el?.click();
+        // Под пальцем может быть <svg>/<path> иконки — у них нет click(),
+        // поэтому шлём событие: оно всплывёт до кнопки или ссылки.
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        if (el instanceof HTMLElement && el.matches('input, textarea, select, [contenteditable="true"]')) el.focus();
+        el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: t.clientX, clientY: t.clientY }));
       }
     };
 

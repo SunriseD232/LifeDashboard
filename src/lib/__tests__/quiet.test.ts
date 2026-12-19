@@ -36,6 +36,7 @@ describe('тихие часы', () => {
     expect(reviewAt('14:00', nap)).toBe('12:45');
     expect(reviewAt('23:59', null)).toBe('23:59');
     expect(reviewAt('13:00', quietOf('12:05', '18:00'))).toBe('12:00');
+    expect(reviewAt('13:00', quietOf('10:00', '14:00'))).toBe('14:00');
   });
   it('утром — только неотмеченное из сегодняшней ночи', () => {
     const list = [occ('05:00'), occ('06:00', true), occ('09:00'), occ('23:30'), occ('08:00', false, '06:45')];
