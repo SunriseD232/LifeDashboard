@@ -2,12 +2,17 @@ import Database from 'better-sqlite3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Telegram — через undici: подменяем сеть и смотрим, что ушло.
-const net = vi.hoisted(() => ({ calls: [] as { method: string; body: Record<string, unknown> }[], fail: null as Error | null }));
+const net = vi.hoisted(() => ({ calls: [] as { method: string; body: Record<string, unknown> }[], fail: null as Error | null, failLeft: Infinity, reply429: 0 }));
 vi.mock('undici', () => ({
   ProxyAgent: class {},
   fetch: async (url: string, init: { body: string }) => {
-    if (net.fail) throw net.fail;
+    if (net.fail && net.failLeft-- > 0) throw net.fail;
     const method = url.split('/').pop()!;
+    if (net.reply429 > 0) {
+      net.reply429--;
+      net.calls.push({ method: `${method}:429`, body: {} });
+      return { status: 429, json: async () => ({ ok: false, error_code: 429, description: 'Too Many Requests: retry after 0', parameters: { retry_after: 0 } }) };
+    }
     net.calls.push({ method, body: JSON.parse(init.body) });
     const result = method === 'getMe' ? { username: 'ld_test_bot' } : method === 'sendMessage' ? { message_id: 100 + net.calls.length } : true;
     return { status: 200, json: async () => ({ ok: true, result }) };
@@ -19,7 +24,7 @@ const { migrate, MIGRATIONS } = await import('@/lib/migrations');
 const { reminders } = await import('../api/reminders');
 const { readReminders } = await import('../reminderStore');
 const { alarmCreate, alarmFeed, upcomingAlarms } = await import('../alarms');
-const { handleUpdate, tgLinkUrl, tgReminder, tgStatus } = await import('../telegram');
+const { handleUpdate, tgLinkUrl, tgReminder, tgRetry, tgStatus, tgText } = await import('../telegram');
 import type { Ctx } from '../http';
 
 function setup() {
@@ -96,6 +101,9 @@ describe('Telegram', () => {
     process.env.TELEGRAM_BOT_TOKEN = '123:SECRET';
     net.calls.length = 0;
     net.fail = null;
+    net.failLeft = Infinity;
+    net.reply429 = 0;
+    tgRetry.delays = [0, 0, 0];
   });
 
   const linked = async (d: Database.Database) => {
@@ -169,5 +177,47 @@ describe('Telegram', () => {
     expect(log).toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain('SECRET');
     log.mockRestore();
+  });
+
+  it('прокси не соединился — сообщение отправляется ещё раз, а не теряется', async () => {
+    const d = setup();
+    await linked(d);
+    net.calls.length = 0;
+    net.fail = Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } });
+    net.failLeft = 2;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await tgText(d, 'me', 'Итог дня')).toBe(true);
+    expect(net.calls.map((c) => c.method)).toEqual(['sendMessage']);
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('429 — ждёт и повторяет; оборванный ответ не повторяет (не будет дубля)', async () => {
+    const d = setup();
+    await linked(d);
+    net.calls.length = 0;
+    net.reply429 = 1;
+    expect(await tgText(d, 'me', 'Итог дня')).toBe(true);
+    expect(net.calls.map((c) => c.method)).toEqual(['sendMessage:429', 'sendMessage']);
+
+    net.calls.length = 0;
+    net.fail = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+    net.failLeft = 1;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await tgText(d, 'me', 'Итог дня')).toBe(false);
+    expect(net.calls).toEqual([]);
+    log.mockRestore();
+  });
+
+  it('«Сделано» в приложении — сообщение в чате становится «сделано»', async () => {
+    const d = setup();
+    await linked(d);
+    const id = add(d, { title: 'Вода', times: ['12:00'], rule: { kind: 'once', date: '2026-12-12' } });
+    await tgReminder(d, 'me', { title: 'Вода', body: 'пора', reminderId: id, day: '2026-12-12', slot: '12:00', minutes: 12 * 60 });
+    net.calls.length = 0;
+    reminders({ ...ctx(d, 'PUT', { day: '2026-12-12', slot: '12:00', done: true }, id), action: 'done' } as Ctx);
+    await new Promise((r) => setTimeout(r, 0));
+    const edit = net.calls.find((c) => c.method === 'editMessageText');
+    expect(edit?.body).toMatchObject({ chat_id: '555', text: '✓ Вода — сделано' });
   });
 });

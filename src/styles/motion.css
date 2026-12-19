@@ -369,6 +369,15 @@ button,
   /* Страницу позади не уменьшаем: длинная страница — огромный слой, его
      масштаб в каждом кадре давал рывки. Затемнение делает фон. */
 }
+/* Меню тянут пальцем от левого края (src/lib/edgeSwipe.ts): до первого
+   движения панель за краем, дальше её двигает NavMenu инлайн-стилями.
+   Открытое свайпом не повторяет выезд и «лесенку» — пункты уже на месте. */
+.drawer-scrim.dragging { opacity: 0; }
+.drawer-scrim.dragging .drawer { transform: translateX(-100%); }
+.drawer-scrim.swiped:not(.closing),
+.drawer-scrim.swiped:not(.closing) .drawer,
+.drawer-scrim.swiped:not(.closing) .drawer-list > *,
+.drawer-scrim.swiped:not(.closing) .drawer-search { animation: none; }
 @keyframes drawer-item {
   from { opacity: 0; transform: translateX(-24px); }
 }

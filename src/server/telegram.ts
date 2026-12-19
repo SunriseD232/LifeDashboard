@@ -28,6 +28,8 @@ const hash = (t: string) => createHash('sha256').update(t).digest('hex');
 const CODE_TTL_MIN = 15;
 const CALL_MS = 10_000;
 const POLL_S = 25;
+/** Дольше не ждём между неудачными опросами: кнопки в чате должны отвечать. */
+const POLL_PAUSE_MAX = 10_000;
 
 export function tgConfigured(): boolean {
   return !!process.env.TELEGRAM_BOT_TOKEN;
@@ -41,12 +43,30 @@ function dispatcher(): ProxyAgent | undefined {
   return agent;
 }
 
+/**
+ * Туннель за прокси переключился или оборвался — старые соединения в пуле
+ * мёртвые, и опрос часами упирался в таймауты. Бросаем пул, следующий
+ * вызов откроет новый.
+ */
+function dropAgent(): void {
+  const old = agent;
+  agent = null;
+  old?.destroy().catch(() => undefined);
+}
+
+/** До Telegram запрос точно не дошёл: прокси не соединился или туннель не ответил. */
+const NOT_SENT = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'EAI_AGAIN', 'ENOTFOUND']);
+
 /** Ошибка без адреса: в адресе API лежит токен, в лог его нельзя. */
 class TgError extends Error {
   constructor(
     method: string,
     readonly code: number,
     description: string,
+    /** 429: через сколько секунд можно снова. */
+    readonly retryAfter = 0,
+    /** Сеть упала до того, как запрос ушёл, — можно повторить без дубля. */
+    readonly notSent = false,
   ) {
     super(`telegram ${method}: ${code ? `${code} ` : ''}${description}`.replaceAll(process.env.TELEGRAM_BOT_TOKEN || '\0', '***'));
   }
@@ -66,11 +86,40 @@ async function call<T>(method: string, params: Record<string, unknown>, timeoutM
     });
   } catch (e) {
     const err = e as Error & { cause?: { code?: string } };
-    throw new TgError(method, 0, err.name === 'TimeoutError' ? 'нет ответа' : err.cause?.code || err.name || 'сеть');
+    const code = err.cause?.code;
+    if (err.name === 'TimeoutError' || code) dropAgent();
+    throw new TgError(method, 0, err.name === 'TimeoutError' ? 'нет ответа' : code || err.name || 'сеть', 0, !!code && NOT_SENT.has(code));
   }
-  const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string; error_code?: number } | null;
-  if (!json?.ok) throw new TgError(method, json?.error_code ?? res.status, json?.description ?? 'ошибка');
+  const json = (await res.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string; error_code?: number; parameters?: { retry_after?: number } } | null;
+  if (!json?.ok) {
+    const code = json?.error_code ?? res.status;
+    // 502/504 без тела Telegram — это ответил сам прокси: туннель не дошёл.
+    const fromProxy = !json && (res.status === 502 || res.status === 504);
+    if (fromProxy) dropAgent();
+    throw new TgError(method, code, json?.description ?? (fromProxy ? 'Bad Gateway' : 'ошибка'), json?.parameters?.retry_after ?? 0, fromProxy);
+  }
   return json.result as T;
+}
+
+/** Паузы между повторами отправки (мс); в тестах — нули. */
+export const tgRetry = { delays: [3_000, 10_000, 30_000] };
+
+/**
+ * Отправка, которая переживает моргнувший прокси: повторяем, только когда
+ * запрос точно не дошёл (иначе пришло бы два одинаковых сообщения) или
+ * Telegram сам попросил подождать (429).
+ */
+async function send<T>(method: string, params: Record<string, unknown>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await call<T>(method, params);
+    } catch (e) {
+      const again = e instanceof TgError && (e.notSent || e.code === 429);
+      if (!again || i >= tgRetry.delays.length) throw e;
+      const wait = e.code === 429 && e.retryAfter ? e.retryAfter * 1000 : tgRetry.delays[i];
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
 }
 
 /** Файл в чат (sendDocument, multipart): ночная копия базы. Лимит Telegram для бота — 50 МБ. */
@@ -187,7 +236,7 @@ export async function tgReminder(
     const buttons = [{ text: 'Сделано', callback_data: `d:${key}` }];
     if (snoozeTarget(m.minutes)) buttons.push({ text: 'Через час', callback_data: `s:${key}` });
     d.prepare('insert into telegram_msgs (key, user_id, chat_id, reminder_id, day, slot) values (?, ?, ?, ?, ?, ?)').run(key, userId, link.chat_id, m.reminderId, m.day, m.slot);
-    const sent = await call<Msg>('sendMessage', {
+    const sent = await send<Msg>('sendMessage', {
       chat_id: link.chat_id,
       text: `<b>${esc(m.title)}</b>\n${esc(m.body)}`,
       parse_mode: 'HTML',
@@ -199,13 +248,29 @@ export async function tgReminder(
   }
 }
 
+/**
+ * Отметили «Сделано» в приложении — сообщение в чате тоже становится
+ * «сделано», без кнопок (у всех, кому оно пришло: общее звенит каждому).
+ */
+export async function tgMarked(d: DB, reminderId: string, title: string, day: string, slot: string): Promise<void> {
+  if (!tgConfigured()) return;
+  try {
+    const rows = d.prepare('select chat_id, message_id from telegram_msgs where reminder_id = ? and day = ? and slot = ? and message_id is not null').all(reminderId, day, slot) as { chat_id: string; message_id: number }[];
+    for (const r of rows) {
+      await call('editMessageText', { chat_id: r.chat_id, message_id: r.message_id, text: `✓ ${esc(title)} — сделано`, parse_mode: 'HTML' }).catch(() => undefined);
+    }
+  } catch (e) {
+    console.error('[lifedashboard telegram]', (e as Error).message);
+  }
+}
+
 /** Простое сообщение (итог дня и т. п.). */
 export async function tgText(d: DB, userId: string, text: string): Promise<boolean> {
   if (!tgConfigured()) return false;
   try {
     const link = linkOf(d, userId);
     if (!link) return false;
-    await call('sendMessage', { chat_id: link.chat_id, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
+    await send('sendMessage', { chat_id: link.chat_id, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true } });
     return true;
   } catch (e) {
     if (!gone(d, userId, e)) console.error('[lifedashboard telegram]', (e as Error).message);
@@ -332,8 +397,10 @@ export function startTelegram(): void {
         pause = 1_000;
       } catch (e) {
         console.error('[lifedashboard telegram] опрос:', (e as Error).message);
-        await new Promise((r) => setTimeout(r, pause));
-        pause = Math.min(pause * 2, 60_000);
+        // Пока опрос стоит, «Сделано» в чате не срабатывает — ждём недолго.
+        const wait = e instanceof TgError && e.code === 429 && e.retryAfter ? e.retryAfter * 1000 : pause;
+        await new Promise((r) => setTimeout(r, wait));
+        pause = Math.min(pause * 2, POLL_PAUSE_MAX);
       }
     }
   };

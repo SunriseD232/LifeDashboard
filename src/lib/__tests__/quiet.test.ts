@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Occurrence } from '../occurrences';
-import { inQuiet, outOfQuiet, quietMissed, quietOf, reviewItems } from '../quiet';
+import { inQuiet, outOfQuiet, quietMissed, quietOf, reviewAt, reviewItems } from '../quiet';
 
 const at = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
 const night = quietOf('23:00', '07:00');
@@ -27,6 +27,15 @@ describe('тихие часы', () => {
   it('время push переносится на конец тихих часов', () => {
     expect(outOfQuiet('06:30', night)).toBe('07:00');
     expect(outOfQuiet('09:00', night)).toBe('09:00');
+  });
+  it('итог дня в тихие часы — перед ними, а не утром следующего дня', () => {
+    expect(reviewAt('23:59', night)).toBe('22:45');
+    expect(reviewAt('00:30', night)).toBe('22:45');
+    expect(reviewAt('21:00', night)).toBe('21:00');
+    expect(reviewAt('22:59', night)).toBe('22:59');
+    expect(reviewAt('14:00', nap)).toBe('12:45');
+    expect(reviewAt('23:59', null)).toBe('23:59');
+    expect(reviewAt('13:00', quietOf('12:05', '18:00'))).toBe('12:00');
   });
   it('утром — только неотмеченное из сегодняшней ночи', () => {
     const list = [occ('05:00'), occ('06:00', true), occ('09:00'), occ('23:30'), occ('08:00', false, '06:45')];

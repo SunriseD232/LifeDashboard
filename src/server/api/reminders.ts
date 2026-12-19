@@ -7,6 +7,7 @@ import { DAY_RE, HttpError, text, type Ctx } from '../http';
 import { findReminder } from '../reminderStore';
 import { priority, tagsFor } from '../tagStore';
 import { markDone, snooze } from '../reminderMarks';
+import { tgMarked } from '../telegram';
 import { alarmsOn } from '../alarms';
 import { reminderToTask } from '../convert';
 import { ALERTS, type Alert } from '@/lib/types';
@@ -162,7 +163,11 @@ export function reminders({ d, userId, method, body, id, action }: Ctx): unknown
     return { id };
   }
   if (method === 'PUT' && action === 'done') {
-    markDone(d, userId, cur, dayOf(body.day), slotOf(body.slot), !!body.done);
+    const day = dayOf(body.day);
+    const slot = slotOf(body.slot);
+    markDone(d, userId, cur, day, slot, !!body.done);
+    // Telegram не ждём: ответ приложению не должен висеть на прокси.
+    if (body.done) void tgMarked(d, cur.id, cur.title, day, slot);
     return { ok: true };
   }
   if (method === 'POST' && action === 'snooze') {

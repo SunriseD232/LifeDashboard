@@ -1,4 +1,5 @@
 import { minutesOf } from './dates';
+import { hm } from './localTime';
 import type { Occurrence } from './occurrences';
 
 /**
@@ -29,6 +30,19 @@ export function inQuiet(minutes: number, q: Quiet | null): boolean {
 /** Время push с учётом тихих часов: попало в них — переносим на их конец. */
 export function outOfQuiet(hm: string, q: Quiet | null): string {
   return inQuiet(minutesOf(hm), q) ? q!.to : hm;
+}
+
+/** За сколько минут до тихих часов приходит итог дня, если его время попало в них. */
+export const REVIEW_LEAD_MIN = 15;
+
+/**
+ * Когда слать итог дня. Попал в тихие часы — не на их конец, как остальное
+ * (утром это уже другой день и итог вышел бы про пустой день), а перед их
+ * началом: 23:59 при тихих 23:00–07:00 → 22:45. Не раньше полудня.
+ */
+export function reviewAt(time: string, q: Quiet | null): string {
+  if (!q || !inQuiet(minutesOf(time), q)) return time;
+  return hm(Math.max(12 * 60, minutesOf(q.from) - REVIEW_LEAD_MIN));
 }
 
 /**

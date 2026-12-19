@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { countryName } from '@/lib/holidays';
 import { parseHub } from '@/lib/hub';
+import { quietOf, reviewAt } from '@/lib/quiet';
 import { arrange, MONEY_HREF, type NavPref } from '@/lib/nav';
 import { useTileDrag } from '@/lib/tileDrag';
 import { useApp } from './AppShell';
@@ -397,6 +398,9 @@ export function RhythmCard() {
           <span className="check-text">Итог дня вечером: перенести несделанное на завтра</span>
         </label>
         {s.review_time && timeField('rev-time', 'Во сколько', s.review_time, (v) => save({ review_time: v }, 'Сохранено'))}
+        {s.review_time && reviewAt(s.review_time, quietOf(s.quiet_from, s.quiet_to)) !== s.review_time && (
+          <p style={hint}>Это время в тихих часах — итог придёт в {reviewAt(s.review_time, quietOf(s.quiet_from, s.quiet_to))}, перед ними.</p>
+        )}
       </div>
     </section>
   );

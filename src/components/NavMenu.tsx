@@ -7,6 +7,7 @@ import { arrange, HELP, HOME, withMoney, type NavPref, type Section } from '@/li
 import { activeIndex, GYM_BAR, KITCHEN_BAR, MONEY_BAR, MONEY_HOME, TASKS_BAR, type BarItem } from '@/lib/superapp';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
+import { useEdgeSwipe } from '@/lib/edgeSwipe';
 
 /** Вкладки разделов в меню: «Кухня» — Дома / Купить / Готовить и т. д. */
 const MONEY_MORE: BarItem = { href: '/money/settings', label: 'Ещё', icon: 'dots' };
@@ -33,8 +34,13 @@ export default function NavMenu({
   onSearch?: () => void;
 }) {
   // Закрытие — с той же плавностью, что открытие: сначала уезжает, потом убираем.
-  const [phase, setPhase] = useState<'open' | 'closing' | null>(null);
+  // drag — тянут пальцем от левого края (useEdgeSwipe), панель идёт за пальцем.
+  const [phase, setPhase] = useState<'open' | 'closing' | 'drag' | null>(null);
   const open = phase === 'open';
+  // Открыли свайпом — пункты уже на месте, «лесенку» при отпускании не повторяем.
+  const [swiped, setSwiped] = useState(false);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const close = () => {
     setPhase((p) => (p ? 'closing' : null));
@@ -45,6 +51,43 @@ export default function NavMenu({
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
+
+  const paint = (dx: number | null, animate = false) => {
+    const panel = document.querySelector<HTMLElement>('.drawer-scrim .drawer');
+    const scrim = panel?.parentElement;
+    if (!panel || !scrim) return;
+    const w = panel.offsetWidth || 1;
+    panel.style.transition = scrim.style.transition = animate ? 'transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.24s ease-out' : 'none';
+    if (dx === null) {
+      panel.style.transform = scrim.style.opacity = '';
+      return;
+    }
+    const p = Math.min(1, dx / w);
+    panel.style.transform = `translateX(${(p - 1) * 100}%)`;
+    scrim.style.opacity = String(p);
+  };
+  useEdgeSwipe({
+    enabled: () => !phaseRef.current && !document.querySelector('.sheet-scrim, [aria-modal="true"]'),
+    start: () => {
+      if (timer.current) clearTimeout(timer.current);
+      setSwiped(true);
+      setPhase('drag');
+    },
+    move: (dx) => paint(dx),
+    end: (dx, v) => {
+      const w = document.querySelector<HTMLElement>('.drawer-scrim .drawer')?.offsetWidth ?? 300;
+      if (v > 0.35 || (v > -0.2 && dx > w * 0.4)) {
+        // Доезжает до конца, потом инлайн-стили снимаем (до этого класс
+        // dragging ещё держит панель за краем — пустой стиль дёрнул бы её туда).
+        paint(w, true);
+        setPhase('open');
+        timer.current = setTimeout(() => paint(null), 260);
+      } else {
+        paint(0, true);
+        timer.current = setTimeout(() => setPhase(null), 240);
+      }
+    },
+  });
   const path = usePathname();
   const search = useSearchParams()?.toString() ?? '';
   // Главная и настройки — без цветной шапки: кнопка светлая.
@@ -69,11 +112,12 @@ export default function NavMenu({
     <>
       <button ref={btn} className={`menu-btn${plain ? ' plain' : ''}`} type="button" aria-label="Все разделы" aria-expanded={open} aria-haspopup="dialog" onClick={() => {
           if (timer.current) clearTimeout(timer.current);
+          setSwiped(false);
           setPhase('open');
         }}>
         <Icon name="menu" size={22} strokeWidth={2.2} />
       </button>
-      {phase && <Drawer closing={phase === 'closing'} nav={nav} noMoney={noMoney} badges={badges} onSearch={onSearch} path={path} search={search} onClose={close} />}
+      {phase && <Drawer closing={phase === 'closing'} dragging={phase === 'drag'} swiped={swiped} nav={nav} noMoney={noMoney} badges={badges} onSearch={onSearch} path={path} search={search} onClose={close} />}
     </>
   );
 }
@@ -136,8 +180,12 @@ function Drawer({
   search,
   onClose,
   closing,
+  dragging,
+  swiped,
 }: {
   closing?: boolean;
+  dragging?: boolean;
+  swiped?: boolean;
   nav: NavPref[] | null | undefined;
   noMoney?: boolean;
   badges?: Record<string, number>;
@@ -163,7 +211,7 @@ function Drawer({
   const here = (href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
 
   return (
-    <div className={`drawer-scrim${closing ? ' closing' : ''}`} onClick={onClose}>
+    <div className={`drawer-scrim${closing ? ' closing' : ''}${dragging ? ' dragging' : ''}${swiped ? ' swiped' : ''}`} onClick={onClose}>
       <div ref={ref} className="drawer" role="dialog" aria-modal="true" aria-label="Все разделы" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <b className="display">Разделы</b>

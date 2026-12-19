@@ -10,7 +10,7 @@ import { dueDay, weekday } from './recur';
 import { weekLines, weekSummary } from '../server/weekSummary';
 import { pausedOn } from './vacations';
 import { readVacationList } from '../server/vacationStore';
-import { inQuiet, outOfQuiet, quietMissed, quietOf, reviewItems, type Quiet } from './quiet';
+import { inQuiet, outOfQuiet, quietMissed, quietOf, reviewAt, reviewItems, type Quiet } from './quiet';
 import { plural } from './dates';
 import { batchMessage, pendingBatches } from '../server/familyEvents';
 import { eveningText, moneyPushes, pruneMoneyPush } from '../server/moneyPush';
@@ -263,7 +263,7 @@ async function tick(): Promise<void> {
 
     // Итог дня: что не сделано — открыть экран и перенести на завтра.
     if (st.review_time && !paused) {
-      const late = lp.minutes - minutesOf(outOfQuiet(st.review_time, quiet));
+      const late = lp.minutes - minutesOf(reviewAt(st.review_time, quiet));
       if (late >= 0 && late <= WINDOW_MIN) {
         if (tg && mark(`tgreview:${userId}`, 'review')) void tgText(d, userId, dayReport(d, userId, lp.day, occ));
         const n = reviewItems(occ).length;
