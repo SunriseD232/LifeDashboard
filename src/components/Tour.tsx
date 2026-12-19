@@ -16,7 +16,16 @@ const PAD = 6;
 /** Первый видимый элемент из списка селекторов. */
 function findTarget(selector?: string): HTMLElement | null {
   if (!selector) return null;
-  for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+  // По одному: старый браузер не знает, например, :has — тогда пропускаем только его.
+  const els: HTMLElement[] = [];
+  for (const one of selector.split(',')) {
+    try {
+      els.push(...document.querySelectorAll<HTMLElement>(one));
+    } catch {
+      /* непонятный браузеру селектор */
+    }
+  }
+  for (const el of els) {
     const r = el.getBoundingClientRect();
     if (r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden') return el;
   }

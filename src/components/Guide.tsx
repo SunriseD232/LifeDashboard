@@ -133,7 +133,7 @@ const PARTS: Part[] = [
         <b>Метки</b> и <b>важность</b> — фильтры над списком; они запоминаются. Переименовать и удалить метки — кнопкой «Метки».
       </>,
       <>
-        В «Напоминаниях» сверху — <b>«Следующее»</b>: ближайшее на сегодня, с кнопкой «+1 час». Ниже — по дням: просрочено, сегодня, завтра, позже. Кнопка{' '}
+        В «Напоминаниях» сверху — карточка <b>«Ближайшее»</b> с кнопками «Сделано» и «Позже». Ниже — по дням: просрочено, сегодня, завтра, позже. Кнопка{' '}
         <b>«Всё на сегодня»</b> переносит всё просроченное на сегодня.
       </>,
       <>Повторяющиеся — отдельным списком, как будильники, с выключателем: выключенное не звонит и не просрочивается.</>,
@@ -384,12 +384,18 @@ export default function Guide() {
   }, [data.settings.nav, data.settings.hub]);
 
   const parts = PARTS.filter((p) => !p.ai || data.ai);
-  const on = parts.filter((p) => !p.href || !off.has(p.href));
-  const hiddenParts = parts.filter((p) => p.href && off.has(p.href));
+  const isOff = (p: Part) => !!p.href && off.has(p.href.split('?')[0]);
+  const on = parts.filter((p) => !isOff(p));
+  const hiddenParts = parts.filter(isOff);
 
   // Пришли по ссылке #раздел (из подсказки) — раскрыть его.
   useEffect(() => {
-    const id = decodeURIComponent(location.hash.slice(1));
+    let id = '';
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return;
+    }
     if (!id) return;
     setOpen((o) => new Set(o).add(id));
     setTimeout(() => document.getElementById(`g-${id}`)?.scrollIntoView({ block: 'start' }), 50);
@@ -422,7 +428,7 @@ export default function Guide() {
   const section = (p: Part, hidden = false) => {
     const pts = found ? (norm(p.title).includes(needle) ? p.points : hits(p)) : p.points;
     return (
-      <details key={p.id} id={`g-${p.id}`} className={`card guide-part${p.ai ? ' ai-card' : ''}`} open={!!found || open.has(p.id)} onToggle={(e) => !found && toggle(p.id, (e.currentTarget as HTMLDetailsElement).open)}>
+      <details key={`${p.id}${found ? ':q' : ''}`} id={`g-${p.id}`} className={`card guide-part${p.ai ? ' ai-card' : ''}`} open={!!found || open.has(p.id)} onToggle={(e) => !found && toggle(p.id, (e.currentTarget as HTMLDetailsElement).open)}>
         <summary>
           <Icon name={p.icon} />
           <h2 className="card-title display">{p.title}</h2>
@@ -469,7 +475,7 @@ export default function Guide() {
 
       {found ? (
         found.length ? (
-          found.map((p) => section(p, !!p.href && off.has(p.href)))
+          found.map((p) => section(p, isOff(p)))
         ) : (
           <p className="muted" style={{ margin: 0 }}>
             Ничего не нашлось. Попробуйте другое слово или <Link href="/support">спросите в поддержке</Link>.
