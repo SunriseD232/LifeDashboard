@@ -2,12 +2,19 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { arrange, HELP, HOME, withMoney, type NavPref, type Section } from '@/lib/nav';
 import { activeIndex, GYM_BAR, KITCHEN_BAR, MONEY_BAR, MONEY_HOME, TASKS_BAR, type BarItem } from '@/lib/superapp';
 import { Icon } from './icons';
 import { useModalFocus } from './useModalFocus';
 import { useEdgeSwipe } from '@/lib/edgeSwipe';
+import { sectionOf } from '@/lib/theme';
+
+/** Цвет раздела для пункта меню — тот же, что у его шапки и плитки на главной. */
+const tint = (href: string): CSSProperties => {
+  const sec = href === '/' ? 'more' : (sectionOf(href) ?? 'more');
+  return { '--t': `var(--sec-${sec === 'week' ? 'tasks' : sec})` } as CSSProperties;
+};
 
 /** Вкладки разделов в меню: «Кухня» — Дома / Купить / Готовить и т. д. */
 const MONEY_MORE: BarItem = { href: '/money/settings', label: 'Ещё', icon: 'dots' };
@@ -215,7 +222,7 @@ function Drawer({
       <div ref={ref} className="drawer" role="dialog" aria-modal="true" aria-label="Все разделы" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <b className="display">Разделы</b>
-          <button className="icon-btn bare" type="button" aria-label="Закрыть" onClick={onClose}>
+          <button className="icon-btn drawer-close" type="button" aria-label="Закрыть" onClick={onClose}>
             <Icon name="x" size={20} />
           </button>
         </div>
@@ -240,8 +247,10 @@ function Drawer({
             return (
               <Fragment key={s.href}>
                 {s.group && (!list.custom || HELP.includes(s)) && <div className="drawer-sep">{s.group}</div>}
-                <Link className="drawer-item" href={tabs ? tabs[0].href.split('?')[0] : s.href} aria-current={here(s.href) && act < 0 ? 'page' : undefined} data-here={here(s.href) || undefined}>
-                  <Icon name={s.icon} />
+                <Link className="drawer-item" style={tint(s.href)} href={tabs ? tabs[0].href.split('?')[0] : s.href} aria-current={here(s.href) && act < 0 ? 'page' : undefined} data-here={here(s.href) || undefined}>
+                  <span className="drawer-ico" aria-hidden="true">
+                    <Icon name={s.icon} size={18} />
+                  </span>
                   <span style={{ flex: 1 }}>{s.label}</span>
                   {n > 0 && (
                     <span className="badge" aria-label={`${n} на сегодня`}>
@@ -250,7 +259,7 @@ function Drawer({
                   )}
                 </Link>
                 {tabs && (
-                  <div className="drawer-tabs" role="group" aria-label={s.label}>
+                  <div className="drawer-tabs" style={tint(s.href)} role="group" aria-label={s.label}>
                     {tabs.map((t, i) => (
                       <Link key={t.href} href={t.href} aria-current={i === act ? 'page' : undefined}>
                         {t.label}
@@ -262,8 +271,10 @@ function Drawer({
             );
           })}
           <div className="drawer-sep" />
-          <Link className="drawer-item" href="/settings" aria-current={settings ? 'page' : undefined}>
-            <Icon name="settings" />
+          <Link className="drawer-item" style={tint('/settings')} href="/settings" aria-current={settings ? 'page' : undefined} data-here={settings || undefined}>
+            <span className="drawer-ico" aria-hidden="true">
+              <Icon name="settings" size={18} />
+            </span>
             <span style={{ flex: 1 }}>Настройки</span>
           </Link>
         </nav>

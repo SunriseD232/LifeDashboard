@@ -3716,6 +3716,22 @@ html.kb-open .sheet-scrim {
   bottom: auto;
   height: var(--vvh, 100dvh);
 }
+/* Ниже видимой части — полоса iOS со стрелками и ✓ (в iOS 26 она прозрачная):
+   под ней закрашиваем цветом окна, а не показываем страницу сквозь неё. */
+html.kb-open .sheet-scrim::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: calc(var(--kb, 0px) + 60px);
+  background: var(--kb-fill, var(--surface));
+  pointer-events: none;
+}
+html.kb-open .sheet-scrim:has(.cmp-root),
+html.kb-open .sheet-scrim:has(.td-phone) {
+  --kb-fill: var(--ground);
+}
 html.kb-open .sheet {
   max-height: calc(var(--vvh, 100dvh) - 8px);
   padding-bottom: 12px;
@@ -5619,62 +5635,95 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--ground);
-    border-radius: 0 0 24px 0;
+    border-radius: 0 0 28px 0;
     box-shadow: 0 0 40px rgb(0 0 0 / 0.25);
     animation: drawer-in 0.22s ease-out;
   }
-  .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 0 6px; }
-  .drawer-head b { font-size: calc(22px * var(--fs)); }
+  /* Как главная и окна: крупный заголовок 800, круглая кнопка, у каждого
+     раздела — иконка в плашке его цвета (--t ставит NavMenu), текущий —
+     в оттенке своего цвета, вкладки — капсулы. */
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 0 0 6px; }
+  .drawer-head b { font-size: calc(26px * var(--fs)); font-weight: 800; letter-spacing: -0.01em; }
+  .drawer-close.icon-btn {
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--surface);
+    color: var(--ink);
+  }
   .drawer-search {
     display: flex;
     align-items: center;
     gap: 10px;
     min-height: 46px;
-    padding: 0 14px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
+    margin: 2px 0 6px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 23px;
     background: var(--surface);
     color: var(--muted);
     font: inherit;
     font-size: calc(15px * var(--fs));
+    font-weight: 600;
     cursor: pointer;
   }
-  .drawer-list { display: flex; flex-direction: column; gap: 2px; }
+  .drawer-list { display: flex; flex-direction: column; gap: 3px; }
   .drawer-sep {
-    margin: 10px 8px 2px;
+    margin: 14px 10px 4px;
     color: var(--muted);
     font-size: calc(12px * var(--fs));
-    font-weight: 700;
+    font-weight: 800;
+    letter-spacing: 0.02em;
   }
   .drawer-item {
+    --t-ink: color-mix(in oklab, var(--t, var(--ink)) 62%, var(--ink));
     position: relative;
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 46px;
-    padding: 0 12px;
-    border-radius: 14px;
+    min-height: 50px;
+    padding: 0 12px 0 8px;
+    border: 1px solid transparent;
+    border-radius: 18px;
     color: var(--ink);
-    font-weight: 600;
+    font-size: calc(16px * var(--fs));
+    font-weight: 700;
     text-decoration: none;
+    transition: background-color 0.15s ease-out;
   }
-  .drawer-item[data-here] { background: var(--surface); }
-  .drawer-item[aria-current='page'] { background: var(--surface); color: var(--accent-ink, var(--ink)); }
+  .drawer-item:active { background: color-mix(in oklab, var(--t, var(--ink)) 8%, var(--surface)); }
+  .drawer-ico {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: color-mix(in oklab, var(--t, var(--ink)) 20%, var(--surface));
+    color: var(--t-ink);
+  }
+  .drawer-item[data-here] {
+    border-color: color-mix(in oklab, var(--t, var(--ink)) 22%, var(--surface));
+    background: color-mix(in oklab, var(--t, var(--ink)) 14%, var(--surface));
+    color: var(--t-ink);
+  }
+  .drawer-item[data-here] .drawer-ico { background: var(--t, var(--ink)); color: #fff; }
   .drawer-item .badge { position: static; }
-  .drawer-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 8px 46px; }
+  .drawer-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 8px 8px 54px; }
   .drawer-tabs a {
     display: inline-flex;
     align-items: center;
     min-height: 34px;
-    padding: 0 12px;
+    padding: 0 14px;
     border-radius: 17px;
     background: var(--surface);
     color: var(--ink);
     font-size: calc(14px * var(--fs));
-    font-weight: 600;
+    font-weight: 700;
     text-decoration: none;
   }
-  .drawer-tabs a[aria-current='page'] { background: var(--ink); color: var(--surface); }
+  .drawer-tabs a[aria-current='page'] { background: var(--t, var(--ink)); color: #fff; }
 }
 @keyframes drawer-in { from { translate: -100% 0; } }
 @keyframes drawer-fade { from { opacity: 0; } }
