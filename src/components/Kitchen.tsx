@@ -16,6 +16,7 @@ import { FridgeRow, ReceiptCamera, ReceiptInput, ReceiptReview } from './Fridge'
 import type { FridgeDraft } from '@/lib/fridge';
 import { MenuPlanner, PantryPhoto, StoreMode } from './KitchenAi';
 import { Fab, useIsPhone } from './Phone';
+import ProductInput from './ProductInput';
 import SectionTabs from './SectionTabs';
 import { KITCHEN_TABS } from '@/lib/superapp';
 import Swipe from './Swipe';
@@ -152,12 +153,16 @@ function Home() {
     }
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    addHave(name.trim());
+  const addOne = (title: string) => {
+    if (!title.trim()) return;
+    addHave(title.trim());
     setName('');
   };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    addOne(name);
+  };
+  const mark = (p: Product) => (p.basic ? { note: 'всегда есть', off: true } : k.pantry.includes(p.id) || inFridge.has(p.id) ? { note: 'уже есть', off: true } : null);
 
   // Телефон (макет «Дома»): цветная шапка с полем «Добавить» и белая карточка-список.
   if (phone)
@@ -170,14 +175,14 @@ function Home() {
             {count > 0 && <span className="head-pill">{plural(count, 'продукт', 'продукта', 'продуктов')}</span>}
           </div>
           <SectionTabs items={KITCHEN_TABS} label="Кухня" />
-          <form className="kt-add" onSubmit={submit}>
+          <form className="kt-add pi-anchor" onSubmit={submit}>
             <span className="kt-plus" aria-hidden="true">
               +
             </span>
             <label className="sr-only" htmlFor="pantry-add">
               Добавить продукт
             </label>
-            <input id="pantry-add" list="products" placeholder="Добавить: «творог»" value={name} onChange={(e) => setName(e.target.value)} enterKeyHint="done" />
+            <ProductInput id="pantry-add" placeholder="Добавить: «творог»" value={name} onChange={setName} onPick={addOne} mark={mark} addNew />
             <ReceiptCamera onFound={setDraft} />
           </form>
         </div>
@@ -235,13 +240,14 @@ function Home() {
         )}
       </div>
       <form
+        className="pi-anchor"
         style={{ display: 'flex', gap: 8 }}
         onSubmit={submit}
       >
         <label className="sr-only" htmlFor="pantry-add">
           Добавить продукт
         </label>
-        <input id="pantry-add" className="field" list="products" placeholder="Добавить: «творог»…" value={name} onChange={(e) => setName(e.target.value)} />
+        <ProductInput id="pantry-add" className="field" placeholder="Добавить: «творог»…" value={name} onChange={setName} onPick={addOne} mark={mark} addNew />
         <button className="icon-btn" type="submit" aria-label="Добавить продукт" disabled={!name.trim()}>
           <Icon name="plus" size={18} />
         </button>
@@ -272,18 +278,6 @@ function Home() {
       )}
       <PantryPhoto onAdd={addMany} />
     </section>
-  );
-}
-
-/** Подсказки названий продуктов — один список на страницу. */
-export function ProductsList() {
-  const { data } = useApp();
-  return (
-    <datalist id="products">
-      {data.kitchen.products.map((p) => (
-        <option key={p.id} value={p.name} />
-      ))}
-    </datalist>
   );
 }
 
@@ -751,17 +745,24 @@ export function Shopping() {
   const shared = !!data.checklists.find((c) => c.id === listId)?.household_id;
   const phone = useIsPhone();
 
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
+  const addOne = async (title: string) => {
+    if (!title.trim()) return;
+    // Поле свободно сразу — можно вводить следующее; не вышло — вернём, если там пусто.
+    setName('');
     try {
-      await api('kitchen/shopping', 'POST', { items: [{ name: name.trim() }] });
-      setName('');
+      await api('kitchen/shopping', 'POST', { items: [{ name: title.trim() }] });
       await reload();
     } catch (err) {
+      setName((v) => v || title);
       toast((err as Error).message);
     }
   };
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    addOne(name);
+  };
+  const toBuy = new Set(open.map((i) => i.product_id));
+  const mark = (p: Product) => (toBuy.has(p.id) ? { note: 'уже в списке', off: true } : data.kitchen.pantry.includes(p.id) ? { note: 'есть дома' } : null);
 
   const toggle = (i: ChecklistItem, done: boolean) =>
     mutate(
@@ -834,14 +835,14 @@ export function Shopping() {
               В магазин — крупный список
             </button>
           )}
-          <form className="kt-add kt-add-dark" onSubmit={add}>
+          <form className="kt-add kt-add-dark pi-anchor" onSubmit={add}>
             <span className="kt-plus" aria-hidden="true">
               +
             </span>
             <label className="sr-only" htmlFor="shop-add">
               Что купить
             </label>
-            <input id="shop-add" list="products" placeholder="Что купить, например «хлеб»" value={name} onChange={(e) => setName(e.target.value)} enterKeyHint="done" />
+            <ProductInput id="shop-add" placeholder="Что купить, например «хлеб»" value={name} onChange={setName} onPick={addOne} mark={mark} addNew />
           </form>
         </div>
         {store && <StoreMode items={items} onToggle={toggle} onClose={() => setStore(false)} />}
@@ -884,11 +885,11 @@ export function Shopping() {
         </button>
       )}
       {store && <StoreMode items={items} onToggle={toggle} onClose={() => setStore(false)} />}
-      <form onSubmit={add} style={{ display: 'flex', gap: 8 }}>
+      <form className="pi-anchor" onSubmit={add} style={{ display: 'flex', gap: 8 }}>
         <label className="sr-only" htmlFor="shop-add">
           Что купить
         </label>
-        <input id="shop-add" className="field" list="products" placeholder="Что купить, например «хлеб»" value={name} onChange={(e) => setName(e.target.value)} />
+        <ProductInput id="shop-add" className="field" placeholder="Что купить, например «хлеб»" value={name} onChange={setName} onPick={addOne} mark={mark} addNew />
         <button className="btn btn-primary" type="submit" disabled={!name.trim()} aria-label="Добавить в покупки">
           <Icon name="plus" size={18} />
         </button>
@@ -939,7 +940,6 @@ export default function Kitchen() {
 
   return (
     <>
-      <ProductsList />
       {!ownHead && (
       <div className="page-head">
         <h1 className="h1 display" style={{ flex: 1 }}>

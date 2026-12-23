@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findProduct, formatQty, groupOf, match, mergeInto, normName, scaleQty } from '../kitchen';
+import { findProduct, findProducts, formatQty, groupOf, match, mergeInto, normName, scaleQty } from '../kitchen';
 import { SEED_PRODUCTS, SEED_RECIPES } from '../kitchenSeed';
 
 const products = SEED_PRODUCTS.map((p) => ({ ...p, id: p.name, aliases: p.aliases ?? [], basic: !!p.basic }));
@@ -12,6 +12,17 @@ describe('продукты', () => {
     expect(findProduct(products, 'свекла')?.name).toBe('свёкла');
     expect(findProduct(products, 'зелёный лук')?.name).toBe('зелёный лук');
     expect(findProduct(products, 'драконий фрукт')).toBeNull();
+  });
+  it('подсказки: синонимы, «ё», порядок слов, точное и начало — выше', () => {
+    const names = (q: string) => findProducts(products, q).map((p) => p.name);
+    expect(names('картош')[0]).toBe('картофель');
+    expect(names('свекл')[0]).toBe('свёкла');
+    expect(names('лук зеленый')[0]).toBe('зелёный лук');
+    expect(names('лук')[0]).toBe('лук');
+    expect(names('мол')[0]).toBe('молоко');
+    expect(names('  ')).toEqual([]);
+    expect(names('драконий')).toEqual([]);
+    expect(findProducts(products, 'о')).toHaveLength(8);
   });
   it('у каждого продукта уникальное имя и синонимы не пересекаются', () => {
     const all = products.flatMap((p) => [p.name, ...p.aliases].map(normName));

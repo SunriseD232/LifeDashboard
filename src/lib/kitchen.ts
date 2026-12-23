@@ -46,6 +46,28 @@ export function findProduct<P extends Pick<Product, 'name' | 'aliases'>>(product
   return products.find((p) => normName(p.name) === n || p.aliases.some((a) => normName(a) === n)) ?? null;
 }
 
+/**
+ * Подсказки к набранному: все слова в любом порядке, ищем и по синонимам.
+ * Сначала точное название, потом начало, потом начало слова, потом середина.
+ */
+export function findProducts<P extends Pick<Product, 'name' | 'aliases'>>(products: P[], q: string, limit = 8): P[] {
+  const n = normName(q);
+  if (!n) return [];
+  const words = n.split(' ');
+  const rank = (s: string): number => {
+    if (!words.every((w) => s.includes(w))) return 9;
+    if (s === n) return 0;
+    if (s.startsWith(n)) return 1;
+    return words.every((w) => ` ${s}`.includes(` ${w}`)) ? 2 : 3;
+  };
+  return products
+    .map((p) => ({ p, r: Math.min(rank(normName(p.name)), ...p.aliases.map((a) => rank(normName(a)) + 0.5)) }))
+    .filter((x) => x.r < 9)
+    .sort((a, b) => a.r - b.r || a.p.name.length - b.p.name.length || a.p.name.localeCompare(b.p.name, 'ru'))
+    .slice(0, limit)
+    .map((x) => x.p);
+}
+
 export interface Match {
   /** Чего не хватает (без «всегда есть»), по порядку ингредиентов. */
   missing: string[];

@@ -1076,6 +1076,75 @@ input[type='time'].field::-webkit-date-and-time-value {
   background: var(--soft);
   font-size: calc(13px * var(--fs));
 }
+/* Подсказки продуктов под полем (ProductInput). */
+.pi-anchor {
+  position: relative;
+}
+.pi-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+}
+.pi-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(15px * var(--fs));
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.pi-row[aria-selected='true'] {
+  background: var(--sel);
+}
+.pi-row[aria-disabled] {
+  cursor: default;
+}
+.pi-row[aria-disabled] .pi-name {
+  color: var(--muted);
+}
+.pi-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pi-name small,
+.pi-note {
+  font-size: calc(13px * var(--fs));
+  font-weight: 500;
+  color: var(--muted);
+}
+.pi-name small {
+  margin-left: 8px;
+}
+.pi-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+}
+@media (hover: hover) {
+  .pi-row:not([aria-disabled]):hover {
+    background: var(--sel);
+  }
+}
 .ing-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 90px 110px 44px;

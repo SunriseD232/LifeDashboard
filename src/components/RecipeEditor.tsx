@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { CATEGORY_LABELS, type Category } from '@/lib/kitchenSeed';
 import { useApp } from './AppShell';
 import { Icon } from './icons';
-import { ProductsList } from './Kitchen';
+import ProductInput from './ProductInput';
 import { AiButton, compressImage, useAiReady } from './Ai';
 import type { RecipeDraft } from '@/lib/aiParse';
 
@@ -124,7 +124,6 @@ export default function RecipeEditor({ id }: { id?: string }) {
 
   return (
     <>
-      <ProductsList />
       <Link className="back-link" href={r ? `/kitchen/${r.id}` : '/kitchen'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 'calc(14px * var(--fs))', textDecoration: 'none', minHeight: 32 }}>
         <Icon name="back" size={18} />
         {r ? r.title : 'Кухня'}
@@ -221,9 +220,20 @@ export default function RecipeEditor({ id }: { id?: string }) {
             Ингредиенты <span style={{ fontWeight: 400, color: 'var(--muted)' }}>— количество пустое значит «по вкусу»</span>
           </legend>
           {rows.map((x, i) => (
-            <div key={i} className="ing-row">
-              <input className="field" list="products" aria-label={`Продукт ${i + 1}`} placeholder="Продукт" value={x.name} onChange={(e) => setRow(i, { name: e.target.value })} />
-              <input className="field mono" aria-label={`Количество ${i + 1}`} inputMode="decimal" placeholder="—" value={x.qty} onChange={(e) => setRow(i, { qty: e.target.value })} />
+            <div key={i} className="ing-row pi-anchor">
+              <ProductInput
+                className="field"
+                label={`Продукт ${i + 1}`}
+                placeholder="Продукт"
+                value={x.name}
+                onChange={(name) => setRow(i, { name })}
+                onPick={(name) => {
+                  setRow(i, { name });
+                  document.getElementById(`re-qty-${i}`)?.focus();
+                }}
+                onEnter={() => document.getElementById(`re-qty-${i}`)?.focus()}
+              />
+              <input id={`re-qty-${i}`} className="field mono" aria-label={`Количество ${i + 1}`} inputMode="decimal" placeholder="—" value={x.qty} onChange={(e) => setRow(i, { qty: e.target.value })} />
               <select className="field" aria-label={`Единица ${i + 1}`} value={x.unit} onChange={(e) => setRow(i, { unit: e.target.value })}>
                 {UNITS.map((u) => (
                   <option key={u} value={u}>
