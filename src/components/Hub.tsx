@@ -11,6 +11,7 @@ import { localDay, plural } from '@/lib/dates';
 import { addDays } from '@/lib/recur';
 import { arrangeTiles, parseHub, parseUsage, pickShortcuts, tilesForHour, type HubPrefs, type ShortcutDef } from '@/lib/hub';
 import { mergeOrder, useTileDrag } from '@/lib/tileDrag';
+import { CELL, gridCols, packTiles, rowsFor } from '@/lib/tileGrid';
 import { haptic, leave, useDayClosed } from '@/lib/motion';
 import { convert, type MoneyState } from '@/lib/money';
 import { shortDate } from '@/lib/tasks';
@@ -198,7 +199,7 @@ export default function Hub() {
   const m = useMoneyState();
   const { city, w } = useWeather();
   const photo = useRef<HTMLInputElement>(null);
-  const gridRef = useBricks();
+  const gridRef = useTileGrid();
   const [ask, setAsk] = useState('');
   const [composer, setComposer] = useState<ComposerStart | null>(null);
   const today = localDay(now);
@@ -419,45 +420,70 @@ export default function Hub() {
 }
 
 /**
- * Компьютер: плитки «кирпичиками» — каждая занимает по высоте ровно себя, без
- * дыр под короткими (раньше строка сетки росла по самой высокой плитке).
- * Сетка из строк по 2px (globals.css), высоту плитки меряем и ставим span.
- * Порядок и широкие плитки (2 колонки) — как были. Телефон — обычная сетка.
+ * Компьютер: ровная сетка — клетки одного размера, плитка занимает целое их
+ * число (места считает src/lib/tileGrid.ts). Высоту содержимого меряем и
+ * округляем до рядов. Телефон — обычная сетка в две колонки (globals.css).
  */
-const BRICK = 2;
-const BRICK_GAP = 12;
-function useBricks() {
+function useTileGrid() {
   const ref = useRef<HTMLDivElement>(null);
-  // До первой отрисовки — иначе плитки на миг налезают друг на друга.
-  useLayoutEffect(() => {
+  const lay = useRef(() => {
     const grid = ref.current;
     if (!grid) return;
-    const desk = window.matchMedia('(min-width: 861px)');
-    const lay = () => {
-      for (const el of Array.from(grid.children) as HTMLElement[]) {
-        if (!desk.matches) {
-          el.style.gridRowEnd = '';
-          continue;
-        }
-        // offsetHeight — без scale нажатия (getBoundingClientRect его учитывает).
-        const h = el.offsetHeight;
-        el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + BRICK_GAP) / BRICK))}`;
-      }
+    const slots = Array.from(grid.children) as HTMLElement[];
+    if (!window.matchMedia('(min-width: 861px)').matches) {
+      grid.style.gridTemplateColumns = grid.style.gridAutoRows = '';
+      for (const el of slots) el.style.gridArea = '';
+      return;
+    }
+    const cols = gridCols(grid.clientWidth);
+    const fs = Number(getComputedStyle(document.documentElement).getPropertyValue('--fs')) || 1;
+    const cell = Math.round(CELL * Math.max(1, fs));
+    const shown = slots.filter((el) => el.firstElementChild);
+    // Меряем без растягивания; высоту сетки на это время держим, чтобы страница не прыгнула.
+    grid.style.minHeight = `${grid.offsetHeight}px`;
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    grid.style.gridAutoRows = `${cell}px`;
+    grid.classList.add('measuring');
+    const isWide = (el: HTMLElement) => el.classList.contains('wide') || el.dataset.tid === 'today';
+    for (const el of shown) el.style.gridArea = `auto / auto / auto / span ${isWide(el) ? 2 : 1}`;
+    // offsetHeight — без scale нажатия (getBoundingClientRect его учитывает).
+    const boxes = shown.map((el) => ({
+      w: isWide(el) ? 2 : 1,
+      h: rowsFor((el.firstElementChild as HTMLElement).offsetHeight, cell),
+      grow: !el.dataset.tid!.endsWith('heat'),
+    }));
+    packTiles(boxes, cols).forEach((p, i) => {
+      shown[i].style.gridArea = `${p.row + 1} / ${p.col + 1} / span ${p.h} / span ${p.w}`;
+    });
+    grid.classList.remove('measuring');
+    grid.style.minHeight = '';
+  });
+  // До отрисовки и до анимации перестановки (useTileDrag ниже меряет уже новые места).
+  useLayoutEffect(() => lay.current());
+  useEffect(() => {
+    const grid = ref.current;
+    if (!grid) return;
+    let raf = 0;
+    const soon = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => lay.current());
     };
-    const ro = new ResizeObserver(lay);
-    const watch = () => {
-      ro.disconnect();
-      for (const el of Array.from(grid.children)) ro.observe(el);
-      lay();
-    };
-    const mo = new MutationObserver(watch);
-    mo.observe(grid, { childList: true });
-    desk.addEventListener('change', lay);
-    watch();
+    let width = grid.clientWidth;
+    // Своя высота сетки меняется от раскладки — следим только за шириной.
+    const ro = new ResizeObserver(() => {
+      if (grid.clientWidth === width) return;
+      width = grid.clientWidth;
+      soon();
+    });
+    ro.observe(grid);
+    // Содержимое плиток приходит и меняется само (траты, раскрытый месяц).
+    const mo = new MutationObserver(soon);
+    mo.observe(grid, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open'] });
+    document.fonts?.ready.then(soon).catch(() => undefined);
     return () => {
+      cancelAnimationFrame(raf);
       ro.disconnect();
       mo.disconnect();
-      desk.removeEventListener('change', lay);
     };
   }, []);
   return ref;

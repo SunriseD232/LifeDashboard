@@ -4181,6 +4181,8 @@ a.hub-tile:hover {
 @media (max-width: 860px) {
   .hub-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Маленькая перед широкой не оставляет дыру — её займёт следующая маленькая. */
+    grid-auto-flow: dense;
     gap: 10px;
   }
   .hub-tile {
@@ -4319,8 +4321,7 @@ a.hub-tile:hover {
   }
 }
 
-/* Главная на компьютере: плитки своей высоты, «Сегодня» слева во весь рост,
-   остальное плотно заполняет четыре колонки; действия — строкой кнопок. */
+/* Главная на компьютере: ровная сетка из одинаковых клеток; действия — строкой кнопок. */
 .hub-desk {
   display: none;
 }
@@ -4328,15 +4329,12 @@ a.hub-tile:hover {
   .hub {
     max-width: 1280px;
   }
-  /* «Кирпичики»: строки по 2px, высоту каждой плитке ставит Hub.tsx (useBricks),
-     промежуток снизу — внутри её span (12px). Hub клиентский, span ставится до
-     первой отрисовки (useLayoutEffect). */
+  /* Число колонок, высоту клетки и место каждой плитки ставит Hub.tsx
+     (useTileGrid) до первой отрисовки. Плитка растянута на все свои клетки. */
   .hub-grid {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    grid-auto-flow: row;
-    grid-auto-rows: 2px;
-    row-gap: 0;
-    column-gap: 12px;
+    gap: 12px;
+  }
+  .hub-grid.measuring > .hub-slot {
     align-items: start;
   }
   .hub-tile {
@@ -4415,9 +4413,6 @@ a.hub-tile:hover {
   }
   .hub {
     max-width: none;
-  }
-  .hub-grid {
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
 }
 @media (min-width: 861px) {
@@ -5752,7 +5747,7 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 
 /* ---------------------------------------------------------------- главная: перестановка плиток
    Hub.tsx + src/lib/tileDrag.ts: подержать плитку и тянуть. */
-.hub-slot { display: grid; min-width: 0; }
+.hub-slot { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .hub-slot:empty { display: none; }
 .hub-slot.wide { grid-column: span 2; }
 .hub-slot > .hub-tile.wide { grid-column: auto; }
