@@ -145,9 +145,9 @@ function useHeadAlign(btn: RefObject<HTMLButtonElement>, path: string) {
     const place = () => {
       raf = 0;
       if (getComputedStyle(el).display === 'none') return;
-      // По порядку: аватар настроек, ссылка «назад» (на подстраницах и рецептах
+      // По порядку: аватар настроек, верхняя строка идущей тренировки, ссылка «назад» (на подстраницах и рецептах
       // первая строка — она, заголовок ниже и без отступа под «☰»), заголовок.
-      const head = ['.settings-head .set-avatar', '.page > .back-link:first-of-type', 'main h1, .page h1, .m-app h1']
+      const head = ['.settings-head .set-avatar', '.gym-live-bar', '.page > .back-link:first-of-type', 'main h1, .page h1, .m-app h1']
         .map((q) => [...document.querySelectorAll<HTMLElement>(q)].find((h) => h.offsetParent && !h.closest('.drawer, .sheet, .dialog, [role="dialog"]')))
         .find(Boolean);
       if (!head) {

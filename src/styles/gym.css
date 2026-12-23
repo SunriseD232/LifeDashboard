@@ -88,6 +88,7 @@
   .gym-live { display: flex; flex-direction: column; gap: 12px; }
   :root[data-section] .page .page-head.gym-live-head:not([style]) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; margin-bottom: 4px; }
   .gym-live-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .gym-live-bar > :is(.head-round, .gym-live-end) { flex: none; }
   .gym-live-count { font-size: calc(14px * var(--fs)); font-weight: 700; }
   .gym-live-end {
     height: 40px;

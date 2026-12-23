@@ -89,7 +89,7 @@ const ATTRS: [string, string, readonly string[], string][] = [
   ['size', SIZE_COOKIE, SIZES.map((x) => x.id), 'md'],
   ['bg', BG_COOKIE, BGS.map((b) => b.id), 'cool'],
 ];
-const LOOKS = `(function(){try{var c=document.cookie,h=document.documentElement;${JSON.stringify(ATTRS)}.forEach(function(a){var m=c.match(new RegExp('(?:^|; )'+a[1]+'=([^;]*)'));if(m&&a[2].indexOf(m[1])>=0&&m[1]!==a[3])h.setAttribute('data-'+a[0],m[1])});var p=location.pathname.replace(/^\/task/,'')||'/';${JSON.stringify(SECTIONS)}.some(function(x){if(p===x[0]||p.indexOf(x[0]+'/')===0){h.setAttribute('data-section',x[1]);return true}})}catch(e){}})()`;
+const LOOKS = `(function(){try{var c=document.cookie,h=document.documentElement;${JSON.stringify(ATTRS)}.forEach(function(a){var m=c.match(new RegExp('(?:^|; )'+a[1]+'=([^;]*)'));if(m&&a[2].indexOf(m[1])>=0&&m[1]!==a[3])h.setAttribute('data-'+a[0],m[1])});var p=location.pathname.replace(/^\\/task/,'')||'/';${JSON.stringify(SECTIONS)}.some(function(x){if(p===x[0]||p.indexOf(x[0]+'/')===0){h.setAttribute('data-section',x[1]);return true}})}catch(e){}})()`;
 // Раздел — тоже до отрисовки: первый кадр сразу в цвете раздела (AppShell потом следит за переходами).
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

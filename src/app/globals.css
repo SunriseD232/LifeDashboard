@@ -5579,7 +5579,7 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
   .menu-btn.plain { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
   /* Верхняя строка экрана отступает от «☰». */
   .page-head > h1:first-child,
-  .page-head > div:first-child,
+  .page-head > div:first-child:not(.gym-live-bar),
   .settings-head > .set-avatar,
   .hub-head > :first-child,
   .m-head > :first-child,
