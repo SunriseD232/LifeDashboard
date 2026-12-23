@@ -10,6 +10,7 @@
    поиске; прокручивается только список, «Добавить» всегда на виду. */
 .sheet:has(> .xp) { height: 88dvh; overflow: hidden; }
 @media (min-width: 861px) {
+  .sheet:has(> .se) { max-width: 440px; margin: auto; border-radius: 22px; }
   .sheet:has(> .xp) { max-width: 560px; height: min(720px, 88dvh); margin: auto; border-radius: 22px; }
 }
 .xp { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -53,7 +54,7 @@
 .set-pen { display: grid; place-items: center; width: 28px; height: 28px; color: var(--muted); }
 @media (hover: hover) { .set-edit:hover .set-pen { color: var(--ink); } }
 /* Окно правки подхода */
-.se { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 480px; margin: 0 auto; }
+.se { display: flex; flex-direction: column; gap: 12px; }
 .se-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center; gap: 12px; }
 .se-row > button { height: 56px; border: 0; border-radius: 14px; background: var(--sel); color: var(--sel-ink); font-size: calc(24px * var(--fs)); font-weight: 800; cursor: pointer; }
 .se-row label { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
