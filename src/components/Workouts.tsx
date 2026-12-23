@@ -12,6 +12,7 @@ import {
   recentDistinct,
   duration,
   lastTime,
+  parseSet,
   personalBest,
   plannedFor,
   recordSetIds,
@@ -31,7 +32,7 @@ import ExercisePicker from './ExercisePicker';
 import MonthHeat from './MonthHeat';
 import SectionTabs from './SectionTabs';
 import { GYM_TABS } from '@/lib/superapp';
-import { Fab, useIsPhone } from './Phone';
+import { Fab, Sheet, useIsPhone } from './Phone';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
 const fmtW = (n: number) => String(n).replace('.', ',');
@@ -80,6 +81,100 @@ export function useGym() {
   return { gym, names, records, today, active, editWorkout, start, mutate, reload, toast, now };
 }
 
+// ---------------------------------------------------------------- правка записанного подхода
+
+/** Окно «Подход 2»: вес, повторы, сохранить или удалить. */
+function SetSheet({
+  title,
+  set,
+  onSave,
+  onDelete,
+  onClose,
+}: {
+  title: string;
+  set: WorkoutSet;
+  /** Вернуть текст ошибки или null — сохранено, окно закроют снаружи. */
+  onSave: (next: Pick<WorkoutSet, 'weight' | 'reps'>) => Promise<string | null>;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const phone = useIsPhone();
+  const [weight, setWeight] = useState(set.weight === null ? '' : fmtW(set.weight));
+  const [reps, setReps] = useState(String(set.reps));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const sending = useRef(false);
+  const next = parseSet(weight, reps);
+
+  const save = async () => {
+    if (!next || sending.current) return;
+    if (next.weight === set.weight && next.reps === set.reps) {
+      onClose();
+      return;
+    }
+    sending.current = true;
+    setBusy(true);
+    setError('');
+    const err = await onSave(next);
+    sending.current = false;
+    setBusy(false);
+    if (err) setError(err);
+  };
+
+  const field = (label: string, value: string, set_: (v: string) => void, step: (dir: 1 | -1) => string, decimal: boolean, note: string, less: string, more: string) => (
+    <div className="se-row" role="group" aria-label={label}>
+      <button type="button" aria-label={less} disabled={busy} onClick={() => set_(step(-1))}>
+        −
+      </button>
+      <label>
+        <span className="sr-only">{label}</span>
+        <input
+          className="mono"
+          inputMode={decimal ? 'decimal' : 'numeric'}
+          enterKeyHint="done"
+          autoComplete="off"
+          placeholder="0"
+          value={value}
+          disabled={busy}
+          onFocus={(ev) => ev.target.select()}
+          onChange={(ev) => set_(decimal ? onlyNum(ev.target.value) : ev.target.value.replace(/\D/g, ''))}
+        />
+        <small>{note}</small>
+      </label>
+      <button type="button" aria-label={more} disabled={busy} onClick={() => set_(step(1))}>
+        +
+      </button>
+    </div>
+  );
+
+  return (
+    <Sheet title={title} onClose={onClose} focusField={!phone}>
+      <form
+        className="se"
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          save();
+        }}
+      >
+        {field('Вес, кг', weight, setWeight, (d) => bump(weight, 2.5 * d), true, weight.trim() ? 'кг' : 'свой вес', 'Вес меньше на 2,5 кг', 'Вес больше на 2,5 кг')}
+        {field('Повторы', reps, setReps, (d) => String(Math.max(1, (Number(reps) || 0) + d)), false, 'повторы', 'Меньше повторов', 'Больше повторов')}
+        {error && (
+          <p className="se-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="btn btn-primary" type="submit" disabled={!next || busy}>
+          {busy ? 'Сохраняю…' : next ? 'Сохранить' : 'Проверьте вес и повторы'}
+        </button>
+        <button className="btn btn-danger-ghost" type="button" disabled={busy} onClick={onDelete}>
+          <Icon name="trash" size={18} />
+          Удалить подход
+        </button>
+      </form>
+    </Sheet>
+  );
+}
+
 // ---------------------------------------------------------------- упражнение в тренировке
 
 function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExercise; onLogged: () => void; onRemove: () => void }) {
@@ -99,8 +194,7 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
   const name = names.get(e.exercise_id) ?? 'Упражнение';
 
   // Что запишет кнопка; null — поля заполнены не так.
-  const kg = weight.trim() ? Number(weight.replace(',', '.')) : null;
-  const next = Number(reps) >= 1 && Number(reps) <= 1000 && (kg === null || kg <= 1000) ? { weight: kg || null, reps: Number(reps) } : null;
+  const next = parseSet(weight, reps);
   const fill = (s: { weight: number | null; reps: number }) => {
     setWeight(s.weight === null ? '' : fmtW(s.weight));
     setReps(String(s.reps));
@@ -130,6 +224,31 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
     }
   };
 
+  // Какой подход правят. Ищем по id: после перечитывания его может уже не быть.
+  const [editing, setEditing] = useState<string | null>(null);
+  const editIdx = e.sets.findIndex((s) => s.id === editing);
+
+  const saveSet = async (s: WorkoutSet, to: Pick<WorkoutSet, 'weight' | 'reps'>): Promise<string | null> => {
+    try {
+      await api(`workout-sets/${s.id}`, 'PATCH', { weight: to.weight, reps: to.reps });
+    } catch (err) {
+      // Правка могла дойти, а ответ — потеряться: покажем, как на сервере. Повторить безопасно.
+      await reload();
+      return (err as Error).message;
+    }
+    mutate(
+      editWorkout(w.id, (x) => ({
+        ...x,
+        exercises: x.exercises.map((y) => (y.id === e.id ? { ...y, sets: y.sets.map((z) => (z.id === s.id ? { ...z, ...to } : z)) } : y)),
+      })),
+      async () => {},
+    );
+    // Поля следующего подхода повторяли ошибку — исправляем и их, если их не меняли.
+    if (s.id === e.sets[e.sets.length - 1]?.id && next && next.weight === s.weight && next.reps === s.reps) fill(to);
+    setEditing((id) => (id === s.id ? null : id));
+    return null;
+  };
+
   const removeSet = (s: WorkoutSet) =>
     mutate(
       editWorkout(w.id, (x) => ({ ...x, exercises: x.exercises.map((y) => (y.id === e.id ? { ...y, sets: y.sets.filter((z) => z.id !== s.id) } : y)) })),
@@ -138,6 +257,7 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
 
   const lastSet = e.sets[e.sets.length - 1];
   return (
+    <>
     <section className={`ex-card${w.finished_at ? '' : ' ex-live'}`} aria-label={name}>
       <div className="ex-top" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 'calc(16px * var(--fs))', flex: 1, minWidth: 0 }}>{name}</h3>
@@ -164,7 +284,13 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
       {e.sets.map((s, i) => {
         const rec = records.has(s.id);
         return (
-          <div key={s.id} className={`set${rec ? ' rec' : ''}`}>
+          <button
+            key={s.id}
+            type="button"
+            className={`set set-edit${rec ? ' rec' : ''}`}
+            aria-label={`Подход ${i + 1}: ${setLabel(s)}${rec ? ', рекорд' : ''}. Изменить`}
+            onClick={() => setEditing(s.id)}
+          >
             <span className="mono" style={{ color: 'var(--muted)' }}>
               {i + 1}
             </span>
@@ -180,11 +306,11 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
                 </span>
               )}
               {!rec && lastSets[i] && lastSets[i].weight === s.weight && lastSets[i].reps === s.reps && <span className="set-same gym-m">как прошлый</span>}
-              <button className="icon-btn bare" type="button" style={{ width: 32, height: 32 }} aria-label={`Удалить подход ${i + 1}`} onClick={() => removeSet(s)}>
-                <Icon name="trash" size={14} />
-              </button>
+              <span className="set-pen" aria-hidden="true">
+                <Icon name="edit" size={16} />
+              </span>
             </span>
-          </div>
+          </button>
         );
       })}
       {!w.finished_at && ref && target && (
@@ -300,6 +426,20 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
         </button>
       )}
     </section>
+    {editIdx >= 0 && (
+      <SetSheet
+        key={editing}
+        title={`${name}: подход ${editIdx + 1}`}
+        set={e.sets[editIdx]}
+        onSave={(to) => saveSet(e.sets[editIdx], to)}
+        onDelete={() => {
+          setEditing(null);
+          removeSet(e.sets[editIdx]);
+        }}
+        onClose={() => setEditing(null)}
+      />
+    )}
+    </>
   );
 }
 

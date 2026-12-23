@@ -64,6 +64,22 @@ describe('тренировки на сервере', () => {
     expect(readWorkouts(d, 'me')[0].exercises[0].sets).toEqual([]);
   });
 
+  it('правка подхода: оба числа сразу, свой вес, порядок; с ошибкой не меняется ничего', () => {
+    const d = setup();
+    const { id: wid } = call(workouts, d, 'me', 'POST', [], { day: '2026-10-01' }) as { id: string };
+    const { id: we } = call(workouts, d, 'me', 'POST', [wid, 'exercises'], { name: 'Присед' }) as { id: string };
+    const { id: a } = call(workoutExercises, d, 'me', 'POST', [we, 'sets'], { weight: 825, reps: 8 }) as { id: string };
+    call(workoutExercises, d, 'me', 'POST', [we, 'sets'], { weight: 85, reps: 6 });
+    const now = () => readWorkouts(d, 'me')[0].exercises[0].sets.map((s) => [s.weight, s.reps]);
+    call(workoutSets, d, 'me', 'PATCH', [a], { weight: 82.5, reps: 7 });
+    expect(now()).toEqual([[82.5, 7], [85, 6]]);
+    expect(() => call(workoutSets, d, 'me', 'PATCH', [a], { weight: 90, reps: 0 })).toThrow(/Повторы/);
+    expect(() => call(workoutSets, d, 'other', 'PATCH', [a], { weight: 1, reps: 1 })).toThrow(/не найден/);
+    expect(now()).toEqual([[82.5, 7], [85, 6]]);
+    call(workoutSets, d, 'me', 'PATCH', [a], { weight: null, reps: 7 });
+    expect(now()).toEqual([[null, 7], [85, 6]]);
+  });
+
   it('чужое не трогается и неверное не принимается', () => {
     const d = setup();
     const { id: wid } = call(workouts, d, 'me', 'POST', [], { day: '2026-10-01' }) as { id: string };

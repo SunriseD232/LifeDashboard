@@ -153,6 +153,17 @@ export function setLabel(s: Pick<WorkoutSet, 'weight' | 'reps'>): string {
   return `${s.weight === null ? 'свой вес' : `${String(s.weight).replace('.', ',')} кг`} × ${s.reps}`;
 }
 
+/**
+ * Подход из полей ввода: вес пустой или 0 — свой вес, запятая или точка.
+ * null — заполнено не так (границы те же, что на сервере).
+ */
+export function parseSet(weight: string, reps: string): Pick<WorkoutSet, 'weight' | 'reps'> | null {
+  const kg = weight.trim() ? Number(weight.replace(',', '.')) : 0;
+  const n = Number(reps);
+  if (!(kg >= 0 && kg <= 1000) || !Number.isInteger(n) || n < 1 || n > 1000) return null;
+  return { weight: Math.round(kg * 100) / 100 || null, reps: n };
+}
+
 /** Шаблон, запланированный на этот день недели. */
 export function plannedFor(templates: WorkoutTemplate[], day: string): WorkoutTemplate | null {
   const wd = weekday(day);

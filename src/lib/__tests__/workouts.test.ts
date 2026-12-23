@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beatTarget, duration, exerciseChoices, findExercises, lastTime, personalBest, plannedFor, recentDistinct, recordSetIds, setLabel, tonnage, weeklyBest, type Workout } from '../workouts';
+import { beatTarget, duration, exerciseChoices, findExercises, lastTime, parseSet, personalBest, plannedFor, recentDistinct, recordSetIds, setLabel, tonnage, weeklyBest, type Workout } from '../workouts';
 
 const w = (id: string, day: string, sets: [string, string, number | null, number][]): Workout => {
   const by = new Map<string, Workout['exercises'][number]>();
@@ -15,6 +15,24 @@ const history = [
   w('b', '2026-09-30', [['b1', 'bench', 65, 8], ['b2', 'bench', 67.5, 6], ['b3', 'pull', null, 10]]),
   w('c', '2026-10-01', [['c1', 'bench', 70, 8], ['c2', 'bench', 72.5, 6]]),
 ];
+
+describe('подход из полей', () => {
+  it('запятая, свой вес, округление и границы', () => {
+    expect(parseSet('82,5', '8')).toEqual({ weight: 82.5, reps: 8 });
+    expect(parseSet('82.555', '8')).toEqual({ weight: 82.56, reps: 8 });
+    expect(parseSet('', '10')).toEqual({ weight: null, reps: 10 });
+    expect(parseSet('0', '10')).toEqual({ weight: null, reps: 10 });
+    expect(parseSet('1000', '1000')).toEqual({ weight: 1000, reps: 1000 });
+    for (const [kg, n] of [['1001', '8'], ['8,2,5', '8'], [',', '8'], ['80', ''], ['80', '0'], ['80', '1001']]) expect(parseSet(kg, n)).toBeNull();
+  });
+
+  it('после правки рекорд переходит к другому подходу', () => {
+    const wrong = [w('a', '2026-10-01', [['a1', 'bench', 80, 8]]), w('b', '2026-10-03', [['b1', 'bench', 825, 8], ['b2', 'bench', 85, 6]])];
+    expect([...recordSetIds(wrong)]).toEqual(['b1']);
+    wrong[1].exercises[0].sets[0].weight = 80;
+    expect([...recordSetIds(wrong)]).toEqual(['b2']);
+  });
+});
 
 describe('тренировки', () => {
   it('тоннаж без своего веса', () => {

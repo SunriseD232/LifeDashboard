@@ -116,8 +116,13 @@ export function workoutSets({ d, userId, method, body, id }: Ctx): unknown {
   const s = ownSet(d, userId, id);
   if (!s) throw new HttpError(404, 'Подход не найден.');
   if (method === 'PATCH') {
-    if (body.weight !== undefined) d.prepare('update workout_sets set weight = ? where id = ?').run(weight(body.weight), s.id);
-    if (body.reps !== undefined) d.prepare('update workout_sets set reps = ? where id = ?').run(reps(body.reps), s.id);
+    // Сначала проверяем оба числа: с неверными повторами не должен записаться и вес.
+    const kg = body.weight === undefined ? undefined : weight(body.weight);
+    const n = body.reps === undefined ? undefined : reps(body.reps);
+    d.transaction(() => {
+      if (kg !== undefined) d.prepare('update workout_sets set weight = ? where id = ?').run(kg, s.id);
+      if (n !== undefined) d.prepare('update workout_sets set reps = ? where id = ?').run(n, s.id);
+    })();
     return { ok: true };
   }
   if (method === 'DELETE') {
