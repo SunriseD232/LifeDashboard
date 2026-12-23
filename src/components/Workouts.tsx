@@ -83,7 +83,7 @@ export function useGym() {
 // ---------------------------------------------------------------- упражнение в тренировке
 
 function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExercise; onLogged: () => void; onRemove: () => void }) {
-  const { gym, names, records, editWorkout, mutate, toast } = useGym();
+  const { gym, names, records, editWorkout, mutate, reload, toast } = useGym();
   const last = lastTime(gym.workouts, e.exercise_id, w);
   const plan = w.template_id ? gym.templates.find((t) => t.id === w.template_id)?.plan.find((p) => p.exercise_id === e.exercise_id) : undefined;
   // Тот же по счёту подход в прошлый раз — с ним и сравниваем («побей прошлый раз»).
@@ -100,7 +100,7 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
 
   // Что запишет кнопка; null — поля заполнены не так.
   const kg = weight.trim() ? Number(weight.replace(',', '.')) : null;
-  const next = Number(reps) >= 1 && (kg === null || Number.isFinite(kg)) ? { weight: kg || null, reps: Number(reps) } : null;
+  const next = Number(reps) >= 1 && Number(reps) <= 1000 && (kg === null || kg <= 1000) ? { weight: kg || null, reps: Number(reps) } : null;
   const fill = (s: { weight: number | null; reps: number }) => {
     setWeight(s.weight === null ? '' : fmtW(s.weight));
     setReps(String(s.reps));
@@ -122,6 +122,8 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
       onLogged();
     } catch (err) {
       toast((err as Error).message);
+      // Подход мог записаться, а ответ — потеряться: перечитываем, чтобы не записать дважды.
+      await reload();
     } finally {
       sending.current = false;
       setBusy(false);
@@ -284,8 +286,17 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
         </div>
       )}
       {!w.finished_at && (
-        <button className="ex-log gym-m" type="button" disabled={!next || busy} onClick={submit}>
-          {busy ? 'Записываю…' : `Записать ${next ? setLabel(next) : 'подход'}`}
+        <button
+          className="ex-log gym-m"
+          type="button"
+          disabled={!next || busy}
+          onClick={() => {
+            // Клавиатура закрывается: видно записанный подход, а новое число не допишется к старому.
+            (document.activeElement as HTMLElement | null)?.blur();
+            submit();
+          }}
+        >
+          {busy ? 'Записываю…' : next ? `Записать ${setLabel(next)}` : 'Проверьте вес и повторы'}
         </button>
       )}
     </section>
@@ -331,10 +342,9 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
         break;
       }
     }
-    if (done) {
-      await reload();
-      setIdx(w.exercises.length);
-    }
+    // И при ошибке: запрос мог дойти, а ответ потеряться — покажем, как на самом деле.
+    await reload();
+    if (done) setIdx(w.exercises.length);
     if (error) toast(error);
     return list.slice(done);
   };
@@ -375,8 +385,7 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
     const row = nav.current;
     const el = row?.children[cur] as HTMLElement | undefined;
     if (row && el) row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - el.offsetWidth) / 2;
-  }, [cur, sets, w.exercises.length]);
-  const shownEx = focus ? w.exercises.slice(cur, cur + 1) : w.exercises;
+  }, [cur, sets, w.exercises.length, focus]);
   const exName_ = (i: number) => names.get(w.exercises[i]?.exercise_id) ?? 'Упражнение';
 
   // Шапка «В зале»: название упражнения и «прошлый раз, пн: 80×6 · 80×6».
@@ -430,7 +439,7 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
   const Wrap = phone ? 'div' : 'article';
 
   return (
-    <Wrap className={phone ? 'gym-live' : 'card'} style={phone ? undefined : { gap: 16 }}>
+    <Wrap className={phone ? 'gym-live' : 'card'} data-live={live || undefined} style={phone ? undefined : { gap: 16 }}>
       {phone && (
         <div className="page-head gym-live-head">
           <div className="gym-live-bar">
@@ -533,8 +542,11 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
           ))}
         </div>
       )}
-      {shownEx.map((e) => (
-        <ExerciseCard key={e.id} w={w} e={e} onLogged={() => setLastAt(Date.now())} onRemove={() => askRemove(e)} />
+      {/* Остальные упражнения спрятаны, а не убраны: введённый вес не теряется при переходе. */}
+      {w.exercises.map((e, i) => (
+        <div key={e.id} id={`ex-${e.exercise_id}`} style={{ display: focus && i !== cur ? 'none' : 'contents' }}>
+          <ExerciseCard w={w} e={e} onLogged={() => setLastAt(Date.now())} onRemove={() => askRemove(e)} />
+        </div>
       ))}
       {/* Отдых и следующее упражнение — тёмной плашкой внизу. */}
       {live && rest !== null && (
@@ -571,6 +583,7 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
           onGo={(id) => {
             setIdx(w.exercises.findIndex((e) => e.exercise_id === id));
             setPicking(false);
+            if (!focus) document.getElementById(`ex-${id}`)?.firstElementChild?.scrollIntoView({ block: 'center' });
           }}
           onClose={() => setPicking(false)}
         />

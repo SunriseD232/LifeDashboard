@@ -151,7 +151,7 @@
   /* Название — в шапке, «Убрать упражнение» — в её меню «…». */
   .ex-live .ex-top[style], .ex-live .ex-sub { display: none !important; }
   /* Идёт тренировка: общая «+» накрывала бы таймер отдыха и кнопки. */
-  body:has(.gym-live .ex-add) .sbar { display: none; }
+  body:has(.gym-live[data-live]) .sbar { display: none; }
   /* Упражнения тренировки — строкой: видно все, любое в одно касание. */
   .ex-nav { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
   .ex-nav::-webkit-scrollbar { display: none; }
@@ -199,10 +199,11 @@
 
   /* степперы «− 80 кг +» и «− 6 повт. +» */
   .ex-live .ex-steps { gap: 12px; }
-  .ex-live .ex-step { padding: 12px; border-radius: var(--radius-card, 22px); background: var(--surface); gap: 0; }
+  .ex-live .ex-step { grid-template-columns: 40px minmax(0, 1fr) 40px; padding: 12px 8px; border-radius: var(--radius-card, 22px); background: var(--surface); gap: 0; }
   .ex-live .ex-step button { height: 44px; border: 0; border-radius: 14px; background: var(--sel); color: var(--sel-ink); font-size: calc(24px * var(--fs)); font-weight: 800; }
+  @media (max-width: 374px) { .ex-live .ex-steps { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
   .ex-val { display: flex; flex-direction: column; align-items: center; min-width: 0; }
-  .ex-val input { box-sizing: border-box; width: calc(100% - 8px); min-width: 0; padding: 2px 0; border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--ink); text-align: center; font-size: calc(24px * var(--fs)); font-weight: 700; }
+  .ex-val input { box-sizing: border-box; width: calc(100% - 6px); min-width: 0; padding: 4px 0; border: 1px solid var(--line-strong); border-radius: 10px; background: transparent; color: var(--ink); text-align: center; font-size: calc(19px * var(--fs)); font-weight: 700; }
   .ex-val small { font-size: calc(11px * var(--fs)); color: var(--muted); }
   .ex-live .ex-goal { display: none; }
 

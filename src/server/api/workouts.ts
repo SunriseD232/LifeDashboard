@@ -84,7 +84,12 @@ export function workouts({ d, userId, method, body, id, action }: Ctx): unknown 
     return { ok: true };
   }
   if (method === 'POST' && action === 'exercises') {
-    return { id: addExercise(d, userId, w.id, text(body.name, 80, 'Упражнение')!) };
+    const name = text(body.name, 80, 'Упражнение')!;
+    // Уже есть — отдаём его же: при обрыве связи телефон отправляет добавление повторно.
+    const same = d
+      .prepare('select id from workout_exercises where workout_id = ? and exercise_id = ? order by position limit 1')
+      .get(w.id, exerciseByName(d, userId, name).id) as { id: string } | undefined;
+    return { id: same?.id ?? addExercise(d, userId, w.id, name) };
   }
   return undefined;
 }

@@ -47,7 +47,8 @@ describe('тренировки на сервере', () => {
     const { id: w2 } = call(workouts, d, 'me', 'POST', [], { day: '2026-10-05', template_id: tid }) as { id: string };
     const next = readWorkouts(d, 'me').find((x) => x.id === w2)!;
     expect(next.title).toBe('Грудь и спина');
-    expect(next.exercises.length).toBe(4);
+    // Дважды добавленный жим — одно упражнение.
+    expect(next.exercises.length).toBe(2);
   });
 
   it('завершить и вернуть; правка и удаление подхода', () => {
@@ -90,5 +91,13 @@ describe('повторить прошлую', () => {
       ['Тяга', 0],
     ]);
     expect(() => call(workouts, d, 'other', 'POST', [], { day: '2026-10-03', repeat_of: wid })).toThrow();
+  });
+
+  it('повторное добавление того же упражнения (обрыв связи) — без дубля', () => {
+    const d = setup();
+    const { id: wid } = call(workouts, d, 'me', 'POST', [], { day: '2026-10-01' }) as { id: string };
+    const a = call(workouts, d, 'me', 'POST', [wid, 'exercises'], { name: 'Присед' });
+    expect(call(workouts, d, 'me', 'POST', [wid, 'exercises'], { name: ' присед' })).toEqual(a);
+    expect(readWorkouts(d, 'me')[0].exercises).toHaveLength(1);
   });
 });

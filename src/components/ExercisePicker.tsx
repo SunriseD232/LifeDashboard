@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { exerciseChoices, findExercises, setLabel, type ExerciseChoice, type Workout } from '@/lib/workouts';
 import { normName } from '@/lib/kitchen';
 import { Icon } from './icons';
@@ -50,10 +50,19 @@ export default function ExercisePicker({
     if (c.here) onGo(c.id!);
     else toggle(c.name);
   };
+  // Окно закрыли, не дождавшись: старый запрос не должен закрыть новое.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const add = async () => {
     if (busy || !picked.length) return;
     setBusy(true);
     const failed = await onAdd(picked);
+    if (!alive.current) return;
     setBusy(false);
     if (failed.length) setPicked(failed);
     else onClose();
@@ -64,7 +73,7 @@ export default function ExercisePicker({
       <button type="button" className="xp-row" aria-pressed={c.here ? undefined : has(c.name)} disabled={busy || (c.here && picked.length > 0)} onClick={() => press(c)}>
         <span>
           <b>{c.name}</b>
-          {c.here ? <small>уже в тренировке — перейти</small> : c.last && <small>прошлый раз {setLabel(c.last)}</small>}
+          {c.here ? <small>уже в тренировке{picked.length ? '' : ' — перейти'}</small> : c.last && <small>прошлый раз {setLabel(c.last)}</small>}
         </span>
         {!c.here && <i aria-hidden="true">{has(c.name) && <Icon name="check" size={16} strokeWidth={3} />}</i>}
       </button>
@@ -81,7 +90,10 @@ export default function ExercisePicker({
             const free = found.filter((c) => !c.here);
             if (name && free.length === 1 && found.length === 1) {
               if (!has(free[0].name)) toggle(free[0].name);
-            } else if (name && !found.length) toggle(name);
+            } else if (name && !found.length) {
+              if (has(name)) setQ('');
+              else toggle(name);
+            }
             else (document.activeElement as HTMLElement | null)?.blur();
           }}
         >
