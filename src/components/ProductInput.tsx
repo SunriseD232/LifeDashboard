@@ -127,6 +127,10 @@ export default function ProductInput({
           setOpen(true);
           setActiveName(null);
         }}
+        // Убрали клавиатуру и вернулись — подсказки снова на месте; у готового названия не мешают.
+        onFocus={() => {
+          if (!findProduct(products, value)) setOpen(true);
+        }}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
