@@ -105,11 +105,11 @@ export function focusBrief(d: DB, userId: string, now = Date.now()): FocusBrief 
     if (s.day >= weekAgo) week_sec += s.clean_sec;
     if (!r.ended_at) {
       const t = r.topic_id ? (d.prepare('select title from focus_topics where id = ?').get(r.topic_id) as { title: string } | undefined) : undefined;
-      running = { started_at: r.started_at, paused_at: r.paused_at, paused_sec: r.paused_sec, topic: t?.title ?? null };
+      running = { started_at: r.started_at, paused_at: r.paused_at, paused_sec: r.paused_sec, topic: t?.title ?? null, day: s.day };
     }
   }
   const open = (d.prepare('select count(*) n from focus_questions where user_id = ? and closed_at is null').get(userId) as { n: number }).n;
-  return { running, today_sec, week_sec, open_questions: open };
+  return { running, days: focusDays(d, userId, tz), today_sec, week_sec, open_questions: open };
 }
 
 /** Чистое время по дням недели [from, to] — для итогов недели. */

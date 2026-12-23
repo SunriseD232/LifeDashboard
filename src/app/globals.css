@@ -5803,6 +5803,7 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 .hub-slot { --t: oklch(0.6 0.13 260); }
 .hub-slot[data-tid='today'] { --t: oklch(0.6 0.14 260); }
 .hub-slot[data-tid='recurring'] { --t: oklch(0.62 0.12 230); }
+.hub-slot[data-tid='spendheat'],
 .hub-slot[data-tid='spend'] { --t: oklch(0.6 0.11 195); }
 .hub-slot[data-tid='balance'] { --t: oklch(0.6 0.12 165); }
 .hub-slot[data-tid='lists'] { --t: oklch(0.6 0.13 140); }
@@ -5813,7 +5814,9 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 .hub-slot[data-tid='soon'] { --t: oklch(0.62 0.15 15); }
 .hub-slot[data-tid='debts'] { --t: oklch(0.6 0.15 355); }
 .hub-slot[data-tid='pinned'] { --t: oklch(0.6 0.15 330); }
+.hub-slot[data-tid='gymheat'],
 .hub-slot[data-tid='gym'] { --t: oklch(0.58 0.15 300); }
+.hub-slot[data-tid='focusheat'] { --t: oklch(0.6 0.11 238); }
 .hub-slot[data-tid='rates'] { --t: oklch(0.6 0.12 280); }
 .hub-sc { --t: oklch(0.6 0.13 260); }
 .hub-sc:is([data-sc='op'], [data-sc='receipt'], [data-sc='report'], [data-sc='ops']),

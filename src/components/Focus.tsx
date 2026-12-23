@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
-import { plural } from '@/lib/dates';
+import { localDay, plural } from '@/lib/dates';
 import { cleanSec, fmtClock, fmtDur, fmtNum, TOPIC_TEMPLATES, type FocusData, type FocusQuestion, type FocusSession, type FocusTopic } from '@/lib/focus';
 import { FOCUS_STEPS, focusHeat } from '@/lib/heat';
 import { addDays, weekday } from '@/lib/recur';
@@ -26,7 +26,7 @@ const LAST_TOPIC = 'ld_focus_topic';
  * понимаю»). Вопрос закрывается только своим объяснением — оно тоже заметка.
  */
 export default function Focus() {
-  const { toast, reload } = useApp();
+  const { toast, reload, now: clock } = useApp();
   const [f, setF] = useState<FocusData | null>(null);
   const [skew, setSkew] = useState(0);
   const [tick, setTick] = useState(() => Date.now());
@@ -50,6 +50,15 @@ export default function Focus() {
       })
       .catch((e) => toast((e as Error).message));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Наступил новый день, а экран открыт — «сегодня» и неделя берутся с сервера заново.
+  const dayNow = localDay(clock);
+  const loadedDay = useRef(dayNow);
+  useEffect(() => {
+    if (loadedDay.current === dayNow) return;
+    loadedDay.current = dayNow;
+    load().catch(() => {});
+  }, [dayNow, load]);
 
   const running = f?.running ?? null;
   useEffect(() => {

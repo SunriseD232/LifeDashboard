@@ -13,6 +13,8 @@ export interface TileDef {
   hint: string;
   icon: string;
   size: TileSize;
+  /** Всегда широкая: в половине не помещается. */
+  wideOnly?: boolean;
   /** Только с «Деньгами». */
   money?: boolean;
   /** Показана, пока человек не решил иначе. */
@@ -28,6 +30,9 @@ export const TILES: TileDef[] = [
   { id: 'soon', label: 'Сроки', hint: 'Ближайшие дела со сроком', icon: 'calendar', size: 's', on: true },
   { id: 'shopping', label: 'Купить', hint: 'Список покупок', icon: 'cart', size: 's', on: true },
   { id: 'gym', label: 'Тренировки', hint: 'План на сегодня и неделя', icon: 'dumbbell', size: 's', on: true },
+  { id: 'gymheat', label: 'Активность: тренировки', hint: 'Месяц квадратиками: подходы по дням', icon: 'dumbbell', size: 'w', wideOnly: true, on: true },
+  { id: 'focusheat', label: 'Активность: фокус', hint: 'Месяц квадратиками: чистое время по дням (когда раздел включён)', icon: 'timer', size: 'w', wideOnly: true, on: true },
+  { id: 'spendheat', label: 'Активность: траты', hint: 'Месяц квадратиками: сколько потрачено по дням', icon: 'wallet', size: 'w', wideOnly: true, money: true, on: true },
   { id: 'pinned', label: 'Закреплённые заметки', hint: 'Заметки с булавкой', icon: 'pin', size: 's', on: true },
   { id: 'goal', label: 'Цель', hint: 'Сколько накоплено', icon: 'flag', size: 'w', money: true, on: true },
   { id: 'lists', label: 'Чек-листы', hint: 'Начатые чек-листы', icon: 'list', size: 's', on: false },
@@ -142,7 +147,7 @@ export function arrangeTiles(p: HubPrefs, hasMoney: boolean): (TileDef & { hidde
   const saved = p.tiles ?? [];
   const listed = new Set(saved.map((t) => t.id));
   const all = [
-    ...saved.map((t) => ({ ...byId.get(t.id)!, size: t.size, hidden: t.hidden })),
+    ...saved.map((t) => ({ ...byId.get(t.id)!, size: byId.get(t.id)!.wideOnly ? ('w' as const) : t.size, hidden: t.hidden })),
     ...TILES.filter((t) => !listed.has(t.id)).map((t) => ({ ...t, hidden: !t.on })),
   ];
   return all.filter((t) => hasMoney || !t.money);

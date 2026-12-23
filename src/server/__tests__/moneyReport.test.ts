@@ -189,5 +189,13 @@ describe('отчёты: выводы и календарь', () => {
     expect(cal.days).toHaveLength(26);
     expect(cal.days.find((x: { day: string }) => x.day === '2026-10-05').spend).toBe(50000);
     expect(cal.weekday_avg).toHaveLength(7);
+    // Сетка на Главной: те же суммы по дням, что в календаре, за всё время по сегодня; чужих трат не видно.
+    const { days } = await call(d, 'me', 'GET', ['report', 'days'], {}, '?day=2026-10-26&scope=all');
+    const spent = cal.days.filter((x: { spend: number }) => x.spend > 0);
+    expect(days.filter((x: { day: string }) => x.day >= '2026-10-01')).toEqual(spent);
+    expect(days.some((x: { day: string }) => x.day < '2026-10-01')).toBe(true);
+    expect((await call(d, 'me', 'GET', ['report', 'days'], {}, '?day=2026-10-04&scope=all')).days.some((x: { day: string }) => x.day > '2026-10-04')).toBe(false);
+    await call(d, 'wife', 'POST', ['onboard'], { base_currency: 'RUB', currencies: [] });
+    expect((await call(d, 'wife', 'GET', ['report', 'days'], {}, '?day=2026-10-26&scope=mine')).days).toEqual([]);
   });
 });

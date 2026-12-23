@@ -16,6 +16,16 @@ export const GYM_STEPS: HeatSteps = [8, 15, 22];
 /** Чистые секунды за день: полчаса, час, два часа. */
 export const FOCUS_STEPS: HeatSteps = [30 * 60, 3600, 2 * 3600];
 
+/**
+ * Пороги для трат: «много» у каждого своё, поэтому — по четвертям всех его
+ * дней с тратами (как на GitHub). Месяцы между собой по-прежнему сравнимы.
+ */
+export function quartileSteps(days: HeatDays): HeatSteps {
+  const v = [...days.values()].sort((a, b) => a - b);
+  const at = (q: number) => v[Math.min(v.length - 1, Math.floor(v.length * q))] ?? 0;
+  return [at(0.25), at(0.5), at(0.75)];
+}
+
 export const monthOf = (day: string) => day.slice(0, 7);
 
 /** 0 — ничего не было, 1…4 — от «немного» до «много». */
@@ -36,12 +46,13 @@ export function firstMonth(days: HeatDays, today: string): string {
   return monthOf(min);
 }
 
-export function heatSummary(days: HeatDays, month: string): { total: number; active: number; best: number } {
+/** Итоги месяца по сегодняшний день: будущие дни в сетке пустые — и в счёт не идут. */
+export function heatSummary(days: HeatDays, month: string, today: string): { total: number; active: number; best: number } {
   let total = 0;
   let active = 0;
   let best = 0;
   for (const [d, v] of days) {
-    if (monthOf(d) !== month) continue;
+    if (monthOf(d) !== month || d > today) continue;
     total += v;
     active++;
     best = Math.max(best, v);

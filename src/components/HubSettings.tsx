@@ -131,8 +131,8 @@ function TilesCard({ p, save }: CardProps) {
               <button className="icon-btn bare" type="button" aria-label={`${t.label} ниже`} disabled={i === tiles.length - 1} onClick={() => set(swap(tiles, i, i + 1))}>
                 <Icon name="down" size={18} />
               </button>
-              {/* «Сегодня» всегда широкая: в половине не помещается неделя. */}
-              {t.id !== 'today' && (
+              {/* «Сегодня» и «Активность» всегда широкие: в половине не помещаются. */}
+              {t.id !== 'today' && !t.wideOnly && (
                 <button
                   className="btn btn-ghost"
                   type="button"

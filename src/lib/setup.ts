@@ -48,6 +48,7 @@ export function defaultSetup(): SetupChoice[] {
 /** Чья плитка главной: выключили раздел — прячем и её. */
 const TILE_OF: Record<string, string> = {
   spend: MONEY_ID,
+  spendheat: MONEY_ID,
   balance: MONEY_ID,
   budget: MONEY_ID,
   recurring: MONEY_ID,
@@ -58,7 +59,9 @@ const TILE_OF: Record<string, string> = {
   shopping: '/kitchen',
   cook: '/kitchen',
   gym: '/workouts',
+  gymheat: '/workouts',
   focus: '/focus',
+  focusheat: '/focus',
   pinned: '/notes',
   lists: '/lists',
 };

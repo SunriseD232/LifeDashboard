@@ -71,6 +71,17 @@ export function insights(d: DB, userId: string, period: Period, anchor: string, 
   return { ...out, budget };
 }
 
+/** Траты по дням за всё время по сегодня — для сетки «Траты» на Главной. Только дни с тратами. */
+export function spendDays(d: DB, userId: string, scope: Scope, today: string): { day: string; spend: number }[] {
+  const f = flow(d, userId, '0000-01-01', today, scope);
+  const byDay = new Map<string, number>();
+  for (const p of f.parts) {
+    const day = f.ops.get(p.op_id)!.day;
+    byDay.set(day, (byDay.get(day) ?? 0) + p.base_minor);
+  }
+  return [...byDay].filter(([, spend]) => spend > 0).map(([day, spend]) => ({ day, spend })).sort((a, b) => a.day.localeCompare(b.day));
+}
+
 /** Траты по дням месяца и средняя трата по дню недели за 8 недель до него. */
 export function calendar(d: DB, userId: string, month: string, scope: Scope, today: string) {
   const m = periodRange('month', `${month}-01`);

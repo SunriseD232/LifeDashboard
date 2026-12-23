@@ -20,6 +20,12 @@ describe('главная: плитки, действия, меню', () => {
     expect(mine.some((t) => t.money)).toBe(false);
   });
 
+  it('«Активность» всегда широкая и видна тем, кто плитки уже настроил', () => {
+    const t = arrangeTiles(parseHub({ tiles: [{ id: 'gymheat', size: 's' }, { id: 'today', size: 'w' }] }), true);
+    expect(t[0]).toMatchObject({ id: 'gymheat', size: 'w', hidden: false });
+    expect(t.find((x) => x.id === 'focusheat')).toMatchObject({ size: 'w', hidden: false });
+  });
+
   it('действия: закреплённые первыми, затем частые в эту часть дня', () => {
     let u: HubUsage = {};
     for (let i = 0; i < 4; i++) u = bumpUsage(u, 'gym', 7);

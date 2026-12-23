@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { agendaFor } from '@/lib/agenda';
 import { api } from '@/lib/api';
 import { handOffReceipt } from '@/lib/audio';
@@ -18,6 +18,7 @@ import { timeline, leftToday, lateNow, type Row } from '@/lib/timeline';
 import { temp } from '@/lib/weather';
 import { plannedFor } from '@/lib/workouts';
 import { cleanSec, fmtDur } from '@/lib/focus';
+import { FOCUS_STEPS, focusHeat, GYM_STEPS, gymHeat, quartileSteps } from '@/lib/heat';
 import { arrange } from '@/lib/nav';
 import { enablePush, pushState, type PushState } from '@/lib/pushClient';
 import { AiButton } from './Ai';
@@ -28,6 +29,7 @@ import { Icon } from './icons';
 import Ticker from './Ticker';
 import { useKitchen } from './Kitchen';
 import { dayHead, WeekStrip } from './MiniCalendar';
+import MonthHeat from './MonthHeat';
 import { noteTitle } from './Notes';
 import { useIsPhone } from './Phone';
 import { useReminderActions } from './reminderActions';
@@ -263,6 +265,10 @@ export default function Hub() {
         return <ShoppingTile wide={wide} />;
       case 'gym':
         return <GymTile wide={wide} today={today} />;
+      case 'gymheat':
+        return <GymHeatTile today={today} />;
+      case 'focusheat':
+        return <FocusHeatTile today={today} />;
       case 'pinned':
         return <PinnedTile wide={wide} />;
       case 'lists':
@@ -276,6 +282,8 @@ export default function Hub() {
     switch (id) {
       case 'spend':
         return <SpendTile wide={wide} m={m} />;
+      case 'spendheat':
+        return <SpendHeatTile today={today} m={m} />;
       case 'balance':
         return <BalanceTile wide={wide} m={m} />;
       case 'budget':
@@ -768,6 +776,40 @@ function FocusTile({ wide }: { wide: boolean }) {
   );
 }
 
+/** Месяц тренировок квадратиками. Раздел выключен или тренировок ещё не было — плитки нет. */
+function GymHeatTile({ today }: { today: string }) {
+  const { data } = useApp();
+  const ws = data.gym.workouts;
+  const days = useMemo(() => gymHeat(ws), [ws]);
+  if (!days.size || !arrange(data.settings.nav).visible.some((s) => s.href === '/workouts')) return null;
+  return (
+    <MonthHeat
+      tile
+      id="hub-gym-heat"
+      title="Тренировки"
+      icon="dumbbell"
+      href="/workouts?tab=progress"
+      color="var(--sec-gym)"
+      days={days}
+      steps={GYM_STEPS}
+      today={today}
+      fmt={(n) => plural(n, 'подход', 'подхода', 'подходов')}
+    />
+  );
+}
+
+/** То же для «Фокуса»: чистое время по дням. */
+function FocusHeatTile({ today }: { today: string }) {
+  const { data, now } = useApp();
+  const f = data.focus;
+  if (!f || !arrange(data.settings.nav).visible.some((s) => s.href === '/focus')) return null;
+  const r = f.running;
+  // days и day может не быть в ответе, сохранённом без сети прежней версией.
+  const days = focusHeat(f.days ?? [], r?.day ? { day: r.day, sec: cleanSec({ ...r, ended_at: null }, now.getTime()) } : null);
+  if (!days.size) return null;
+  return <MonthHeat tile id="hub-focus-heat" title="Фокус" icon="timer" href="/focus" color="var(--sec-focus)" days={days} steps={FOCUS_STEPS} today={today} fmt={fmtDur} />;
+}
+
 function PinnedTile({ wide }: { wide: boolean }) {
   const { data } = useApp();
   const pinned = data.notes.filter((n) => n.pinned);
@@ -896,6 +938,39 @@ function SpendTile({ wide, m }: { wide: boolean; m: MoneyState }) {
         </span>
       )}
     </Link>
+  );
+}
+
+/** Месяц трат квадратиками — в основной валюте, своё и семейное вместе, как «Траты месяца». Трат ещё не было — плитки нет. */
+function SpendHeatTile({ today, m }: { today: string; m: MoneyState }) {
+  const [days, setDays] = useState<Map<string, number> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api<{ days: { day: string; spend: number }[] }>(`money/report/days?day=${today}&scope=all`)
+      .then((r) => alive && setDays(new Map(r.days.map((x) => [x.day, x.spend]))))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [today, m]);
+  const steps = useMemo(() => quartileSteps(days ?? new Map()), [days]);
+  if (!days?.size) return null;
+  const base = m.settings!.base_currency;
+  return (
+    <MonthHeat
+      tile
+      id="hub-spend-heat"
+      title="Траты"
+      icon="wallet"
+      href="/money/report"
+      color="var(--sec-money)"
+      days={days}
+      steps={steps}
+      today={today}
+      fmt={(v) => money(v, base, { whole: true })}
+      activeLabel="С тратами"
+      bestLabel="Больше всего"
+    />
   );
 }
 

@@ -59,7 +59,9 @@ export interface FocusData {
 
 /** Коротко для плитки на главной (в /api/state). */
 export interface FocusBrief {
-  running: { started_at: string; paused_at: string | null; paused_sec: number; topic: string | null } | null;
+  running: { started_at: string; paused_at: string | null; paused_sec: number; topic: string | null; day: string } | null;
+  /** Чистое время по дням за всё время, без идущей сессии — для «Активности». */
+  days: { day: string; sec: number }[];
   today_sec: number;
   week_sec: number;
   open_questions: number;

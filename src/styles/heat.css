@@ -7,6 +7,11 @@
   --heat-3: color-mix(in oklab, var(--heat) 78%, var(--surface));
   --heat-4: color-mix(in oklab, var(--heat) 88%, #000);
 }
+/* На Главной — плитка: отступы и промежутки как у карточки раздела. */
+.hub-tile.heat { gap: 14px; padding: 20px; }
+.hub-tile.heat { --heat-0: color-mix(in oklab, var(--t) 7%, var(--surface)); }
+.heat .card-title a { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; color: inherit; text-decoration: none; }
+.heat .card-title a:hover { text-decoration: underline; }
 .heat-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 0; }
 .heat-nav { display: flex; align-items: center; margin-right: -10px; }
 .heat-nav > span { min-width: 104px; text-align: center; white-space: nowrap; font-size: calc(14px * var(--fs)); font-weight: 600; }
