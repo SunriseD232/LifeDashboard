@@ -468,6 +468,10 @@ function useTileGrid() {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => lay.current());
     };
+    // Телефон ↔ компьютер — сразу, чтобы не мелькнула старая раскладка.
+    const desk = window.matchMedia('(min-width: 861px)');
+    const swap = () => lay.current();
+    desk.addEventListener('change', swap);
     let width = grid.clientWidth;
     // Своя высота сетки меняется от раскладки — следим только за шириной.
     const ro = new ResizeObserver(() => {
@@ -483,6 +487,7 @@ function useTileGrid() {
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      desk.removeEventListener('change', swap);
       mo.disconnect();
     };
   }, []);

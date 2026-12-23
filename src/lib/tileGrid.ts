@@ -25,7 +25,7 @@ export interface Place {
 
 /** Колонок всегда чётное число: широкие плитки (две колонки) встают парами. */
 export function gridCols(width: number): number {
-  return width >= 1500 ? 6 : width >= 900 ? 4 : 2;
+  return width >= 1500 ? 6 : width >= 760 ? 4 : 2;
 }
 
 /** Сколько рядов нужно содержимому высотой px. */
@@ -33,13 +33,8 @@ export function rowsFor(px: number, cell = CELL): number {
   return Math.max(1, Math.ceil((px + GAP) / (cell + GAP)));
 }
 
-/**
- * Места плиток по порядку: каждая — в первое свободное место сверху слева,
- * так мелкие заполняют промежутки. Широкие начинаются только с чётной колонки,
- * поэтому их края всегда на общих линиях. Что осталось пустым — закрывают соседи:
- * не больше чем на ряд вниз или одну колонку вправо.
- */
-export function packTiles(tiles: TileBox[], cols: number): Place[] {
+/** Расставить плитки в порядке order: каждую — в первое свободное место сверху слева. */
+function place(tiles: TileBox[], cols: number, order: number[]) {
   const used: boolean[][] = [];
   const free = (r: number, c: number, w: number, h: number) => {
     if (c + w > cols) return false;
@@ -49,16 +44,30 @@ export function packTiles(tiles: TileBox[], cols: number): Place[] {
   const take = (r: number, c: number, w: number, h: number) => {
     for (let y = r; y < r + h; y++) for (let x = c; x < c + w; x++) (used[y] ??= [])[x] = true;
   };
-  const out = tiles.map((t): Place => {
-    const w = Math.min(t.w, cols);
+  const find = (w: number, h: number): Place => {
     for (let row = 0; ; row++)
-      for (let col = 0; col + w <= cols; col += w)
-        if (free(row, col, w, t.h)) {
-          take(row, col, w, t.h);
-          return { col, row, w, h: t.h };
-        }
-  });
-  const rows = used.length;
+      for (let col = 0; col + w <= cols; col += w) if (free(row, col, w, h)) return { col, row, w, h };
+  };
+  const out: Place[] = [];
+  for (const i of order) {
+    const p = find(Math.min(tiles[i].w, cols), tiles[i].h);
+    take(p.row, p.col, p.w, p.h);
+    out[i] = p;
+  }
+  return { out, rows: used.length, free, take };
+}
+
+/**
+ * Места плиток. Широкие начинаются только с чётной колонки, поэтому их края
+ * всегда на общих линиях, а мелкие заполняют промежутки. Если по порядку
+ * остаётся лишний ряд, сначала ставим широкие, потом мелкие. Что всё равно
+ * пусто, закрывают соседи: не больше чем на колонку вправо или на ряд вниз.
+ */
+export function packTiles(tiles: TileBox[], cols: number): Place[] {
+  const all = tiles.map((_, i) => i);
+  const byOrder = place(tiles, cols, all);
+  const wideFirst = place(tiles, cols, [...all.filter((i) => tiles[i].w > 1), ...all.filter((i) => tiles[i].w === 1)]);
+  const { out, rows, free, take } = wideFirst.rows < byOrder.rows ? wideFirst : byOrder;
   out.forEach((p, i) => {
     if (!tiles[i].grow) return;
     if (p.w === 1 && p.col % 2 === 0 && free(p.row, p.col + 1, 1, p.h)) {

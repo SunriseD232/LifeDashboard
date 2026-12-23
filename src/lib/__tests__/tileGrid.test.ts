@@ -6,7 +6,7 @@ const small: TileBox = { w: 1, h: 1, grow: true };
 
 describe('сетка плиток', () => {
   it('колонок чётное число, ряды — вверх до целого', () => {
-    expect([600, 899, 900, 1499, 1500, 1940].map(gridCols)).toEqual([2, 2, 4, 4, 6, 6]);
+    expect([600, 759, 760, 1499, 1500, 1940].map(gridCols)).toEqual([2, 2, 4, 4, 6, 6]);
     expect([0, 172, 173, 356, 357].map((h) => rowsFor(h))).toEqual([1, 1, 2, 2, 3]);
   });
   it('мелкие заполняют промежутки, хоть и стоят позже', () => {
@@ -17,11 +17,17 @@ describe('сетка плиток', () => {
     expect(p[3]).toMatchObject({ col: 0, row: 3 });
     expect(p[4]).toMatchObject({ col: 1, row: 3 });
   });
+  it('набор владельца ложится ровным прямоугольником, ничего не растянуто', () => {
+    const set = [wide(3), wide(2), wide(2, false), small, wide(2, false), wide(2, false), small];
+    for (const [cols, rows] of [[6, 4], [4, 6]]) {
+      const p = packTiles(set, cols);
+      expect(p.map((x) => [x.w, x.h])).toEqual(set.map((t) => [t.w, t.h]));
+      expect(Math.max(...p.map((x) => x.row + x.h))).toBe(rows);
+    }
+  });
   it('маленькая не сдвигает широкие с общих линий', () => {
     const p = packTiles([wide(3), wide(2), wide(2, false), small, wide(2, false), wide(2, false), small], 6);
     for (const x of p) if (x.w === 2) expect(x.col % 2).toBe(0);
-    expect(p[3]).toMatchObject({ col: 2, row: 2, w: 1 });
-    expect(p[6]).toMatchObject({ col: 3, row: 2, w: 1 });
   });
   it('дыру закрывает сосед, но не «Активность»', () => {
     expect(packTiles([wide(3), wide(2)], 4)[1].h).toBe(3);

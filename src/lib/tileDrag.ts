@@ -26,6 +26,8 @@ export function mergeOrder(all: string[], visibleNew: string[]): string[] {
 
 const HOLD_MS = 400;
 const SLOP = 8;
+/** Следующая перестановка — только когда указатель ушёл хотя бы настолько, px. */
+const STEP = 24;
 
 /**
  * Перестановка плиток пальцем (и мышью): подержать плитку ~0,4 с — она
@@ -71,6 +73,9 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
     let grab = { x: 0, y: 0 };
     let dragging = false;
     let moved = false;
+    // Последняя перестановка: с какой плиткой и где был указатель. Сетка заполняет
+    // промежутки, и сосед может остаться под указателем — без этого порядок прыгал бы туда-обратно.
+    let last: { slot: HTMLElement | null; x: number; y: number } | null = null;
 
     const reset = () => {
       if (timer) clearTimeout(timer);
@@ -81,6 +86,7 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       }
       start = null;
       dragging = false;
+      last = null;
       el.classList.remove('reordering');
     };
     const follow = (x: number, y: number) => {
@@ -135,15 +141,18 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       start.slot.style.pointerEvents = 'none';
       const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-tid]');
       start.slot.style.pointerEvents = '';
+      if (last && under !== last.slot) last.slot = null;
+      const again = !!last && (last.slot !== null || Math.hypot(e.clientX - last.x, e.clientY - last.y) < STEP);
       // Сосед, который ещё отъезжает после прошлой перестановки, — не цель: иначе
       // он под пальцем по старому месту, и плитка прыгает туда-обратно.
       const sliding = under?.getAnimations().some((a) => a.playState === 'running' && !(typeof CSSTransition !== 'undefined' && a instanceof CSSTransition));
       const r = under?.getBoundingClientRect();
       const inner = !!r && Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * 0.3 && Math.abs(e.clientY - (r.top + r.height / 2)) < r.height * 0.3;
-      if (under && under !== start.slot && !sliding && inner && el.contains(under) && live.current) {
+      if (under && under !== start.slot && !sliding && !again && inner && el.contains(under) && live.current) {
         const next = moveId(live.current, start.id, under.dataset.tid!);
         if (next !== live.current) {
           held.current = start.slot;
+          last = { slot: under, x: e.clientX, y: e.clientY };
           snapshot(el);
           live.current = next;
           setOrder(next);
