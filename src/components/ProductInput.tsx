@@ -41,7 +41,7 @@ export default function ProductInput({
 }) {
   const { data } = useApp();
   const products = data.kitchen.products;
-  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -60,11 +60,12 @@ export default function ProductInput({
     if (!shown) return;
     const vv = window.visualViewport;
     const fit = () => {
-      const anchor = input.current?.closest('.pi-anchor');
-      if (!anchor) return;
+      const box = list.current;
+      const anchor = box?.closest('.pi-anchor');
+      if (!box || !anchor) return;
       const top = vv?.offsetTop ?? 0;
       const bottom = top + (vv?.height ?? window.innerHeight);
-      const room = () => bottom - anchor.getBoundingClientRect().bottom - 14;
+      const room = () => bottom - box.getBoundingClientRect().top - 8;
       // Поле у самой клавиатуры — поднимаем его под шапку (короткая страница может и не сдвинуться).
       const lift = anchor.getBoundingClientRect().top - top - 76;
       if (room() < 200 && lift > 0) window.scrollBy({ top: lift, behavior: 'instant' });
@@ -102,7 +103,6 @@ export default function ProductInput({
   return (
     <>
       <input
-        ref={input}
         id={id}
         className={className}
         placeholder={placeholder}
@@ -147,7 +147,7 @@ export default function ProductInput({
       />
       {shown && (
         // Нажатие не забирает фокус у поля: клавиатура не прыгает, можно вводить дальше.
-        <div className="pi-list" id={listId} role="listbox" aria-label="Подсказки" style={{ maxHeight: height }} onMouseDown={(e) => e.preventDefault()}>
+        <div ref={list} className="pi-list" id={listId} role="listbox" aria-label="Подсказки" style={{ maxHeight: height }} onMouseDown={(e) => e.preventDefault()}>
           {rows.map((r, i) => {
             const m = r.p ? mark?.(r.p) : null;
             const alias = r.p && !normName(r.p.name).includes(normName(name).split(' ')[0]) ? r.p.aliases.find((a) => normName(a).includes(normName(name).split(' ')[0])) : null;

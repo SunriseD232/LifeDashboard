@@ -1725,9 +1725,21 @@ mark {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
+  /* Продукт — на всю строку, количество и единица под ним. */
   .ing-row {
-    grid-template-columns: minmax(0, 1fr) 64px 92px 36px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
     gap: 6px;
+    padding-bottom: 10px;
+  }
+  .ing-row > [role='combobox'] {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .ing-row > .icon-btn {
+    grid-area: 1 / 3 / 2 / 4;
+  }
+  /* Строка сетки — опора для top: 100%: список встаёт сразу под продуктом. */
+  .ing-row > .pi-list {
+    grid-area: 1 / 1 / 2 / -1;
   }
   .notes-layout {
     grid-template-columns: minmax(0, 1fr);
