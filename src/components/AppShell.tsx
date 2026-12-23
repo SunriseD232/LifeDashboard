@@ -311,11 +311,17 @@ function LdShell({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(t);
   }, [status]);
 
+  // Ответы приходят не по порядку: более ранний запрос не должен затереть свежие данные.
+  const asked = useRef(0);
+  const applied = useRef(0);
   const reload = useCallback(async () => {
+    const n = ++asked.current;
     try {
       const day = localDay();
       dayRef.current = day;
       const fresh = await api<AppData>(`state?day=${day}`);
+      if (n < applied.current) return;
+      applied.current = n;
       loadedAt.current = Date.now();
       setData(fresh);
       saveState(fresh.login, fresh);

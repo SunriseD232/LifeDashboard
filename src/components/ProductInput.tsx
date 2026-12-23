@@ -44,7 +44,8 @@ export default function ProductInput({
   const list = useRef<HTMLDivElement>(null);
   const listId = useId();
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
+  // Выбранная стрелками строка — по названию: номер после обновления данных указал бы на другую.
+  const [activeName, setActiveName] = useState<string | null>(null);
   const [height, setHeight] = useState(300);
   const [shield, setShield] = useState(false);
 
@@ -54,12 +55,13 @@ export default function ProductInput({
   if (open && addNew && name && !findProduct(products, name)) rows.push({ name, p: null });
   const shown = rows.length > 0;
   const off = (i: number) => !!(rows[i]?.p && mark?.(rows[i].p!)?.off);
+  const active = activeName === null ? -1 : rows.findIndex((r, i) => r.name === activeName && !off(i));
 
   // Список — не ниже видимой части экрана: под клавиатурой строк не видно.
   useLayoutEffect(() => {
     if (!shown) return;
     const vv = window.visualViewport;
-    const fit = () => {
+    const fit = (e?: Event) => {
       const box = list.current;
       const anchor = box?.closest('.pi-anchor');
       if (!box || !anchor) return;
@@ -68,13 +70,17 @@ export default function ProductInput({
       const room = () => bottom - box.getBoundingClientRect().top - 8;
       // Поле у самой клавиатуры — поднимаем его под шапку (короткая страница может и не сдвинуться).
       const lift = anchor.getBoundingClientRect().top - top - 76;
-      if (room() < 200 && lift > 0) window.scrollBy({ top: lift, behavior: 'instant' });
+      if (e?.type !== 'scroll' && room() < Math.min(200, box.scrollHeight + 2) && lift > 0) window.scrollBy({ top: lift, behavior: 'instant' });
       setHeight(Math.max(96, Math.min(320, room())));
     };
     fit();
     vv?.addEventListener('resize', fit);
-    return () => vv?.removeEventListener('resize', fit);
-  }, [shown]);
+    window.addEventListener('scroll', fit, { passive: true });
+    return () => {
+      vv?.removeEventListener('resize', fit);
+      window.removeEventListener('scroll', fit);
+    };
+  }, [shown, rows.length]);
 
   useEffect(() => {
     if (active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' });
@@ -90,14 +96,14 @@ export default function ProductInput({
   const pick = (i: number) => {
     if (!rows[i] || off(i)) return;
     setOpen(false);
-    setActive(-1);
+    setActiveName(null);
     onPick(rows[i].name);
   };
   const move = (step: number) => {
     let i = active;
     do i += step;
     while (off(i));
-    if (i < rows.length) setActive(Math.max(-1, i));
+    if (i < rows.length) setActiveName(rows[i]?.name ?? null);
   };
 
   return (
@@ -119,7 +125,7 @@ export default function ProductInput({
         onChange={(e) => {
           onChange(e.target.value);
           setOpen(true);
-          setActive(-1);
+          setActiveName(null);
         }}
         onBlur={() => setOpen(false)}
         onKeyDown={(e) => {
@@ -145,6 +151,9 @@ export default function ProductInput({
           }
         }}
       />
+      <span className="sr-only" role="status">
+        {shown ? `Подсказок: ${rows.length}` : ''}
+      </span>
       {shown && (
         // Нажатие не забирает фокус у поля: клавиатура не прыгает, можно вводить дальше.
         <div ref={list} className="pi-list" id={listId} role="listbox" aria-label="Подсказки" style={{ maxHeight: height }} onMouseDown={(e) => e.preventDefault()}>

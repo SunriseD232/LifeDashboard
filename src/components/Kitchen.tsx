@@ -49,7 +49,7 @@ export function useKitchen() {
       await api('kitchen/pantry', 'POST', { name });
       await reload();
     } catch (e) {
-      toast((e as Error).message);
+      toast(`«${name}» не добавлено. ${(e as Error).message}`);
     }
   };
 
@@ -754,15 +754,16 @@ export function Shopping() {
       await reload();
     } catch (err) {
       setName((v) => v || title);
-      toast((err as Error).message);
+      toast(`«${title.trim()}» не добавлено. ${(err as Error).message}`);
     }
   };
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     addOne(name);
   };
-  const toBuy = new Set(open.map((i) => i.product_id));
-  const mark = (p: Product) => (toBuy.has(p.id) ? { note: 'уже в списке', off: true } : data.kitchen.pantry.includes(p.id) ? { note: 'есть дома' } : null);
+  // И по названию: у добавленного без сети продукта ещё нет номера.
+  const toBuy = new Set(open.flatMap((i) => [i.product_id, normName(i.title)]));
+  const mark = (p: Product) => (toBuy.has(p.id) || toBuy.has(normName(p.name)) ? { note: 'уже в списке', off: true } : data.kitchen.pantry.includes(p.id) ? { note: 'есть дома' } : null);
 
   const toggle = (i: ChecklistItem, done: boolean) =>
     mutate(

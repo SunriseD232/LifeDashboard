@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { api } from '@/lib/api';
 import { CATEGORY_LABELS, type Category } from '@/lib/kitchenSeed';
 import { useApp } from './AppShell';
@@ -91,6 +92,12 @@ export default function RecipeEditor({ id }: { id?: string }) {
     );
   }
 
+  const home = new Set([...data.kitchen.pantry, ...data.kitchen.fridge.map((f) => f.product_id)]);
+  /** Enter в количестве — к следующему ингредиенту, а не «Сохранить» недописанный рецепт. */
+  const nextRow = (i: number) => {
+    if (i === rows.length - 1) flushSync(() => setRows([...rows, { name: '', qty: '', unit: 'г' }]));
+    document.getElementById(`re-name-${i + 1}`)?.focus();
+  };
   const setRow = (i: number, p: Partial<Row>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...p } : x)));
 
   const save = async (e: React.FormEvent) => {
@@ -222,6 +229,8 @@ export default function RecipeEditor({ id }: { id?: string }) {
           {rows.map((x, i) => (
             <div key={i} className="ing-row pi-anchor">
               <ProductInput
+                id={`re-name-${i}`}
+                mark={(p) => (p.basic ? { note: 'всегда есть' } : home.has(p.id) ? { note: 'есть дома' } : null)}
                 className="field"
                 label={`Продукт ${i + 1}`}
                 placeholder="Продукт"
@@ -233,7 +242,12 @@ export default function RecipeEditor({ id }: { id?: string }) {
                 }}
                 onEnter={() => document.getElementById(`re-qty-${i}`)?.focus()}
               />
-              <input id={`re-qty-${i}`} className="field mono" aria-label={`Количество ${i + 1}`} inputMode="decimal" placeholder="—" value={x.qty} onChange={(e) => setRow(i, { qty: e.target.value })} />
+              <input id={`re-qty-${i}`} className="field mono" aria-label={`Количество ${i + 1}`} inputMode="decimal" placeholder="—" value={x.qty} onChange={(e) => setRow(i, { qty: e.target.value })} enterKeyHint="next" onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                  e.preventDefault();
+                  nextRow(i);
+                }}
+              />
               <select className="field" aria-label={`Единица ${i + 1}`} value={x.unit} onChange={(e) => setRow(i, { unit: e.target.value })}>
                 {UNITS.map((u) => (
                   <option key={u} value={u}>
