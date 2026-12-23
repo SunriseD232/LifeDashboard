@@ -93,12 +93,21 @@ function SetSheet({
 }: {
   title: string;
   set: WorkoutSet;
-  /** Вернуть текст ошибки или null — сохранено, окно закроют снаружи. */
-  onSave: (next: Pick<WorkoutSet, 'weight' | 'reps'>) => Promise<string | null>;
+  /** was — каким подход был при открытии. Вернуть текст ошибки или null — сохранено, окно закроют снаружи. */
+  onSave: (next: Pick<WorkoutSet, 'weight' | 'reps'>, was: WorkoutSet) => Promise<string | null>;
   onDelete: () => void;
   onClose: () => void;
 }) {
   const phone = useIsPhone();
+  const { toast } = useApp();
+  const was = useRef(set);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const [weight, setWeight] = useState(set.weight === null ? '' : fmtW(set.weight));
   const [reps, setReps] = useState(String(set.reps));
   const [busy, setBusy] = useState(false);
@@ -108,15 +117,21 @@ function SetSheet({
 
   const save = async () => {
     if (!next || sending.current) return;
-    if (next.weight === set.weight && next.reps === set.reps) {
+    // После ошибки сохраняем в любом случае: правка могла дойти, а ответ — потеряться.
+    if (!error && next.weight === set.weight && next.reps === set.reps) {
       onClose();
       return;
     }
     sending.current = true;
     setBusy(true);
     setError('');
-    const err = await onSave(next);
+    const err = await onSave(next, was.current);
     sending.current = false;
+    if (!alive.current) {
+      // Окно закрыли, не дождавшись, — об ошибке всё равно надо сказать.
+      if (err) toast(`${title} не исправлен. ${err}`);
+      return;
+    }
     setBusy(false);
     if (err) setError(err);
   };
@@ -135,7 +150,7 @@ function SetSheet({
           autoComplete="off"
           placeholder="0"
           value={value}
-          disabled={busy}
+          readOnly={busy}
           onFocus={(ev) => ev.target.select()}
           onChange={(ev) => set_(decimal ? onlyNum(ev.target.value) : ev.target.value.replace(/\D/g, ''))}
         />
@@ -225,15 +240,25 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
   };
 
   // Какой подход правят. Ищем по id: после перечитывания его может уже не быть.
-  const [editing, setEditing] = useState<string | null>(null);
-  const editIdx = e.sets.findIndex((s) => s.id === editing);
+  // Объект, а не id: запоздалое закрытие прошлого окна не должно закрыть новое.
+  const [editing, setEditing] = useState<{ id: string } | null>(null);
+  const editIdx = editing ? e.sets.findIndex((s) => s.id === editing.id) : -1;
+  const closeEdit = () => setEditing((cur) => (cur === editing ? null : cur));
+  // Что в полях и какой подход последний — на момент ответа сервера, а не нажатия.
+  const latest = useRef({ next, lastId: '' });
+  latest.current = { next, lastId: e.sets[e.sets.length - 1]?.id ?? '' };
 
-  const saveSet = async (s: WorkoutSet, to: Pick<WorkoutSet, 'weight' | 'reps'>): Promise<string | null> => {
+  const saveSet = async (s: WorkoutSet, to: Pick<WorkoutSet, 'weight' | 'reps'>, was: WorkoutSet): Promise<string | null> => {
     try {
       await api(`workout-sets/${s.id}`, 'PATCH', { weight: to.weight, reps: to.reps });
     } catch (err) {
       // Правка могла дойти, а ответ — потеряться: покажем, как на сервере. Повторить безопасно.
       await reload();
+      if ((err as { status?: number }).status === 404) {
+        toast('Этого подхода уже нет: его удалили.');
+        closeEdit();
+        return null;
+      }
       return (err as Error).message;
     }
     mutate(
@@ -244,8 +269,9 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
       async () => {},
     );
     // Поля следующего подхода повторяли ошибку — исправляем и их, если их не меняли.
-    if (s.id === e.sets[e.sets.length - 1]?.id && next && next.weight === s.weight && next.reps === s.reps) fill(to);
-    setEditing((id) => (id === s.id ? null : id));
+    const { next: draft, lastId } = latest.current;
+    if (s.id === lastId && draft && draft.weight === was.weight && draft.reps === was.reps) fill(to);
+    closeEdit();
     return null;
   };
 
@@ -289,7 +315,7 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
             type="button"
             className={`set set-edit${rec ? ' rec' : ''}`}
             aria-label={`Подход ${i + 1}: ${setLabel(s)}${rec ? ', рекорд' : ''}. Изменить`}
-            onClick={() => setEditing(s.id)}
+            onClick={() => setEditing({ id: s.id })}
           >
             <span className="mono" style={{ color: 'var(--muted)' }}>
               {i + 1}
@@ -426,17 +452,17 @@ function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExer
         </button>
       )}
     </section>
-    {editIdx >= 0 && (
+    {editing && editIdx >= 0 && (
       <SetSheet
-        key={editing}
+        key={editing.id}
         title={`${name}: подход ${editIdx + 1}`}
         set={e.sets[editIdx]}
-        onSave={(to) => saveSet(e.sets[editIdx], to)}
+        onSave={(to, was) => saveSet(e.sets[editIdx], to, was)}
         onDelete={() => {
           setEditing(null);
           removeSet(e.sets[editIdx]);
         }}
-        onClose={() => setEditing(null)}
+        onClose={closeEdit}
       />
     )}
     </>
