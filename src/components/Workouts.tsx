@@ -127,13 +127,15 @@ function SetSheet({
     setError('');
     const err = await onSave(next, was.current);
     sending.current = false;
-    if (!alive.current) {
-      // Окно закрыли, не дождавшись, — об ошибке всё равно надо сказать.
-      if (err) toast(`${title} не исправлен. ${err}`);
-      return;
+    if (alive.current) {
+      setBusy(false);
+      if (!err) return;
+      setError(err);
+      // Окно могло уже закрываться (анимация — до 0,4 с): тогда ошибку в нём не увидят.
+      await new Promise((r) => setTimeout(r, 450));
     }
-    setBusy(false);
-    if (err) setError(err);
+    // Окно закрыли, не дождавшись, — об ошибке всё равно надо сказать.
+    if (err && !alive.current) toast(`${title} не исправлен. ${err}`);
   };
 
   const field = (label: string, value: string, set_: (v: string) => void, step: (dir: 1 | -1) => string, decimal: boolean, note: string, less: string, more: string) => (

@@ -67,6 +67,7 @@
 
 @media (max-width: 860px) {
   .gym-m { display: block; }
+  .set-edit { min-height: 44px; }
 
   /* --- вкладки из нижнего меню --- */
   .gym-layout[data-tab='today'] .gym-hist,
