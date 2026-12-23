@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
-import { localParts } from '@/lib/localTime';
+import { localParts, validTz } from '@/lib/localTime';
 import { AUTO_CLOSE_SEC, cleanSec, topicTag, type FocusBrief, type FocusData, type FocusQuestion, type FocusSession, type FocusTopic } from '@/lib/focus';
 import { userTz } from './alarms';
 
@@ -53,6 +53,21 @@ export function readTopics(d: DB, userId: string): FocusTopic[] {
   );
 }
 
+/** Чистое время законченных сессий по дням начала, за всё время. */
+export function focusDays(d: DB, userId: string, tz: string): { day: string; sec: number }[] {
+  const rows = d
+    .prepare('select started_at, ended_at, paused_at, paused_sec from focus_sessions where user_id = ? and ended_at is not null order by started_at')
+    .all(userId) as Pick<SessionRow, 'started_at' | 'ended_at' | 'paused_at' | 'paused_sec'>[];
+  // Один форматтер на всех: localParts заводит новый на каждый вызов, на тысячах сессий это заметно.
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: validTz(tz), year: 'numeric', month: '2-digit', day: '2-digit' });
+  const by = new Map<string, number>();
+  for (const r of rows) {
+    const day = fmt.format(new Date(r.started_at));
+    by.set(day, (by.get(day) ?? 0) + cleanSec(r, 0));
+  }
+  return [...by].map(([day, sec]) => ({ day, sec }));
+}
+
 export function readFocus(d: DB, userId: string, now = Date.now()): FocusData {
   closeStale(d, userId, now);
   const tz = userTz(d, userId);
@@ -67,6 +82,7 @@ export function readFocus(d: DB, userId: string, now = Date.now()): FocusData {
     topics: readTopics(d, userId),
     sessions: sessions.filter((s) => s.ended_at),
     running: sessions.find((s) => !s.ended_at) ?? null,
+    days: focusDays(d, userId, tz),
     questions,
     now: iso(now),
     today: localParts(tz, new Date(now)).day,

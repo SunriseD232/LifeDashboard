@@ -9,7 +9,7 @@ import { useHolidays } from './useHolidays';
 
 const WEEK = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const asDate = (day: string) => new Date(`${day}T12:00:00`);
-const monthTitle = (month: string) => {
+export const monthTitle = (month: string) => {
   const s = asDate(month).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }).replace(' г.', '');
   return s.charAt(0).toUpperCase() + s.slice(1);
 };

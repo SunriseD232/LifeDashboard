@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { localDay, plural } from '@/lib/dates';
 import { latestRecords, recordsIn, streakDays, weekCells, weekDone } from '@/lib/gymView';
+import { GYM_STEPS, gymHeat } from '@/lib/heat';
 import { WEEKDAY_SHORT, weekday } from '@/lib/recur';
 import {
   beatTarget,
@@ -27,6 +28,7 @@ import { useApp } from './AppShell';
 import Confirm from './Confirm';
 import { Icon } from './icons';
 import Empty from './Empty';
+import MonthHeat from './MonthHeat';
 import SectionTabs from './SectionTabs';
 import { GYM_TABS } from '@/lib/superapp';
 import { Fab, useIsPhone } from './Phone';
@@ -931,6 +933,7 @@ export default function Workouts() {
   const phone = useIsPhone();
   const tab = ((t) => (t === 'history' || t === 'progress' ? t : 'today'))(params.get('tab'));
   const st = useStart(select);
+  const heat = useMemo(() => gymHeat(gym.workouts), [gym.workouts]);
   const streak = streakDays(gym.workouts, today);
   // Открытая тренировка на телефоне рисует свою шапку («В зале»).
   const liveOpen = phone && !!open;
@@ -1018,6 +1021,7 @@ export default function Workouts() {
           )}
         </div>
         <div className="gym-side">
+          <MonthHeat id="gym-heat" color="var(--sec-gym)" days={heat} steps={GYM_STEPS} today={today} fmt={(n) => plural(n, 'подход', 'подхода', 'подходов')} />
           <Progress />
           <Templates onStarted={select} />
         </div>

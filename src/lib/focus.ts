@@ -48,6 +48,8 @@ export interface FocusData {
   /** Сессии за последние 8 недель, свежие первыми. */
   sessions: FocusSession[];
   running: FocusSession | null;
+  /** Чистое время по дням за всё время (без идущей сессии) — для «Активности». */
+  days: { day: string; sec: number }[];
   /** Открытые вопросы и закрытые за 30 дней. */
   questions: FocusQuestion[];
   /** Время сервера — от него идёт таймер на экране (часы телефона могут врать). */

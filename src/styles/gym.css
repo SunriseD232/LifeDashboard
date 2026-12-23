@@ -1,5 +1,11 @@
 /* История: карточки с промежутком (как раньше в .gym-log) — и на компьютере. */
 .gym-hist { display: flex; flex-direction: column; gap: 8px; }
+/* Активность, прогресс и шаблоны — сразу под серединой, а не под всей историей. */
+@media (min-width: 861px) and (max-width: 1440px) {
+  .gym-layout { grid-template-rows: auto 1fr; }
+  .gym-log { grid-row: 1 / span 2; }
+  .gym-layout .gym-side { grid-column: 2; }
+}
 /* Макет «Итог · Б»: Тренировки — «Сегодня», «История», «Прогресс», «В зале» (только телефон, ≤860px). */
 .gym-m { display: none; }
 .ex-sets { display: flex; flex-direction: column; gap: 6px; }

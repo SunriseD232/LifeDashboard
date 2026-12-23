@@ -31,6 +31,22 @@ const ctx = (d: Database.Database, method: string, body: Record<string, unknown>
   ({ d, userId, method, body, id, req: { nextUrl: new URL('http://x/') } }) as unknown as Ctx;
 
 describe('Фокус', () => {
+  it('дни за всё время: старше 8 недель, по местной полуночи, без пауз, без идущей и чужих', () => {
+    const d = setup();
+    const ins = d.prepare('insert into focus_sessions (id, user_id, started_at, ended_at, paused_sec) values (?, ?, ?, ?, ?)');
+    ins.run('old', 'me', '2026-03-01T10:00:00.000Z', '2026-03-01T11:00:00.000Z', 600);
+    ins.run('night', 'me', '2026-12-16T21:30:00.000Z', '2026-12-16T22:00:00.000Z', 0); // 00:30 17-го по Москве
+    ins.run('day', 'me', '2026-12-17T09:00:00.000Z', '2026-12-17T09:10:00.000Z', 0);
+    ins.run('alien', 'other', '2026-12-17T09:00:00.000Z', '2026-12-17T10:00:00.000Z', 0);
+    ins.run('run', 'me', new Date(T0).toISOString(), null, 0);
+    const f = readFocus(d, 'me', T0 + min(5));
+    expect(f.days).toEqual([
+      { day: '2026-03-01', sec: 3000 },
+      { day: '2026-12-17', sec: 2400 },
+    ]);
+    expect(f.sessions.some((s) => s.id === 'old')).toBe(false);
+  });
+
   it('таймер: пауза не идёт в чистое время, вторая сессия не начинается, итог — заметка и вопросы', () => {
     const d = setup();
     const { id: topic } = focusTopics(ctx(d, 'POST', { title: 'Японский', unit: 'Слова' })) as { id: string };

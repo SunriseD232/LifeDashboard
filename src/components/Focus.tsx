@@ -5,10 +5,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { plural } from '@/lib/dates';
 import { cleanSec, fmtClock, fmtDur, fmtNum, TOPIC_TEMPLATES, type FocusData, type FocusQuestion, type FocusSession, type FocusTopic } from '@/lib/focus';
+import { FOCUS_STEPS, focusHeat } from '@/lib/heat';
 import { addDays, weekday } from '@/lib/recur';
 import { useApp } from './AppShell';
 import Confirm from './Confirm';
 import { Icon } from './icons';
+import MonthHeat from './MonthHeat';
 import { Fab, Sheet } from './Phone';
 
 const WD = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -207,6 +209,14 @@ export default function Focus() {
 
         <div className="fc-col">
           <WeekCard f={f} now={now} byId={byId} />
+          <MonthHeat
+            id="fc-heat"
+            color="var(--sec-focus)"
+            days={focusHeat(f.days, running && { day: running.day, sec: cleanSec(running, now) })}
+            steps={FOCUS_STEPS}
+            today={today}
+            fmt={fmtDur}
+          />
           <History f={f} byId={byId} onEdit={(s) => setSheet({ kind: 'edit', s })} />
         </div>
       </div>

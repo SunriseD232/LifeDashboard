@@ -1,0 +1,56 @@
+/* Месяц квадратиками (src/components/MonthHeat.tsx). Одинаков в «Тренировках» и
+   «Фокусе»: размеры постоянные, меняется только --heat — цвет раздела. */
+.heat {
+  --heat-0: var(--soft);
+  --heat-1: color-mix(in oklab, var(--heat) 28%, var(--surface));
+  --heat-2: color-mix(in oklab, var(--heat) 52%, var(--surface));
+  --heat-3: color-mix(in oklab, var(--heat) 78%, var(--surface));
+  --heat-4: color-mix(in oklab, var(--heat) 88%, #000);
+}
+.heat-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 0; }
+.heat-nav { display: flex; align-items: center; margin-right: -10px; }
+.heat-nav > span { min-width: 104px; text-align: center; white-space: nowrap; font-size: calc(14px * var(--fs)); font-weight: 600; }
+.heat-nav .icon-btn[aria-disabled='true'] { opacity: 0.3; cursor: default; }
+
+.heat-body { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.heat-chart { display: flex; gap: 8px; }
+.heat-wd, .heat-grid { display: grid; grid-template-rows: repeat(7, 24px); gap: 4px; }
+.heat-wd span { align-self: center; color: var(--muted); font-size: 12px; line-height: 1; }
+/* Всегда место на 6 недель — ширина не прыгает при листании. */
+.heat-grid { grid-auto-flow: column; grid-template-columns: repeat(6, 24px); }
+.heat-d { all: unset; box-sizing: border-box; display: block; border-radius: 6px; background: var(--heat-0); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 9%, transparent); }
+button.heat-d { cursor: pointer; }
+.heat-d[data-level='1'] { background: var(--heat-1); }
+.heat-d[data-level='2'] { background: var(--heat-2); }
+.heat-d[data-level='3'] { background: var(--heat-3); }
+.heat-d[data-level='4'] { background: var(--heat-4); }
+.heat-d.future { background: transparent; }
+.heat-d[data-today] { box-shadow: inset 0 0 0 2px var(--ink); }
+.heat-d[aria-pressed='true'], .heat-d:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.heat-sum { flex: 1 1 76px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.heat-sum dt { color: var(--muted); font-size: calc(12px * var(--fs)); }
+.heat-sum dd { margin: 1px 0 0; line-height: 1.2; font-size: calc(15px * var(--fs)); font-weight: 700; }
+
+.heat-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; color: var(--muted); font-size: calc(13px * var(--fs)); }
+.heat-pick { flex: 1 0 100%; min-height: 1.4em; line-height: 1.4; color: var(--ink); }
+.heat-legend { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.heat-legend .heat-d { width: 12px; height: 12px; border-radius: 3px; }
+.heat-legend .heat-d:first-of-type { margin-left: 4px; }
+.heat-legend .heat-d:last-of-type { margin-right: 4px; }
+
+/* Тёмная тема: «больше» — светлее, а не темнее. */
+:root[data-theme='dark'] .heat {
+  --heat-1: color-mix(in oklab, var(--heat) 45%, var(--surface));
+  --heat-2: color-mix(in oklab, var(--heat) 85%, var(--surface));
+  --heat-3: color-mix(in oklab, var(--heat) 74%, #fff);
+  --heat-4: color-mix(in oklab, var(--heat) 42%, #fff);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] .heat {
+    --heat-1: color-mix(in oklab, var(--heat) 45%, var(--surface));
+    --heat-2: color-mix(in oklab, var(--heat) 85%, var(--surface));
+    --heat-3: color-mix(in oklab, var(--heat) 74%, #fff);
+    --heat-4: color-mix(in oklab, var(--heat) 42%, #fff);
+  }
+}

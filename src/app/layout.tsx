@@ -23,6 +23,7 @@ import '../styles/composer.css';
 import '../styles/tasks.css';
 import '../styles/kitchen.css';
 import '../styles/gym.css';
+import '../styles/heat.css';
 import '../styles/settings.css';
 // Движение — последним: перекрывает старые переходы (src/lib/motion.ts).
 import '../styles/motion.css';
