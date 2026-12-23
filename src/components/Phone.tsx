@@ -58,7 +58,7 @@ const SMALL = { transform: 'scale(0.12)', opacity: 0 };
  * Живёт поверх всего (портал в body): страница позади чуть уменьшается.
  * Закрыть можно и смахнув вниз за верх окна; уезжает плавно.
  */
-export function Sheet({ title, onClose, children, actions }: { title: string; onClose: () => void; children: React.ReactNode; actions?: React.ReactNode }) {
+export function Sheet({ title, onClose, children, actions, focusField = true }: { title: string; onClose: () => void; children: React.ReactNode; actions?: React.ReactNode; /** false — не ставить курсор в поле: на телефоне клавиатура закрыла бы список. */ focusField?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const scrim = useRef<HTMLDivElement>(null);
   const from = useRef<HTMLElement | null>(null);
@@ -104,13 +104,13 @@ export function Sheet({ title, onClose, children, actions }: { title: string; on
   // Один раз при открытии: onClose у родителя часто новый на каждый рендер,
   // и эффект с ним в зависимостях перескакивал бы курсором на первое поле.
   useEffect(() => {
-    focusInto(ref.current, true);
+    focusInto(ref.current, focusField);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prev;
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Открыли «+» — окно вырастает кругом из кнопки, а «+» поворачивается в «×».
   useLayoutEffect(() => {
     const btn = takeOrigin();

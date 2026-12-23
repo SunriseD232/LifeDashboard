@@ -1170,13 +1170,6 @@ input[type='time'].field::-webkit-date-and-time-value {
   font-size: calc(14px * var(--fs));
   color: var(--muted);
 }
-.ex-nav .btn {
-  min-height: 44px;
-  max-width: 60%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .ex-goal {
   font-size: calc(13px * var(--fs));
   color: var(--muted);

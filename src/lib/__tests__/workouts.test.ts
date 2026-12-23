@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beatTarget, duration, lastTime, personalBest, plannedFor, recentDistinct, recordSetIds, setLabel, tonnage, weeklyBest, type Workout } from '../workouts';
+import { beatTarget, duration, exerciseChoices, findExercises, lastTime, personalBest, plannedFor, recentDistinct, recordSetIds, setLabel, tonnage, weeklyBest, type Workout } from '../workouts';
 
 const w = (id: string, day: string, sets: [string, string, number | null, number][]): Workout => {
   const by = new Map<string, Workout['exercises'][number]>();
@@ -68,5 +68,27 @@ describe('побей прошлый раз и повторить прошлую'
       { ...w('d', '2026-10-02', []), title: 'Пустая' },
     ];
     expect(recentDistinct(list, 3).map((x) => x.id)).toEqual(['c', 'b']);
+  });
+});
+
+describe('выбор упражнения', () => {
+  const mine = [
+    { id: 'old', name: 'Ягодичный мост' },
+    { id: 'pull', name: 'Подтягивания' },
+    { id: 'bench', name: 'Жим  штанги лежа' },
+  ];
+  const list = exerciseChoices(mine, history, { id: 'now', exercises: [{ id: 'x', exercise_id: 'pull', sets: [] }] });
+  it('свои — недавние первыми, частые без повторов', () => {
+    expect(list.slice(0, 3).map((c) => c.id)).toEqual(['bench', 'pull', 'old']);
+    expect(list[0].last).toMatchObject({ weight: 72.5, reps: 6 });
+    expect(list[1].here).toBe(true);
+    expect(list.filter((c) => c.name === 'Подтягивания' || c.name === 'Жим штанги лёжа')).toHaveLength(1);
+  });
+  it('слова в любом порядке, «ё» = «е»', () => {
+    const names = (q: string) => findExercises(list, q).map((c) => c.name);
+    expect(names('лёжа жим')).toEqual(['Жим  штанги лежа', 'Жим гантелей лёжа']);
+    expect(names('подъем')).toContain('Подъём штанги на бицепс');
+    expect(names('  ')).toHaveLength(list.length);
+    expect(names('зззз')).toEqual([]);
   });
 });

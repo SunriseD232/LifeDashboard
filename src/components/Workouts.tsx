@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { localDay, plural } from '@/lib/dates';
 import { latestRecords, recordsIn, streakDays, weekCells, weekDone } from '@/lib/gymView';
@@ -9,7 +9,6 @@ import { GYM_STEPS, gymHeat } from '@/lib/heat';
 import { WEEKDAY_SHORT, weekday } from '@/lib/recur';
 import {
   beatTarget,
-  COMMON_EXERCISES,
   recentDistinct,
   duration,
   lastTime,
@@ -28,6 +27,7 @@ import { useApp } from './AppShell';
 import Confirm from './Confirm';
 import { Icon } from './icons';
 import Empty from './Empty';
+import ExercisePicker from './ExercisePicker';
 import MonthHeat from './MonthHeat';
 import SectionTabs from './SectionTabs';
 import { GYM_TABS } from '@/lib/superapp';
@@ -40,6 +40,9 @@ const bump = (v: string, step: number) => {
   const n = Math.round(((Number(v.replace(',', '.')) || 0) + step) * 100) / 100;
   return n > 0 ? fmtW(n) : '';
 };
+
+/** В поле веса — только цифры и запятая. */
+const onlyNum = (v: string) => v.replace(/[^\d.,]/g, '');
 
 /** «ср 1 окт» по местной дате. */
 function dayShort(day: string): string {
@@ -79,7 +82,7 @@ export function useGym() {
 
 // ---------------------------------------------------------------- упражнение в тренировке
 
-function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLogged: () => void }) {
+function ExerciseCard({ w, e, onLogged, onRemove }: { w: Workout; e: WorkoutExercise; onLogged: () => void; onRemove: () => void }) {
   const { gym, names, records, editWorkout, mutate, toast } = useGym();
   const last = lastTime(gym.workouts, e.exercise_id, w);
   const plan = w.template_id ? gym.templates.find((t) => t.id === w.template_id)?.plan.find((p) => p.exercise_id === e.exercise_id) : undefined;
@@ -91,14 +94,27 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
   // Поля — как в прошлом подходе (или прошлой тренировке), иначе по плану шаблона.
   const [weight, setWeight] = useState(prev ? (prev.weight === null ? '' : fmtW(prev.weight)) : plan?.weight ? fmtW(plan.weight) : '');
   const [reps, setReps] = useState(String(prev?.reps ?? plan?.reps ?? 8));
-  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const name = names.get(e.exercise_id) ?? 'Упражнение';
 
-  const log = async (wv: string, rv: string) => {
-    const body = { weight: wv.trim() ? Number(wv.replace(',', '.')) : null, reps: Number(rv) };
+  // Что запишет кнопка; null — поля заполнены не так.
+  const kg = weight.trim() ? Number(weight.replace(',', '.')) : null;
+  const next = Number(reps) >= 1 && (kg === null || Number.isFinite(kg)) ? { weight: kg || null, reps: Number(reps) } : null;
+  const fill = (s: { weight: number | null; reps: number }) => {
+    setWeight(s.weight === null ? '' : fmtW(s.weight));
+    setReps(String(s.reps));
+  };
+
+  const submit = async () => {
+    // Сеть в зале медленная: второе нажатие не должно записать подход дважды.
+    if (!next || sending.current) return;
+    const body = next;
+    sending.current = true;
+    setBusy(true);
     try {
       const r = await api<{ id: string }>(`workout-exercises/${e.id}/sets`, 'POST', body);
-      const s: WorkoutSet = { id: r.id, weight: body.weight || null, reps: body.reps };
+      const s: WorkoutSet = { id: r.id, weight: body.weight, reps: body.reps };
       mutate(
         editWorkout(w.id, (x) => ({ ...x, exercises: x.exercises.map((y) => (y.id === e.id ? { ...y, sets: [...y.sets, s] } : y)) })),
         async () => {},
@@ -106,6 +122,9 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
       onLogged();
     } catch (err) {
       toast((err as Error).message);
+    } finally {
+      sending.current = false;
+      setBusy(false);
     }
   };
 
@@ -115,21 +134,12 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
       () => api(`workout-sets/${s.id}`, 'DELETE'),
     );
 
-  const removeExercise = () =>
-    mutate(
-      editWorkout(w.id, (x) => ({ ...x, exercises: x.exercises.filter((y) => y.id !== e.id) })),
-      () => api(`workout-exercises/${e.id}`, 'DELETE'),
-    );
-
   const lastSet = e.sets[e.sets.length - 1];
-  const submit = () => {
-    if (Number(reps) >= 1) log(weight, reps);
-  };
   return (
     <section className={`ex-card${w.finished_at ? '' : ' ex-live'}`} aria-label={name}>
       <div className="ex-top" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <h3 style={{ margin: 0, fontSize: 'calc(16px * var(--fs))', flex: 1, minWidth: 0 }}>{name}</h3>
-        <button className="icon-btn bare" type="button" style={{ width: 32, height: 32 }} aria-label={`Убрать «${name}»`} onClick={() => (e.sets.length ? setConfirm(true) : removeExercise())}>
+        <button className="icon-btn bare" type="button" style={{ width: 32, height: 32 }} aria-label={`Убрать «${name}»`} onClick={onRemove}>
           <Icon name="x" size={16} />
         </button>
       </div>
@@ -199,12 +209,12 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
           <label className="sr-only" htmlFor={`w-${e.id}`}>
             Вес, кг
           </label>
-          <input id={`w-${e.id}`} className="field mono" inputMode="decimal" placeholder="свой" value={weight} onChange={(ev) => setWeight(ev.target.value)} />
+          <input id={`w-${e.id}`} className="field mono" inputMode="decimal" placeholder="свой" value={weight} onChange={(ev) => setWeight(onlyNum(ev.target.value))} />
           <label className="sr-only" htmlFor={`r-${e.id}`}>
             Повторы
           </label>
           <input id={`r-${e.id}`} className="field mono" inputMode="numeric" value={reps} onChange={(ev) => setReps(ev.target.value.replace(/\D/g, ''))} />
-          <button className="btn btn-primary" type="submit" aria-label={`Записать подход: ${name}`} style={{ padding: '6px 10px' }}>
+          <button className="btn btn-primary" type="submit" disabled={!next || busy} aria-label={`Записать подход: ${name}`} style={{ padding: '6px 10px' }}>
             <Icon name="check" size={18} />
           </button>
         </form>
@@ -218,8 +228,8 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
             <span className="mono hide-phone">{weight.trim() ? `${weight} кг` : 'свой вес'}</span>
             <label className="ex-val gym-m">
               <span className="sr-only">Вес, кг</span>
-              <input className="mono" inputMode="decimal" placeholder="свой" value={weight} onChange={(ev) => setWeight(ev.target.value)} />
-              <small>кг</small>
+              <input className="mono" inputMode="decimal" placeholder="0" value={weight} onFocus={(ev) => ev.target.select()} onChange={(ev) => setWeight(onlyNum(ev.target.value))} />
+              <small>{weight.trim() ? 'кг' : 'свой вес'}</small>
             </label>
             <button type="button" aria-label="Вес больше на 2,5 кг" onClick={() => setWeight(bump(weight, 2.5))}>
               +
@@ -232,7 +242,7 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
             <span className="mono hide-phone">× {reps || '—'}</span>
             <label className="ex-val gym-m">
               <span className="sr-only">Повторы</span>
-              <input className="mono" inputMode="numeric" value={reps} onChange={(ev) => setReps(ev.target.value.replace(/\D/g, ''))} />
+              <input className="mono" inputMode="numeric" value={reps} onFocus={(ev) => ev.target.select()} onChange={(ev) => setReps(ev.target.value.replace(/\D/g, ''))} />
               <small>повт.</small>
             </label>
             <button type="button" aria-label="Больше повторов" onClick={() => setReps(String((Number(reps) || 0) + 1))}>
@@ -249,7 +259,7 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
             </span>
           )}
           {ref && (
-            <button className="chip" type="button" onClick={() => log(ref.weight === null ? '' : String(ref.weight), String(ref.reps))}>
+            <button className="chip" type="button" onClick={() => fill(ref)}>
               Как прошлый
             </button>
           )}
@@ -257,41 +267,26 @@ function ExerciseCard({ w, e, onLogged }: { w: Workout; e: WorkoutExercise; onLo
             <button
               className="chip chip-on"
               type="button"
-              onClick={() => {
-                setWeight(target.weight === null ? '' : fmtW(target.weight));
-                setReps(String(target.reps));
-              }}
+              onClick={() => fill(target)}
             >
               Побить
               <span className="gym-m">
-                : {target.weight === null ? '' : `${fmtW(target.weight)} × `}
+                {target.weight === null ? '' : `${fmtW(target.weight)} × `}
                 {target.weight === null ? `× ${target.reps}` : target.reps}
               </span>
             </button>
           )}
           {lastSet && !ref && (
-            <button className="chip" type="button" onClick={() => log(lastSet.weight === null ? '' : String(lastSet.weight), String(lastSet.reps))}>
-              Повторить {setLabel(lastSet)}
+            <button className="chip" type="button" onClick={() => fill(lastSet)}>
+              Как подход {e.sets.length}: {setLabel(lastSet)}
             </button>
           )}
         </div>
       )}
       {!w.finished_at && (
-        <button className="ex-log gym-m" type="button" onClick={submit}>
-          Записать подход
+        <button className="ex-log gym-m" type="button" disabled={!next || busy} onClick={submit}>
+          {busy ? 'Записываю…' : `Записать ${next ? setLabel(next) : 'подход'}`}
         </button>
-      )}
-      {confirm && (
-        <Confirm
-          title={`Убрать «${name}»?`}
-          text={`Из тренировки удалятся и ${plural(e.sets.length, 'подход', 'подхода', 'подходов')}.`}
-          action="Убрать"
-          onCancel={() => setConfirm(false)}
-          onConfirm={() => {
-            setConfirm(false);
-            removeExercise();
-          }}
-        />
       )}
     </section>
   );
@@ -304,7 +299,8 @@ const REST_S = 90;
 
 function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void; onDeleted: () => void }) {
   const { gym, names, editWorkout, mutate, reload, toast, now } = useGym();
-  const [exName, setExName] = useState('');
+  const [picking, setPicking] = useState(false);
+  const [drop, setDrop] = useState<WorkoutExercise | null>(null);
   const [lastAt, setLastAt] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   const [confirm, setConfirm] = useState(false);
@@ -322,18 +318,33 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
   const rest = lastAt === null ? null : Math.floor((Date.now() - lastAt) / 1000);
   void tick;
 
-  const addExercise = async (ev: React.FormEvent) => {
-    ev.preventDefault();
-    if (!exName.trim()) return;
-    try {
-      await api(`workouts/${w.id}/exercises`, 'POST', { name: exName.trim() });
-      setExName('');
+  /** Добавить упражнения по порядку; вернуть те, что не сохранились. */
+  const addExercises = async (list: string[]): Promise<string[]> => {
+    let done = 0;
+    let error: string | null = null;
+    for (const name of list) {
+      try {
+        await api(`workouts/${w.id}/exercises`, 'POST', { name });
+        done++;
+      } catch (e) {
+        error = (e as Error).message;
+        break;
+      }
+    }
+    if (done) {
       await reload();
       setIdx(w.exercises.length);
-    } catch (e) {
-      toast((e as Error).message);
     }
+    if (error) toast(error);
+    return list.slice(done);
   };
+
+  const removeExercise = (e: WorkoutExercise) =>
+    mutate(
+      editWorkout(w.id, (x) => ({ ...x, exercises: x.exercises.filter((y) => y.id !== e.id) })),
+      () => api(`workout-exercises/${e.id}`, 'DELETE'),
+    );
+  const askRemove = (e: WorkoutExercise) => (e.sets.length ? setDrop(e) : removeExercise(e));
 
   const finish = (finished: boolean) =>
     mutate(
@@ -352,12 +363,19 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
     }
   };
 
-  const suggestions = [...new Set([...gym.exercises.map((e) => e.name), ...COMMON_EXERCISES])];
   const sets = w.exercises.reduce((n, e) => n + e.sets.length, 0);
   // В зале на телефоне — по одному упражнению на экран, листаем кнопками.
   const focus = phone && !w.finished_at && w.exercises.length > 0;
-  const [idx, setIdx] = useState(0);
+  // Вернулись в тренировку — к упражнению, где записан последний подход.
+  const [idx, setIdx] = useState(() => Math.max(0, w.exercises.map((e) => e.sets.length > 0).lastIndexOf(true)));
   const cur = Math.min(idx, w.exercises.length - 1);
+  // Выбранное упражнение — в видимую часть строки (саму страницу не прокручиваем).
+  const nav = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = nav.current;
+    const el = row?.children[cur] as HTMLElement | undefined;
+    if (row && el) row.scrollLeft += el.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - el.offsetWidth) / 2;
+  }, [cur, sets, w.exercises.length]);
   const shownEx = focus ? w.exercises.slice(cur, cur + 1) : w.exercises;
   const exName_ = (i: number) => names.get(w.exercises[i]?.exercise_id) ?? 'Упражнение';
 
@@ -386,6 +404,17 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
         >
           Сохранить как шаблон
         </button>
+        {curEx && (
+          <button
+            type="button"
+            onClick={(e) => {
+              (e.currentTarget.closest('details') as HTMLDetailsElement).open = false;
+              askRemove(curEx);
+            }}
+          >
+            Убрать упражнение
+          </button>
+        )}
         <button
           type="button"
           onClick={(e) => {
@@ -409,7 +438,6 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
               <Icon name="back" size={18} />
             </button>
             <span className="mono gym-live-count">
-              {live && w.exercises.length ? `${cur + 1} из ${w.exercises.length} · ` : ''}
               {w.finished_at ? duration(w.started_at, w.finished_at) : elapsed}
             </span>
             {w.finished_at ? (
@@ -496,21 +524,17 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
 
       {w.exercises.length === 0 && <p style={{ margin: 0, color: 'var(--muted)' }}>Добавьте первое упражнение.</p>}
       {focus && w.exercises.length > 1 && (
-        <div className="ex-nav" role="group" aria-label="Упражнения">
-          <button className="btn btn-ghost" type="button" disabled={cur === 0} onClick={() => setIdx(cur - 1)} aria-label={cur > 0 ? `Назад: ${exName_(cur - 1)}` : 'Назад'}>
-            <Icon name="back" size={16} />
-          </button>
-          <span>
-            {cur + 1} из {w.exercises.length}
-          </span>
-          <button className="btn btn-ghost" type="button" disabled={cur >= w.exercises.length - 1} onClick={() => setIdx(cur + 1)}>
-            {cur < w.exercises.length - 1 ? exName_(cur + 1) : 'Дальше'}
-            <Icon name="arrow" size={16} />
-          </button>
+        <div className="ex-nav" ref={nav} role="group" aria-label="Упражнения">
+          {w.exercises.map((e, i) => (
+            <button key={e.id} type="button" aria-current={i === cur ? 'true' : undefined} onClick={() => setIdx(i)}>
+              <span>{exName_(i)}</span>
+              {e.sets.length > 0 && <small aria-label={plural(e.sets.length, 'подход', 'подхода', 'подходов')}>{e.sets.length}</small>}
+            </button>
+          ))}
         </div>
       )}
       {shownEx.map((e) => (
-        <ExerciseCard key={e.id} w={w} e={e} onLogged={() => setLastAt(Date.now())} />
+        <ExerciseCard key={e.id} w={w} e={e} onLogged={() => setLastAt(Date.now())} onRemove={() => askRemove(e)} />
       ))}
       {/* Отдых и следующее упражнение — тёмной плашкой внизу. */}
       {live && rest !== null && (
@@ -534,21 +558,35 @@ function WorkoutView({ w, onBack, onDeleted }: { w: Workout; onBack: () => void;
         </div>
       )}
 
-      <form onSubmit={addExercise} style={{ display: 'flex', gap: 8 }}>
-        <label className="sr-only" htmlFor="ex-add">
-          Упражнение
-        </label>
-        <input id="ex-add" className="field" list="exercise-names" placeholder="Добавить упражнение" value={exName} onChange={(e) => setExName(e.target.value)} />
-        <datalist id="exercise-names">
-          {suggestions.map((n) => (
-            <option key={n} value={n} />
-          ))}
-        </datalist>
-        <button className="btn btn-ghost" type="submit" disabled={!exName.trim()}>
-          <Icon name="plus" size={18} />
-          Упражнение
-        </button>
-      </form>
+      <button className={`btn ${w.exercises.length ? 'btn-ghost' : 'btn-primary'} ex-add`} type="button" onClick={() => setPicking(true)}>
+        <Icon name="plus" size={18} />
+        Добавить упражнение
+      </button>
+      {picking && (
+        <ExercisePicker
+          w={w}
+          exercises={gym.exercises}
+          workouts={gym.workouts}
+          onAdd={addExercises}
+          onGo={(id) => {
+            setIdx(w.exercises.findIndex((e) => e.exercise_id === id));
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+      {drop && (
+        <Confirm
+          title={`Убрать «${names.get(drop.exercise_id) ?? 'Упражнение'}»?`}
+          text={`Из тренировки удалятся и ${plural(drop.sets.length, 'подход', 'подхода', 'подходов')}.`}
+          action="Убрать"
+          onCancel={() => setDrop(null)}
+          onConfirm={() => {
+            setDrop(null);
+            removeExercise(drop);
+          }}
+        />
+      )}
 
       {confirm && (
         <Confirm

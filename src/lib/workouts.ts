@@ -1,3 +1,4 @@
+import { normName } from './kitchen';
 import { addDays, diffDays, weekday } from './recur';
 
 /**
@@ -210,4 +211,40 @@ export function recentDistinct(workouts: Workout[], n: number): Workout[] {
     if (out.length >= n) break;
   }
   return out;
+}
+
+/** Упражнение в списке выбора: своё (с id) или частое, которого ещё не делали. */
+export interface ExerciseChoice {
+  id: string | null;
+  name: string;
+  /** Лучший подход прошлого раза. */
+  last: WorkoutSet | null;
+  /** Уже есть в этой тренировке. */
+  here: boolean;
+}
+
+/** Что предложить в тренировку: свои — недавние первыми, затем частые, без повторов. */
+export function exerciseChoices(exercises: { id: string; name: string }[], workouts: Workout[], current: Pick<Workout, 'id' | 'exercises'>): ExerciseChoice[] {
+  const order = new Map<string, number>();
+  const last = new Map<string, WorkoutSet>();
+  for (const w of [...workouts].sort(chrono).reverse()) {
+    if (w.id === current.id) continue;
+    for (const e of w.exercises) {
+      if (!order.has(e.exercise_id)) order.set(e.exercise_id, order.size);
+      const best = bestSet(e.sets);
+      if (best && !last.has(e.exercise_id)) last.set(e.exercise_id, best);
+    }
+  }
+  const here = new Set(current.exercises.map((e) => e.exercise_id));
+  const mine = exercises
+    .map((e) => ({ id: e.id, name: e.name, last: last.get(e.id) ?? null, here: here.has(e.id) }))
+    .sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || a.name.localeCompare(b.name, 'ru'));
+  const known = new Set(mine.map((e) => normName(e.name)));
+  return [...mine, ...COMMON_EXERCISES.filter((n) => !known.has(normName(n))).map((name) => ({ id: null, name, last: null, here: false }))];
+}
+
+/** Поиск по словам в любом порядке, «ё» = «е»: «жим лежа» находит «Жим штанги лёжа». */
+export function findExercises(list: ExerciseChoice[], q: string): ExerciseChoice[] {
+  const words = normName(q).split(' ').filter(Boolean);
+  return words.length ? list.filter((c) => words.every((x) => normName(c.name).includes(x))) : list;
 }
