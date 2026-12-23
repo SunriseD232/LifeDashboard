@@ -25,6 +25,13 @@ describe('сетка плиток', () => {
       expect(Math.max(...p.map((x) => x.row + x.h))).toBe(rows);
     }
   });
+  it('маленькую перетащили наверх — она наверху', () => {
+    const rest = [wide(3), wide(2), wide(2, false), wide(2, false), wide(2, false), small];
+    for (const cols of [4, 6]) {
+      expect(packTiles([small, ...rest], cols)[0]).toMatchObject({ col: 0, row: 0 });
+      if (cols === 6) expect(packTiles([rest[0], small, ...rest.slice(1)], cols)[1]).toMatchObject({ col: 2, row: 0 });
+    }
+  });
   it('маленькая не сдвигает широкие с общих линий', () => {
     const p = packTiles([wide(3), wide(2), wide(2, false), small, wide(2, false), wide(2, false), small], 6);
     for (const x of p) if (x.w === 2) expect(x.col % 2).toBe(0);

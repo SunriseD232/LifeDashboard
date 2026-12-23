@@ -60,14 +60,17 @@ function place(tiles: TileBox[], cols: number, order: number[]) {
 /**
  * Места плиток. Широкие начинаются только с чётной колонки, поэтому их края
  * всегда на общих линиях, а мелкие заполняют промежутки. Если по порядку
- * остаётся лишний ряд, сначала ставим широкие, потом мелкие. Что всё равно
+ * остаётся лишний ряд, сначала ставим широкие, потом мелкие, — но только когда
+ * мелкие съедут не больше чем на ряд: куда человек перетащил, там и стоит. Что
+ * всё равно
  * пусто, закрывают соседи: не больше чем на колонку вправо или на ряд вниз.
  */
 export function packTiles(tiles: TileBox[], cols: number): Place[] {
   const all = tiles.map((_, i) => i);
   const byOrder = place(tiles, cols, all);
   const wideFirst = place(tiles, cols, [...all.filter((i) => tiles[i].w > 1), ...all.filter((i) => tiles[i].w === 1)]);
-  const { out, rows, free, take } = wideFirst.rows < byOrder.rows ? wideFirst : byOrder;
+  const near = all.every((i) => wideFirst.out[i].row - byOrder.out[i].row <= 1);
+  const { out, rows, free, take } = wideFirst.rows < byOrder.rows && near ? wideFirst : byOrder;
   out.forEach((p, i) => {
     if (!tiles[i].grow) return;
     if (p.w === 1 && p.col % 2 === 0 && free(p.row, p.col + 1, 1, p.h)) {

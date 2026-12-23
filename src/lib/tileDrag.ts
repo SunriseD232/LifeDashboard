@@ -24,10 +24,21 @@ export function mergeOrder(all: string[], visibleNew: string[]): string[] {
   return all.map((id) => (vis.has(id) ? visibleNew[k++] : id));
 }
 
+export interface Spot {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Плитка, на месте которой стоит точка. У самого края — никакая, чтобы не дрожало на границе. */
+export function spotAt(spots: Spot[], x: number, y: number): string | null {
+  return spots.find((s) => Math.abs(x - s.x - s.w / 2) < s.w * 0.45 && Math.abs(y - s.y - s.h / 2) < s.h * 0.45)?.id ?? null;
+}
+
 const HOLD_MS = 400;
 const SLOP = 8;
-/** Следующая перестановка — только когда указатель ушёл хотя бы настолько, px. */
-const STEP = 24;
 
 /**
  * Перестановка плиток пальцем (и мышью): подержать плитку ~0,4 с — она
@@ -73,9 +84,10 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
     let grab = { x: 0, y: 0 };
     let dragging = false;
     let moved = false;
-    // Последняя перестановка: с какой плиткой и где был указатель. Сетка заполняет
-    // промежутки, и сосед может остаться под указателем — без этого порядок прыгал бы туда-обратно.
-    let last: { slot: HTMLElement | null; x: number; y: number } | null = null;
+    // Порядок и места плиток в момент подъёма. Цель ищем по ним, а не по тому, что
+    // под указателем сейчас: сетка заполняет промежутки, плитки разъезжаются, и
+    // иначе порядок прыгал бы туда-обратно. Одна точка — всегда один порядок.
+    let from0: { ids: string[]; spots: Spot[] } = { ids: [], spots: [] };
 
     const reset = () => {
       if (timer) clearTimeout(timer);
@@ -86,7 +98,6 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       }
       start = null;
       dragging = false;
-      last = null;
       el.classList.remove('reordering');
     };
     const follow = (x: number, y: number) => {
@@ -116,6 +127,14 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
         const r = start.slot.getBoundingClientRect();
         grab = { x: start.x - r.left, y: start.y - r.top };
         live.current = [...idsRef.current];
+        const g = el.getBoundingClientRect();
+        from0 = {
+          ids: live.current,
+          spots: [...el.querySelectorAll<HTMLElement>('[data-tid]')].map((t) => {
+            const b = t.getBoundingClientRect();
+            return { id: t.dataset.tid!, x: b.left - g.left, y: b.top - g.top, w: b.width, h: b.height };
+          }),
+        };
         setOrder(live.current);
         setDragId(start.id);
         start.slot.classList.add('dragging');
@@ -137,22 +156,12 @@ export function useTileDrag(grid: RefObject<HTMLElement>, ids: string[], onDrop:
       }
       moved = true;
       follow(e.clientX, e.clientY);
-      // Под пальцем — другая плитка: встаём на её место.
-      start.slot.style.pointerEvents = 'none';
-      const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-tid]');
-      start.slot.style.pointerEvents = '';
-      if (last && under !== last.slot) last.slot = null;
-      const again = !!last && (last.slot !== null || Math.hypot(e.clientX - last.x, e.clientY - last.y) < STEP);
-      // Сосед, который ещё отъезжает после прошлой перестановки, — не цель: иначе
-      // он под пальцем по старому месту, и плитка прыгает туда-обратно.
-      const sliding = under?.getAnimations().some((a) => a.playState === 'running' && !(typeof CSSTransition !== 'undefined' && a instanceof CSSTransition));
-      const r = under?.getBoundingClientRect();
-      const inner = !!r && Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * 0.3 && Math.abs(e.clientY - (r.top + r.height / 2)) < r.height * 0.3;
-      if (under && under !== start.slot && !sliding && !again && inner && el.contains(under) && live.current) {
-        const next = moveId(live.current, start.id, under.dataset.tid!);
-        if (next !== live.current) {
+      const g = el.getBoundingClientRect();
+      const target = spotAt(from0.spots, e.clientX - g.left, e.clientY - g.top);
+      if (target && live.current) {
+        const next = moveId(from0.ids, start.id, target);
+        if (next.join() !== live.current.join()) {
           held.current = start.slot;
-          last = { slot: under, x: e.clientX, y: e.clientY };
           snapshot(el);
           live.current = next;
           setOrder(next);
